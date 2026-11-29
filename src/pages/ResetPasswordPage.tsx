@@ -6,37 +6,69 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { clearAuthToken } from '../utils/axios';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 
 export const ResetPasswordPage: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    
+
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [isCheckingSession, setIsCheckingSession] = useState(true);
+    const [hasRecoverySession, setHasRecoverySession] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
-    
-    // Parse the hash parameters from the URL (Supabase sends tokens in hash)
+
     useEffect(() => {
-        // Supabase sends type=recovery in the hash
-        const hash = location.hash;
-        if (!hash || !hash.includes('type=recovery')) {
-             // If we are just visiting /reset-password without a token, likely redirect to login or show error
-             // But sometimes supabase handles the session automatically if the user clicked the link
-             // Let's check if we have a session
-             const checkSession = async () => {
-                 const { data: { session } } = await supabase.auth.getSession();
-                 if (!session) {
-                     // If no session and no hash, this is an invalid access
-                     // Show message or redirect
-                 }
-             };
-             checkSession();
-        }
-    }, [location]);
+        let mounted = true;
+        const hasRecoveryHash =
+            location.hash.includes('type=recovery') ||
+            new URLSearchParams(location.search).has('code');
+
+        const {
+            data: { subscription },
+        } = supabase.auth.onAuthStateChange((event, session) => {
+            if (!mounted) return;
+            if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') && session) {
+                setHasRecoverySession(true);
+                setIsCheckingSession(false);
+            }
+        });
+
+        const checkSession = async () => {
+            const {
+                data: { session },
+            } = await supabase.auth.getSession();
+            if (!mounted) return;
+            if (session) {
+                setHasRecoverySession(true);
+                setIsCheckingSession(false);
+            } else if (!hasRecoveryHash) {
+                setHasRecoverySession(false);
+                setIsCheckingSession(false);
+            } else {
+                // Give Supabase a short window to finish exchanging the recovery token
+                setTimeout(async () => {
+                    if (!mounted) return;
+                    const { data } = await supabase.auth.getSession();
+                    if (mounted) {
+                        setHasRecoverySession(!!data.session);
+                        setIsCheckingSession(false);
+                    }
+                }, 1500);
+            }
+        };
+
+        checkSession();
+
+        return () => {
+            mounted = false;
+            subscription.unsubscribe();
+        };
+    }, [location.hash, location.search]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -55,19 +87,26 @@ export const ResetPasswordPage: React.FC = () => {
         setIsLoading(true);
 
         try {
-            const { error } = await supabase.auth.updateUser({
-                password: password
+            const { error: updateError } = await supabase.auth.updateUser({
+                password: password,
             });
 
-            if (error) throw error;
+            if (updateError) throw updateError;
+
+            // Sign out the recovery session so the user signs in fresh with the new password
+            try {
+                await supabase.auth.signOut();
+            } catch {
+                // Ignore signOut errors after successful password update
+            }
+            clearAuthToken();
 
             setSuccess(true);
-            
+
             // Redirect to login after 3 seconds
             setTimeout(() => {
-                navigate('/login');
+                navigate('/login', { replace: true });
             }, 3000);
-
         } catch (err: any) {
             console.error('Reset password error:', err);
             setError(err.message || 'Failed to reset password');
@@ -75,6 +114,35 @@ export const ResetPasswordPage: React.FC = () => {
             setIsLoading(false);
         }
     };
+
+    if (isCheckingSession) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-gray-50">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+            </div>
+        );
+    }
+
+    if (!hasRecoverySession && !success) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+                <div className="max-w-md w-full space-y-6 bg-white p-8 rounded-lg shadow-md text-center">
+                    <h2 className="text-2xl font-bold text-gray-900">
+                        Invalid or Expired Reset Link
+                    </h2>
+                    <p className="text-sm text-gray-600">
+                        This password reset link is invalid or has expired. Please request a new one.
+                    </p>
+                    <Link
+                        to="/forgot-password"
+                        className="inline-block font-medium text-blue-600 hover:text-blue-500"
+                    >
+                        Request a new reset link
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     if (success) {
         return (
