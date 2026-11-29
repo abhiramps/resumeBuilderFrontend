@@ -104,13 +104,15 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
       }
 
       // 3. Send to Backend
-      const pdfBlob = await resumeService.exportResume(htmlContent, cssContent);
+      const fileName = generateFileName(options?.fileName);
+      const documentTitle = fileName.replace(/\.pdf$/i, '');
+      const pdfBlob = await resumeService.exportResume(htmlContent, cssContent, documentTitle);
 
       // 4. Trigger Download
       const url = window.URL.createObjectURL(pdfBlob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = generateFileName(options?.fileName);
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
 
