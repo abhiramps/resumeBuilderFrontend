@@ -12,10 +12,46 @@ let cachedAccessToken: string | null =
 
 if (typeof window !== 'undefined') {
     window.addEventListener('storage', (event) => {
-        if (event.key === STORAGE_KEYS.ACCESS_TOKEN) {
-            cachedAccessToken = event.newValue;
+        if (event.key === null || event.key === STORAGE_KEYS.ACCESS_TOKEN) {
+            cachedAccessToken = event.key === null ? null : event.newValue;
         }
     });
+}
+
+// Auth endpoints that should never trigger a 401 token-refresh / forced-logout loop
+const SKIP_REFRESH_PATHS = [
+    API_CONFIG.ENDPOINTS.AUTH.SIGNIN,
+    API_CONFIG.ENDPOINTS.AUTH.SIGNUP,
+    API_CONFIG.ENDPOINTS.AUTH.SIGNOUT,
+    API_CONFIG.ENDPOINTS.AUTH.RESET_PASSWORD,
+    API_CONFIG.ENDPOINTS.AUTH.VERIFY,
+    API_CONFIG.ENDPOINTS.AUTH.RESEND_VERIFICATION,
+    '/auth/refresh',
+];
+
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+    if (!refreshPromise) {
+        refreshPromise = (async () => {
+            try {
+                const { data, error } = await supabase.auth.refreshSession();
+                if (error || !data.session?.access_token) {
+                    return null;
+                }
+                setAuthToken(data.session.access_token);
+                if (data.session.refresh_token) {
+                    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, data.session.refresh_token);
+                }
+                return data.session.access_token;
+            } catch {
+                return null;
+            } finally {
+                refreshPromise = null;
+            }
+        })();
+    }
+    return refreshPromise;
 }
 
 // Create axios instance
@@ -50,13 +86,31 @@ apiClient.interceptors.response.use(
         // Handle specific error cases
         if (error.response) {
             const { status, data } = error.response;
+            const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+            const requestUrl = originalRequest?.url || '';
+            const isAuthEndpoint = SKIP_REFRESH_PATHS.some((path) => requestUrl.includes(path));
 
-            // Unauthorized - clear tokens and redirect to login
-            if (status === 401) {
+            // Unauthorized - attempt single-flight refresh once before signing out
+            if (status === 401 && !isAuthEndpoint) {
+                if (originalRequest && !originalRequest._retry) {
+                    originalRequest._retry = true;
+                    const newToken = await refreshAccessToken();
+                    if (newToken) {
+                        if (originalRequest.headers) {
+                            originalRequest.headers.Authorization = `Bearer ${newToken}`;
+                        }
+                        return apiClient(originalRequest);
+                    }
+                }
+
                 clearAuthToken();
 
                 // CRITICAL: Sign out from Supabase to prevent auto-login loop
-                await supabase.auth.signOut();
+                try {
+                    await supabase.auth.signOut();
+                } catch {
+                    // Ignore signOut errors when session is already invalid
+                }
 
                 // Redirect to login if not already there
                 if (!window.location.pathname.includes('/login')) {

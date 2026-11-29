@@ -111,35 +111,19 @@ export const router = createBrowserRouter([
   },
   {
     path: "/reset-password",
-    element: (
-      <PublicRoute>
-        <ResetPasswordPage />
-      </PublicRoute>
-    ),
+    element: <ResetPasswordPage />,
   },
   {
     path: "/auth/confirm",
-    element: (
-      <PublicRoute>
-        <EmailConfirmPage />
-      </PublicRoute>
-    ),
+    element: <EmailConfirmPage />,
   },
   {
     path: "/auth/callback",
-    element: (
-      <PublicRoute>
-        <OAuthCallbackPage />
-      </PublicRoute>
-    ),
+    element: <OAuthCallbackPage />,
   },
   {
     path: "/verify",
-    element: (
-      <PublicRoute>
-        <VerifyEmailPage />
-      </PublicRoute>
-    ),
+    element: <VerifyEmailPage />,
   },
   {
     path: "/dashboard",

@@ -12,7 +12,8 @@ import React, {
 } from "react";
 import { supabase } from '../lib/supabase';
 import { authService } from "../services/auth.service";
-import { API_CONFIG } from "../config/api.config";
+import { API_CONFIG, STORAGE_KEYS } from "../config/api.config";
+import { setAuthToken, clearAuthToken } from "../utils/axios";
 import type { User, AuthState } from "../types/auth.types";
 
 interface AuthContextType extends AuthState {
@@ -55,9 +56,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const isAuthed = authService.isAuthenticated();
 
       if (!isAuthed) {
-        const storedUser = authService.getStoredUser();
-        if (mounted && storedUser) setUser(storedUser);
-        if (mounted) setIsLoading(false);
+        // Never hydrate a cached user without an active access token
+        clearAuthToken();
+        if (mounted) {
+          setUser(null);
+          setIsLoading(false);
+        }
         return;
       }
 
@@ -88,19 +92,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      // console.log('Auth event:', event, session?.user?.email);
-      
+      if (event === 'PASSWORD_RECOVERY') {
+        // Keep recovery sessions scoped to /reset-password without redirecting to /dashboard
+        return;
+      }
+
+      if (event === 'TOKEN_REFRESHED' && session) {
+        setAuthToken(session.access_token);
+        if (session.refresh_token) {
+          localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, session.refresh_token);
+        }
+        return;
+      }
+
       if (event === 'SIGNED_IN' && session) {
+        // Skip treating a recovery URL hash as a normal login
+        if (window.location.pathname === '/reset-password') {
+          return;
+        }
         // Sync with backend whenever we get a new session (login, oauth, etc)
         try {
-            const data = await authService.syncWithBackend(session);
-            if (mounted) setUser(data.user);
+          const data = await authService.syncWithBackend(session);
+          if (mounted) setUser(data.user);
         } catch (err) {
-            console.error('Failed to sync auth state:', err);
-            // Fallback to supabase user if sync fails? 
-            // syncWithBackend already handles fallback.
+          console.error('Failed to sync auth state:', err);
         }
       } else if (event === 'SIGNED_OUT') {
+        clearAuthToken();
         if (mounted) setUser(null);
       }
     });
@@ -149,11 +167,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           fullName,
         });
 
-        // DEFERRED VERIFICATION:
-        // We now allow login immediately. 
-        // Verification status is tracked via user.isEmailVerified
-
-        if (response.user && response.session) {
+        if (response.requiresEmailVerification) {
+          setPendingVerificationEmail(email);
+        } else if (response.user && response.session) {
           setUser(response.user);
         }
       } catch (err: any) {

@@ -25,9 +25,9 @@ export const API_CONFIG = {
 
         // User
         USER: {
-            PROFILE: '/user/profile',
-            UPDATE_PROFILE: '/user/profile',
-            DELETE_ACCOUNT: '/user/account',
+            PROFILE: '/users/me',
+            UPDATE_PROFILE: '/users/me',
+            DELETE_ACCOUNT: '/users/me',
         },
 
         // Resumes
