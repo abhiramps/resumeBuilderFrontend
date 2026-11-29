@@ -18,9 +18,9 @@ import { BottomSheet } from '../components/UI/BottomSheet';
 
 import { TemplateType } from '../types/resume.types';
 import { usePDFExportContext } from '../contexts/PDFExportContext';
-import { usePDFExport } from '../hooks/usePDFExport';
+import { usePDFExport, formatExportFileName } from '../hooks/usePDFExport';
 import { useReactToPrint } from 'react-to-print';
-import { ArrowLeft, Download, Share2, History, Eye, Settings, Save, ChevronDown, Edit2, Layout, PanelRightClose, PanelRight } from 'lucide-react';
+import { ArrowLeft, Download, Share2, History, Eye, Settings, Save, ChevronDown, Edit2, Layout, PanelRightClose, PanelRight, Printer } from 'lucide-react';
 import { QuickStartTutorial } from '../components/Tutorial';
 
 const EditorPageContent: React.FC = () => {
@@ -85,6 +85,17 @@ const EditorPageContent: React.FC = () => {
             html, body {
                 margin: 0;
                 padding: 0;
+                background: white;
+            }
+            .print-wrapper {
+                display: block !important;
+                gap: 0 !important;
+            }
+            .resume-page {
+                box-sizing: border-box !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                overflow: hidden !important;
             }
             body {
                 -webkit-print-color-adjust: exact;
@@ -99,35 +110,57 @@ const EditorPageContent: React.FC = () => {
         }
     `;
 
-    const [isClientExporting, setIsClientExporting] = useState(false);
+    const [isPrintExporting, setIsPrintExporting] = useState(false);
 
     const handlePrint = useReactToPrint({
         contentRef: previewRef,
-        documentTitle: `${resume.personalInfo.fullName || 'Resume'}_${new Date().toISOString().split('T')[0]}`,
+        documentTitle: formatExportFileName(resume.personalInfo.fullName),
         onBeforePrint: async () => {
-            setIsClientExporting(true);
+            setIsPrintExporting(true);
         },
         onAfterPrint: () => {
-            setIsClientExporting(false);
+            setIsPrintExporting(false);
         },
         onPrintError: (errorLocation, error) => {
-            console.error('PDF Export Error:', errorLocation, error);
-            setIsClientExporting(false);
+            console.error('Print Export Error:', errorLocation, error);
+            setIsPrintExporting(false);
+            alert('Failed to open print dialog. Please try Download PDF instead.');
         },
         pageStyle,
-        suppressErrors: true,
     });
 
-    const handleExportOption = async (type: 'server' | 'client') => {
+    const handleExportOption = async (mode: 'download' | 'print') => {
         setShowExportMenu(false);
-        if (type === 'server') {
+        if (mode === 'download') {
             await handleExport(undefined, pageStyle);
         } else {
-            handlePrint();
+            if (!previewRef.current) {
+                alert('Resume preview is not ready yet. Please try again.');
+                return;
+            }
+            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+            if (isMobile) {
+                // Mobile browsers (notably Android Chrome) ignore iframe.contentWindow.print()
+                // and print the top-level window while restoring document.title too early.
+                const previousTitle = document.title;
+                const exportTitle = formatExportFileName(resume.personalInfo.fullName);
+                document.title = exportTitle;
+
+                const restoreTitle = () => {
+                    document.title = previousTitle;
+                    window.removeEventListener('afterprint', restoreTitle);
+                };
+                window.addEventListener('afterprint', restoreTitle);
+                window.print();
+                // Fallback in case a mobile browser never fires afterprint
+                setTimeout(restoreTitle, 10000);
+            } else {
+                handlePrint();
+            }
         }
     };
 
-    const isExporting = isServerExporting || isClientExporting;
+    const isExporting = isServerExporting || isPrintExporting;
     const hasLoadedRef = useRef(false);
     const hasSyncedRef = useRef(false);
     const lastTemplateRef = useRef(resume.template);
@@ -345,7 +378,7 @@ const EditorPageContent: React.FC = () => {
     }
 
     return (
-        <div className="h-screen flex flex-col bg-gray-50 print:h-auto print:overflow-visible">
+        <div className="h-screen flex flex-col bg-gray-50 print:h-auto print:overflow-visible print:bg-white print:block">
             <QuickStartTutorial resumeId={id} isNewResume={isNewResume} />
 
             {/* Header */}
@@ -444,12 +477,26 @@ const EditorPageContent: React.FC = () => {
                         </Button>
 
                         {showExportMenu && !isExporting && (
-                            <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-50 border border-gray-200 py-1">
-                                <button className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" onClick={() => handleExportOption('server')}>
-                                    Server Export (Stable)
+                            <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg z-50 border border-gray-200 py-1.5">
+                                <button
+                                    className="flex items-start gap-3 w-full text-left px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                    onClick={() => handleExportOption('download')}
+                                >
+                                    <Download className="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" />
+                                    <div>
+                                        <div className="font-medium text-gray-900">Download PDF</div>
+                                        <div className="text-xs text-gray-500">Best formatting · Direct download</div>
+                                    </div>
                                 </button>
-                                <button className="block w-full text-left px-4 py-2 text-sm text-gray-400 cursor-not-allowed" disabled>
-                                    Client Export (Disabled)
+                                <button
+                                    className="flex items-start gap-3 w-full text-left px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors border-t border-gray-100"
+                                    onClick={() => handleExportOption('print')}
+                                >
+                                    <Printer className="w-4 h-4 mt-0.5 text-gray-600 flex-shrink-0" />
+                                    <div>
+                                        <div className="font-medium text-gray-900">Print / Save as PDF</div>
+                                        <div className="text-xs text-gray-500">Instant · Opens print dialog</div>
+                                    </div>
                                 </button>
                             </div>
                         )}
@@ -472,7 +519,7 @@ const EditorPageContent: React.FC = () => {
                 </div>
             )}
 
-            <div className="flex-1 flex overflow-hidden relative print:overflow-visible">
+            <div className="flex-1 flex overflow-hidden relative print:overflow-visible print:block">
                 {/* Desktop Left Panel (Editor) */}
                 <div 
                     className={`hidden lg:flex flex-col bg-white border-r border-gray-200 print:hidden transition-all duration-300 ease-in-out ${
@@ -488,9 +535,9 @@ const EditorPageContent: React.FC = () => {
                 {/* Center Panel (Preview) */}
                 <div className="flex-1 overflow-y-auto bg-gray-100/50 print:overflow-visible print:bg-white print:p-0 relative">
                      {/* Background Pattern */}
-                    <div className="absolute inset-0 z-0 opacity-[0.03] pointer-events-none" style={{ backgroundImage: 'radial-gradient(#4f46e5 1px, transparent 1px)', backgroundSize: '24px 24px' }}></div>
+                    <div className="absolute inset-0 z-0 opacity-[0.03] pointer-events-none print:hidden" style={{ backgroundImage: 'radial-gradient(#4f46e5 1px, transparent 1px)', backgroundSize: '24px 24px' }}></div>
                     
-                    <div className="p-2 sm:p-4 lg:p-8 min-h-full z-10 relative">
+                    <div className="p-2 sm:p-4 lg:p-8 min-h-full z-10 relative print:p-0 print:min-h-0">
                         <PreviewContainer className="w-full max-w-full" showZoomControls={true} showPrintMode={true} />
                     </div>
                 </div>

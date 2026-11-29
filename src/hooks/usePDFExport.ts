@@ -12,6 +12,15 @@ export interface UsePDFExportReturn {
   isExporting: boolean;
 }
 
+export const formatExportFileName = (fullName?: string, extension?: string): string => {
+  const name = (fullName || 'Resume').trim().replace(/\s+/g, '_');
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  return `${name}_Resume_${date}:${time}${extension ? `.${extension}` : ''}`;
+};
+
 /**
  * Custom hook for PDF export functionality using Server-Side Generation
  * 
@@ -23,13 +32,11 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
   const componentRef = externalRef || localRef;
   const [isExporting, setIsExporting] = useState(false);
 
-  // Generate filename based on resume data and current date
+  // Generate filename based on resume data and current timestamp
   const generateFileName = useCallback((customName?: string): string => {
     if (customName) return customName;
 
-    const name = resume.personalInfo.fullName || 'Resume';
-    const date = new Date().toISOString().split('T')[0];
-    return `${name.replace(/\s+/g, '_')}_Resume_${date}.pdf`;
+    return formatExportFileName(resume.personalInfo.fullName, 'pdf');
   }, [resume.personalInfo.fullName]);
 
   // Extract all stylesheets including Tailwind styles
@@ -97,13 +104,15 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
       }
 
       // 3. Send to Backend
-      const pdfBlob = await resumeService.exportResume(htmlContent, cssContent);
+      const fileName = generateFileName(options?.fileName);
+      const documentTitle = fileName.replace(/\.pdf$/i, '');
+      const pdfBlob = await resumeService.exportResume(htmlContent, cssContent, documentTitle);
 
       // 4. Trigger Download
       const url = window.URL.createObjectURL(pdfBlob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = generateFileName(options?.fileName);
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
 

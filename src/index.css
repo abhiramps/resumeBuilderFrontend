@@ -260,13 +260,12 @@
 
 
 /* Print styles for PDF export */
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
 @media print {
-  /* Page setup - margins are dynamically set by usePDFExport hook */
-  /* This ensures user's custom margins are applied to ALL pages */
-  @page {
-    size: letter;
-    /* Margins are injected dynamically via pageStyle prop in usePDFExport */
-  }
 
   /* Reset everything */
   * {
@@ -284,6 +283,45 @@
     height: auto !important;
     overflow: visible !important;
     background: white !important;
+  }
+
+  /* Reset preview wrappers for direct/mobile window printing */
+  .preview-area {
+    background: white !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    min-height: 0 !important;
+  }
+
+  .preview-wrapper {
+    display: block !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .preview-zoom-wrapper {
+    transform: none !important;
+    transition: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-wrapper {
+    display: block !important;
+    gap: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .resume-page {
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
   }
 
   /* Resume templates - remove padding, let @page margins handle it */

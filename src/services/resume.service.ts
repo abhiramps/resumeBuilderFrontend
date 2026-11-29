@@ -119,10 +119,10 @@ export const resumeService = {
     /**
      * Export resume to PDF via server-side generation
      */
-    async exportResume(html: string, css: string): Promise<Blob> {
+    async exportResume(html: string, css: string, title?: string): Promise<Blob> {
         const response = await apiClient.post(
             API_CONFIG.ENDPOINTS.RESUMES.EXPORT,
-            { html, css },
+            { html, css, title },
             {
                 responseType: 'blob',
             }

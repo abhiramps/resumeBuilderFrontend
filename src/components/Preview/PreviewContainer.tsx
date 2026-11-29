@@ -149,16 +149,16 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
       )}
 
       {/* Preview Area */}
-      <div className="preview-area bg-gray-100 rounded-lg p-2 sm:p-6 overflow-auto custom-scrollbar shadow-inner min-h-[400px]">
+      <div className="preview-area bg-gray-100 rounded-lg p-2 sm:p-6 overflow-auto custom-scrollbar shadow-inner min-h-[400px] print:bg-white print:rounded-none print:p-0 print:overflow-visible print:shadow-none print:min-h-0">
         <div
-          className="preview-wrapper flex justify-center"
+          className="preview-wrapper flex justify-center print:block print:min-h-0"
           style={{ minHeight: "600px" }}
         >
           {/* Wrapper with zoom */}
-          <div style={containerStyles}>
+          <div className="preview-zoom-wrapper" style={containerStyles}>
              <div 
                 ref={previewRef} 
-                className="print-wrapper flex flex-col items-center gap-8"
+                className="print-wrapper flex flex-col items-center gap-8 print:block print:gap-0"
              >
                 {paginatedResumes.map((pageResume, i) => (
                     <div 
