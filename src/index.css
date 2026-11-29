@@ -260,13 +260,12 @@
 
 
 /* Print styles for PDF export */
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
 @media print {
-  /* Page setup - margins are dynamically set by usePDFExport hook */
-  /* This ensures user's custom margins are applied to ALL pages */
-  @page {
-    size: letter;
-    /* Margins are injected dynamically via pageStyle prop in usePDFExport */
-  }
 
   /* Reset everything */
   * {

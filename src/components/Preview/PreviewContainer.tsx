@@ -158,7 +158,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
           <div style={containerStyles}>
              <div 
                 ref={previewRef} 
-                className="print-wrapper flex flex-col items-center gap-8"
+                className="print-wrapper flex flex-col items-center gap-8 print:block print:gap-0"
              >
                 {paginatedResumes.map((pageResume, i) => (
                     <div 

@@ -12,10 +12,9 @@
 @layer components {
   /* Print styles for PDF generation */
   @media print {
-    /* Page margins are dynamically set by usePDFExport hook based on user settings */
     @page {
-      size: letter;
-      /* Margins injected dynamically via pageStyle prop */
+      size: A4 portrait;
+      margin: 0;
     }
 
     /* Reset body and html for clean print */
