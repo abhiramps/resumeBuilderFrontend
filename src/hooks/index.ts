@@ -58,8 +58,8 @@ export {
   useUpdateShareSettings,
 } from './useSharing';
 
-// Auth and user hooks
-export { useAuth } from './useAuth';
+// Auth and user hooks (single source of truth via AuthContext)
+export { useAuth } from '../contexts/AuthContext';
 export { useUserProfile, useUpdateProfile, useDeleteAccount } from './useUser';
 
 // Import/Export hooks
