@@ -5,5 +5,10 @@
     "directory": "./dist",
     "not_found_handling": "single-page-application"
   },
-  "previews": {}
+  "previews": {},
+  "env": {
+    "dev": {
+      "name": "resumebuilderfrontend-dev"
+    }
+  }
 }
