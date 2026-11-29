@@ -138,7 +138,25 @@ const EditorPageContent: React.FC = () => {
                 alert('Resume preview is not ready yet. Please try again.');
                 return;
             }
-            handlePrint();
+            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+            if (isMobile) {
+                // Mobile browsers (notably Android Chrome) ignore iframe.contentWindow.print()
+                // and print the top-level window while restoring document.title too early.
+                const previousTitle = document.title;
+                const exportTitle = formatExportFileName(resume.personalInfo.fullName);
+                document.title = exportTitle;
+
+                const restoreTitle = () => {
+                    document.title = previousTitle;
+                    window.removeEventListener('afterprint', restoreTitle);
+                };
+                window.addEventListener('afterprint', restoreTitle);
+                window.print();
+                // Fallback in case a mobile browser never fires afterprint
+                setTimeout(restoreTitle, 10000);
+            } else {
+                handlePrint();
+            }
         }
     };
 
@@ -360,7 +378,7 @@ const EditorPageContent: React.FC = () => {
     }
 
     return (
-        <div className="h-screen flex flex-col bg-gray-50 print:h-auto print:overflow-visible">
+        <div className="h-screen flex flex-col bg-gray-50 print:h-auto print:overflow-visible print:bg-white print:block">
             <QuickStartTutorial resumeId={id} isNewResume={isNewResume} />
 
             {/* Header */}
@@ -501,7 +519,7 @@ const EditorPageContent: React.FC = () => {
                 </div>
             )}
 
-            <div className="flex-1 flex overflow-hidden relative print:overflow-visible">
+            <div className="flex-1 flex overflow-hidden relative print:overflow-visible print:block">
                 {/* Desktop Left Panel (Editor) */}
                 <div 
                     className={`hidden lg:flex flex-col bg-white border-r border-gray-200 print:hidden transition-all duration-300 ease-in-out ${
@@ -517,9 +535,9 @@ const EditorPageContent: React.FC = () => {
                 {/* Center Panel (Preview) */}
                 <div className="flex-1 overflow-y-auto bg-gray-100/50 print:overflow-visible print:bg-white print:p-0 relative">
                      {/* Background Pattern */}
-                    <div className="absolute inset-0 z-0 opacity-[0.03] pointer-events-none" style={{ backgroundImage: 'radial-gradient(#4f46e5 1px, transparent 1px)', backgroundSize: '24px 24px' }}></div>
+                    <div className="absolute inset-0 z-0 opacity-[0.03] pointer-events-none print:hidden" style={{ backgroundImage: 'radial-gradient(#4f46e5 1px, transparent 1px)', backgroundSize: '24px 24px' }}></div>
                     
-                    <div className="p-2 sm:p-4 lg:p-8 min-h-full z-10 relative">
+                    <div className="p-2 sm:p-4 lg:p-8 min-h-full z-10 relative print:p-0 print:min-h-0">
                         <PreviewContainer className="w-full max-w-full" showZoomControls={true} showPrintMode={true} />
                     </div>
                 </div>
