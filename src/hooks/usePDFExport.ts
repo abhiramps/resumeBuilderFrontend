@@ -39,10 +39,18 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
     // Add explicit font-family override for the resume
     // This ensures the user's selected font is applied in server-side PDF generation
     const fontFamily = resume.layout.fontFamily || 'Arial';
+    const isSerif = /times|georgia|serif/i.test(fontFamily);
+    const quotedFont =
+      fontFamily.includes(',') || fontFamily.includes("'") || fontFamily.includes('"')
+        ? fontFamily
+        : `'${fontFamily}'`;
+    const fallback = isSerif
+      ? 'serif'
+      : "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
     const fontOverride = `
       /* Force font-family for PDF generation */
       body, * {
-        font-family: ${fontFamily}, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+        font-family: ${quotedFont}, ${fallback} !important;
       }
     `;
 
