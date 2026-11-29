@@ -14,12 +14,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Tests:** Test files exist (`src/**/__tests__/*.test.{ts,tsx}`, written with Jest + RTL syntax) but **no test runner is configured** — there is no `test` npm script and no `jest`/`vitest` in dependencies. `tsconfig.json` explicitly excludes `**/__tests__/**` from type checking, so `npm run lint` will not surface errors in test files. If you need to run tests, you must add a runner first; do not assume `npm test` works.
 
-## Environment
+## Environment & Deployment (Cloudflare Workers)
 
-`.env` (gitignored) drives runtime config — see `.env.example`:
+`.env` (gitignored) drives build-time config — see `.env.example`, `.env.dev`, `.env.production`:
 
 - `VITE_API_URL` — backend base URL (default `http://localhost:3001`, used by `src/config/api.config.ts` and `src/utils/axios.ts`).
-- `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` — Supabase client (`src/lib/supabase.ts`) used alongside the custom backend for auth.
+- `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` — Supabase client (`src/lib/supabase.ts`) used alongside the custom backend for auth. **Important:** `createClient()` runs at module load, so missing `VITE_SUPABASE_URL` at build time causes a blank white page.
+
+Frontend deploys to **Cloudflare Workers Static Assets** via `wrangler.jsonc` (`assets.directory: "./dist"`, `assets.not_found_handling: "single-page-application"`, `"previews": {}`):
+- **Production (`main` branch):** Worker `resumebuilderfrontend` → `https://resumebuildr.org` & `https://www.resumebuildr.org` → `https://api.resumebuildr.org`
+- **Dev (`dev` branch):** Worker `resumebuilderfrontend-dev` (`npx wrangler deploy --env dev`) → `https://dev.resumebuildr.org` → `https://dev-api.resumebuildr.org`
+- All `VITE_*` vars must be configured as **Build variables** in Cloudflare Workers (not just Runtime variables) so Vite inlines them into the bundle.
 
 Path alias: `@/*` → `src/*` (declared in `tsconfig.json`; not currently re-declared in `vite.config.ts`, so Vite resolves it via the bundler `moduleResolution`).
 
@@ -53,13 +58,13 @@ HelmetProvider → QueryProvider → AuthProvider → ResumeBackendProvider → 
 
 ### Templates and PDF export
 
-All resume templates live in `src/components/Templates/` and extend the shared `TemplateBase` (`forwardRef<HTMLDivElement>`). The `forwardRef` is **load-bearing**: PDF export uses `react-to-print`, which needs a ref to the DOM node. New templates must:
+All resume templates live in `src/components/Templates/` and extend the shared `TemplateBase` (`forwardRef<HTMLDivElement>`). The `forwardRef` is **load-bearing**: `usePDFExport` (`src/hooks/usePDFExport.ts`) reads `componentRef.current.outerHTML`, extracts active stylesheets (plus explicit font-family override with proper quoting and serif/sans-serif fallback), and posts `{ html, css }` to `POST /resumes/export` for server-side Puppeteer PDF generation. New templates must:
 
 1. Use `forwardRef` and forward to the root element.
 2. Accept `{ resume, layout, className, printMode }`.
 3. Stay within ATS constraints (single column, no `<table>` for layout, ATS-safe fonts only — see `src/utils/atsValidator.ts` for the exact rules).
 
-PDF rendering relies entirely on `@media print` CSS plus `printMode` branching, not on a separate render path.
+Keep `crossorigin="anonymous"` on the Google Fonts `<link>` in `index.html` so `extractStyles()` can read its `@font-face` rules without a CORS `SecurityError`. In AWS Lambda, the backend maps `Arial`/`Helvetica` → `Arimo`, `Times New Roman` → `Tinos`, `Georgia` → `Gelasio`, `Calibri` → `Carlito`, and bundles `Inter` via `/opt/fonts`.
 
 ### Sections, ordering, drag-and-drop
 

@@ -135,13 +135,19 @@ The application includes built-in ATS validation that checks for:
 
 ## PDF Export
 
-The application uses the browser's native print functionality to generate PDFs:
+The application generates PDFs server-side via `POST /resumes/export` (`usePDFExport.ts` → AWS Lambda Puppeteer + `@sparticuz/chromium`):
 
-- High-quality rendering
-- Exact WYSIWYG output
-- Letter size (8.5" x 11")
-- Selectable, parseable text
-- Cross-browser compatibility
+- Captures the exact resume preview HTML & CSS (with `crossorigin="anonymous"` Google Fonts and quoted font-family overrides)
+- Exact WYSIWYG output with metrically-compatible fonts bundled in the backend Lambda layer (`Arimo`, `Tinos`, `Gelasio`, `Carlito`, `Inter`)
+- Letter size (8.5" x 11"), selectable ATS-parseable text
+
+## Deployment (Cloudflare Workers)
+
+Configured via `wrangler.jsonc` (Cloudflare Workers Static Assets with SPA fallback):
+
+- **Production (`main` branch):** `resumebuilderfrontend` → `https://resumebuildr.org` (API: `https://api.resumebuildr.org`)
+- **Dev (`dev` branch):** `resumebuilderfrontend-dev` (`npx wrangler deploy --env dev`) → `https://dev.resumebuildr.org` (API: `https://dev-api.resumebuildr.org`)
+- Set `VITE_API_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY` under Cloudflare Workers **Build** variables before deploying.
 
 ## Data Persistence
 
