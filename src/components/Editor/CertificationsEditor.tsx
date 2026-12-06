@@ -44,6 +44,18 @@ const generateYearOptions = () => {
     return years;
 };
 
+const formatMonthYear = (dateStr?: string): string => {
+    if (!dateStr) return "";
+    const parts = dateStr.split("-");
+    const year = Number(parts[0]);
+    const month = Number(parts[1]);
+    if (!year || !month) return dateStr;
+    return new Date(year, month - 1, 1).toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+    });
+};
+
 const YEAR_OPTIONS = generateYearOptions();
 
 const CERTIFICATION_SUGGESTIONS = [
@@ -71,6 +83,8 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
 
     // Local state for immediate UI updates
     const [localCertification, setLocalCertification] = useState(certification);
+    const localCertificationRef = useRef(certification);
+    const pendingUpdatesRef = useRef<Partial<Certification>>({});
     const [doesNotExpire, setDoesNotExpire] = useState(!certification.expiryDate);
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -83,6 +97,8 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
     // Update local state when prop changes (e.g., when switching entries)
     useEffect(() => {
         setLocalCertification(certification);
+        localCertificationRef.current = certification;
+        pendingUpdatesRef.current = {};
         setDoesNotExpire(!certification.expiryDate);
         // Parse and set date selections
         const [iYear, iMonth] = certification.issueDate ? certification.issueDate.split("-") : [undefined, undefined];
@@ -102,17 +118,36 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
         };
     }, []);
 
+    const flushPendingUpdates = useCallback(() => {
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+            debounceTimerRef.current = null;
+        }
+        const updates = pendingUpdatesRef.current;
+        if (Object.keys(updates).length > 0) {
+            pendingUpdatesRef.current = {};
+            onUpdate(certification.id, updates);
+        }
+    }, [certification.id, onUpdate]);
+
     const handleFieldUpdate = (field: keyof Certification, value: any) => {
         // Update local state immediately for instant UI feedback
-        const updatedCertification = { ...localCertification, [field]: value };
+        const updatedCertification = { ...localCertificationRef.current, [field]: value };
+        localCertificationRef.current = updatedCertification;
         setLocalCertification(updatedCertification);
+        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, [field]: value };
 
-        // Debounce the parent update
+        // Debounce the parent update without dropping earlier field edits
         if (debounceTimerRef.current) {
             clearTimeout(debounceTimerRef.current);
         }
         debounceTimerRef.current = setTimeout(() => {
-            onUpdate(certification.id, { [field]: value });
+            const updates = pendingUpdatesRef.current;
+            pendingUpdatesRef.current = {};
+            debounceTimerRef.current = null;
+            if (Object.keys(updates).length > 0) {
+                onUpdate(certification.id, updates);
+            }
         }, 300);
     };
 
@@ -154,6 +189,8 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
     const handleDoesNotExpireToggle = (checked: boolean) => {
         setDoesNotExpire(checked);
         if (checked) {
+            setExpiryMonth(undefined);
+            setExpiryYear(undefined);
             handleFieldUpdate("expiryDate", "");
         }
     };
@@ -170,10 +207,13 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
 
     const isExpiringSoon = () => {
         if (!certification.expiryDate) return false;
-        const expiry = new Date(certification.expiryDate + "-01");
+        const [y, m] = certification.expiryDate.split("-").map(Number);
+        if (!y || !m) return false;
+        const expiry = new Date(y, m - 1, 1);
+        const now = new Date();
         const threeMonthsFromNow = new Date();
         threeMonthsFromNow.setMonth(threeMonthsFromNow.getMonth() + 3);
-        return expiry <= threeMonthsFromNow && expiry >= new Date();
+        return expiry <= threeMonthsFromNow && expiry >= now;
     };
 
     return (
@@ -206,7 +246,16 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                         </svg>
                     </button>
-                    <button type="button" onClick={() => onToggleEdit(certification.id)} className="px-2 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            if (isEditing) {
+                                flushPendingUpdates();
+                            }
+                            onToggleEdit(certification.id);
+                        }}
+                        className="px-2 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
+                    >
                         {isEditing ? "Save" : "Edit"}
                     </button>
                     <button type="button" onClick={() => onDuplicate(certification.id)} className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded" title="Duplicate entry">
@@ -311,9 +360,9 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
                     )}
                     {certification.issueDate && (
                         <p className="text-xs text-gray-500">
-                            Issued: {new Date(certification.issueDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                            Issued: {formatMonthYear(certification.issueDate)}
                             {certification.expiryDate && (
-                                <> • Expires: {new Date(certification.expiryDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })}</>
+                                <> • Expires: {formatMonthYear(certification.expiryDate)}</>
                             )}
                             {!certification.expiryDate && <> • No Expiration</>}
                         </p>
@@ -334,8 +383,9 @@ export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ clas
 
     const generateId = (): string => Math.random().toString(36).substr(2, 9);
 
-    // Ref to store the debounce timer
+    // Refs to store the debounce timers
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const backendSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const debouncedUpdate = useCallback(
         (updatedCertifications: Certification[]) => {
@@ -357,11 +407,14 @@ export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ clas
         [dispatch, certificationsSection]
     );
 
-    // Cleanup debounce timer on unmount
+    // Cleanup debounce timers on unmount
     useEffect(() => {
         return () => {
             if (debounceTimerRef.current) {
                 clearTimeout(debounceTimerRef.current);
+            }
+            if (backendSaveTimerRef.current) {
+                clearTimeout(backendSaveTimerRef.current);
             }
         };
     }, []);
@@ -397,7 +450,12 @@ export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ clas
     const updateCertification = (id: string, updates: Partial<Certification>) => {
         const updated = certifications.map((cert) => (cert.id === id ? { ...cert, ...updates } : cert));
         debouncedUpdate(updated);
-        saveToBackend(updated);
+        if (backendSaveTimerRef.current) {
+            clearTimeout(backendSaveTimerRef.current);
+        }
+        backendSaveTimerRef.current = setTimeout(() => {
+            saveToBackend(updated);
+        }, 1000);
     };
 
     const deleteCertification = (id: string) => {

@@ -565,17 +565,16 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
         ? (skillsSection.content as { skills: Skill[] }).skills
         : [];
 
-    const [skillCategories, setSkillCategories] = useState<SkillCategory[]>(() => {
-        // Try to load saved category structure from localStorage
-        const savedCategories = localStorage.getItem(`skillCategories_${skillsSection?.id}`);
+    const storageKey = `skillCategories_${resume.id}_${skillsSection?.id}`;
+
+    const buildCategoriesFromSkills = useCallback((skillsList: Skill[], key: string): SkillCategory[] => {
+        const savedCategories = localStorage.getItem(key);
         if (savedCategories) {
             try {
                 const parsed = JSON.parse(savedCategories) as SkillCategory[];
-                // Validate that saved categories match current skills
                 const savedSkillIds = new Set(parsed.flatMap((cat: SkillCategory) => cat.skills.map(s => s.id)));
-                const currentSkillIds = new Set(flatSkills.map(s => s.id));
+                const currentSkillIds = new Set(skillsList.map(s => s.id));
 
-                // If skill IDs match, use saved categories (preserves custom names)
                 if (savedSkillIds.size === currentSkillIds.size &&
                     [...savedSkillIds].every(id => currentSkillIds.has(id))) {
                     return parsed;
@@ -585,28 +584,41 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
             }
         }
 
-        // If no saved categories or mismatch, group by category key with default names
-        if (flatSkills.length > 0) {
+        if (skillsList.length > 0) {
             const categoryMap = new Map<string, Skill[]>();
 
-            flatSkills.forEach(skill => {
+            skillsList.forEach(skill => {
                 const categoryName = skill.category || "Other";
-                
+
                 if (!categoryMap.has(categoryName)) {
                     categoryMap.set(categoryName, []);
                 }
                 categoryMap.get(categoryName)!.push(skill);
             });
 
-            return Array.from(categoryMap.entries()).map(([categoryName, skills]) => {
-                return {
-                    categoryName,
-                    skills
-                };
-            });
+            return Array.from(categoryMap.entries()).map(([categoryName, skills]) => ({
+                categoryName,
+                skills
+            }));
         }
         return [];
-    });
+    }, []);
+
+    const [skillCategories, setSkillCategories] = useState<SkillCategory[]>(() =>
+        buildCategoriesFromSkills(flatSkills, storageKey)
+    );
+
+    const lastDispatchedSkillsRef = useRef<string>(JSON.stringify(flatSkills));
+
+    // Resync local categories if resume changes or skills are updated externally (e.g. backend load, undo/redo)
+    useEffect(() => {
+        const serialized = JSON.stringify(flatSkills);
+        if (serialized !== lastDispatchedSkillsRef.current) {
+            lastDispatchedSkillsRef.current = serialized;
+            setSkillCategories(buildCategoriesFromSkills(flatSkills, storageKey));
+            setEditingCategoryIndex(null);
+        }
+    }, [flatSkills, storageKey, buildCategoriesFromSkills]);
 
     // Ref to store the debounce timer
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -639,6 +651,7 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                 });
 
                 if (skillsSection) {
+                    lastDispatchedSkillsRef.current = JSON.stringify(flatSkills);
                     dispatch({
                         type: "UPDATE_SECTION",
                         payload: {
@@ -677,7 +690,7 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
 
         // Save to localStorage to preserve user's custom category names
         if (skillsSection?.id) {
-            localStorage.setItem(`skillCategories_${skillsSection.id}`, JSON.stringify(updatedCategories));
+            localStorage.setItem(storageKey, JSON.stringify(updatedCategories));
         }
 
         debouncedUpdate(updatedCategories);
@@ -750,6 +763,8 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
         saveToBackend(updatedCategories);
         if (editingCategoryIndex === index) {
             setEditingCategoryIndex(null);
+        } else if (editingCategoryIndex !== null && editingCategoryIndex > index) {
+            setEditingCategoryIndex(editingCategoryIndex - 1);
         }
     };
 
@@ -794,6 +809,11 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                 [updatedCategories[index], updatedCategories[index - 1]];
             updateSkillCategories(updatedCategories);
             saveToBackend(updatedCategories);
+            if (editingCategoryIndex === index) {
+                setEditingCategoryIndex(index - 1);
+            } else if (editingCategoryIndex === index - 1) {
+                setEditingCategoryIndex(index);
+            }
         }
     };
 
@@ -807,6 +827,11 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                 [updatedCategories[index + 1], updatedCategories[index]];
             updateSkillCategories(updatedCategories);
             saveToBackend(updatedCategories);
+            if (editingCategoryIndex === index) {
+                setEditingCategoryIndex(index + 1);
+            } else if (editingCategoryIndex === index + 1) {
+                setEditingCategoryIndex(index);
+            }
         }
     };
 

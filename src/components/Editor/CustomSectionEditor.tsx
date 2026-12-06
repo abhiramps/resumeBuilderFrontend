@@ -15,11 +15,10 @@ export const CustomSectionEditor: React.FC<CustomSectionEditorProps> = ({ sectio
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const backendSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    if (section.type !== 'custom') return null;
-
-    const customContent = (section.content as any).custom;
-    const initialTitle = customContent?.title || '';
-    const initialContent = customContent?.content || '';
+    const isCustom = section.type === 'custom';
+    const customContent = isCustom ? (section.content as any)?.custom : undefined;
+    const initialTitle = customContent?.title ?? section.title ?? '';
+    const initialContent = customContent?.content ?? '';
 
     // Local state
     const [title, setTitle] = useState(initialTitle);
@@ -27,11 +26,26 @@ export const CustomSectionEditor: React.FC<CustomSectionEditorProps> = ({ sectio
         initialContent ? initialContent.split('\n') : []
     );
 
-    // Sync local state when section changes (e.g. reorder or external update)
+    // Sync local state only when switching to a different custom section or when external content diverges
+    // without wiping out newly added blank lines while editing
+    const lastDispatchedRef = useRef<{ title: string; content: string }>({
+        title: initialTitle,
+        content: initialContent,
+    });
+
     useEffect(() => {
-        setTitle(customContent?.title || '');
-        setItems((customContent?.content || '').split('\n').filter((i: string) => i.trim() !== ''));
-    }, [customContent?.id, customContent?.title, customContent?.content]);
+        if (!isCustom) return;
+        const incomingTitle = customContent?.title ?? section.title ?? '';
+        const incomingContent = customContent?.content ?? '';
+        if (
+            incomingTitle !== lastDispatchedRef.current.title ||
+            incomingContent !== lastDispatchedRef.current.content
+        ) {
+            setTitle(incomingTitle);
+            setItems(incomingContent ? incomingContent.split('\n') : []);
+            lastDispatchedRef.current = { title: incomingTitle, content: incomingContent };
+        }
+    }, [isCustom, section.id, section.title, customContent?.title, customContent?.content]);
 
     // Cleanup timers
     useEffect(() => {
@@ -41,38 +55,38 @@ export const CustomSectionEditor: React.FC<CustomSectionEditorProps> = ({ sectio
         };
     }, []);
 
+    if (!isCustom) return null;
+
     /**
      * Save changes to backend
      */
     const saveToBackend = (updatedTitle: string, updatedContent: string) => {
-        // We need to construct the full custom sections list for the backend
-        // Since we are editing ONE section, we need to ensure others are preserved
-        // mapResumeToContent does this by reading from 'resume' state
-        // BUT 'resume' state might be slightly stale if we just dispatched.
-        // However, mapResumeToContent iterates over resume.sections.
-        // We need to ensure the mapped content includes OUR updates.
-        
-        // Actually, simpler: Dispatch updates to context FIRST.
-        // Then map resume (which will have updates after context update? No, context update is async/react cycle)
-        // So we should construct the content object manually with our override.
-        
-        const contentToSave = mapResumeToContent(resume);
-        
-        // Find and update this specific custom section in the list
-        if (contentToSave.customSections) {
-            const idx = contentToSave.customSections.findIndex((cs: any) => cs.id === customContent.id);
-            if (idx !== -1) {
-                contentToSave.customSections[idx] = {
-                    ...contentToSave.customSections[idx],
-                    title: updatedTitle,
-                    content: updatedContent
-                };
-            }
-        }
+        const updatedSections = resume.sections.map((s) =>
+            s.id === section.id && s.type === 'custom'
+                ? {
+                      ...s,
+                      title: updatedTitle || s.title,
+                      content: {
+                          custom: {
+                              id: section.id,
+                              title: updatedTitle,
+                              content: updatedContent,
+                          },
+                      },
+                  }
+                : s
+        );
 
-        updateResume({
-            content: contentToSave as any
+        const contentToSave = mapResumeToContent({
+            ...resume,
+            sections: updatedSections,
         });
+
+        Promise.resolve(
+            updateResume({
+                content: contentToSave as any,
+            })
+        ).catch(() => {});
     };
 
     /**
@@ -80,9 +94,10 @@ export const CustomSectionEditor: React.FC<CustomSectionEditorProps> = ({ sectio
      */
     const handleUpdate = (newTitle: string, newItems: string[]) => {
         const newContent = newItems.join('\n');
-        
+
         setTitle(newTitle);
         setItems(newItems);
+        lastDispatchedRef.current = { title: newTitle, content: newContent };
 
         // Debounce Context Update (Local UI)
         if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);

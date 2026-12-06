@@ -1,6 +1,7 @@
 import React, { FC, useState, useCallback, useRef, useEffect } from "react";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
+import { frontendResumeToBackendContent } from "../../utils/resumeConverter";
 import { Button, Input } from "../UI";
 import {
   DndContext,
@@ -108,54 +109,16 @@ export const AdditionalInfoEditor: React.FC = () => {
     };
   }, []);
 
-  if (!section) return null;
-
-  const items = (section.content as any).additionalInfo || [];
-
-  /**
-   * content mapper helper
-   */
-  const mapResumeToContent = (updatedAdditionalInfo: any[]) => {
-      const content: any = {
-          personalInfo: resume.personalInfo,
-          sectionOrder: resume.sections.map(s => ({
-              id: s.id,
-              type: s.type,
-              title: s.title,
-              enabled: s.enabled,
-              order: s.order
-          })),
-          additionalInfo: updatedAdditionalInfo,
-          // Map other sections from backend state if available to preserve them
-          summary: currentResume?.content?.summary || (resume.sections.find(s => s.type === 'summary')?.content as any)?.summary || '',
-          experience: currentResume?.content?.experience || (resume.sections.find(s => s.type === 'experience')?.content as any)?.experiences || [],
-          education: currentResume?.content?.education || (resume.sections.find(s => s.type === 'education')?.content as any)?.education || [],
-          skills: currentResume?.content?.skills || (resume.sections.find(s => s.type === 'skills')?.content as any)?.skills || [],
-          certifications: currentResume?.content?.certifications || (resume.sections.find(s => s.type === 'certifications')?.content as any)?.certifications || [],
-          projects: currentResume?.content?.projects || (resume.sections.find(s => s.type === 'projects')?.content as any)?.projects || [],
-          languages: currentResume?.content?.languages || [],
-          customSections: currentResume?.content?.customSections || resume.sections
-              .filter(s => s.type === 'custom')
-              .map(s => ({
-                  id: s.id,
-                  title: s.title,
-                  content: (s.content as any)?.custom?.content || '',
-                  order: s.order
-              })),
-          layout: currentResume?.content?.layout || resume.layout
-      };
-      return content;
-  };
-
   /**
    * Save to backend helper
    */
-  const saveToBackend = async (updatedItems: any[]) => {
+  const saveToBackend = useCallback(async (updatedItems: any[]) => {
     if (!currentResume) return;
 
     try {
       setSaveStatus("saving");
-      const content = mapResumeToContent(updatedItems);
+      const content = frontendResumeToBackendContent(resume);
+      content.additionalInfo = updatedItems;
       await updateResume({ content });
       setSaveStatus("saved");
       
@@ -165,7 +128,7 @@ export const AdditionalInfoEditor: React.FC = () => {
       console.error("Autosave failed:", err);
       setSaveStatus("error");
     }
-  };
+  }, [currentResume, resume, updateResume]);
 
   /**
    * Debounced save function
@@ -182,8 +145,12 @@ export const AdditionalInfoEditor: React.FC = () => {
         saveToBackend(updatedItems);
       }, 1000);
     },
-    [currentResume, resume, updateResume]
+    [saveToBackend]
   );
+
+  if (!section) return null;
+
+  const items = (section.content as any).additionalInfo || [];
 
   const handleAddItem = () => {
     const newItem = {

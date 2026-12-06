@@ -1,11 +1,14 @@
 import React, { useRef, useState } from 'react';
 import { Download, Upload, Trash2, AlertCircle, CheckCircle } from 'lucide-react';
 import { useResumeContext } from '../../contexts/ResumeContext';
+import { useResumeBackend } from '../../contexts/ResumeBackendContext';
 import { downloadResumeJSON, importResumeFromFile } from '../../utils/jsonExporter';
+import { frontendResumeToBackendContent } from '../../utils/resumeConverter';
 import { createDefaultResume } from '../../constants/defaultResume';
 
 export const DataManagement: React.FC = () => {
     const { resume, dispatch } = useResumeContext();
+    const { currentResume, updateResume } = useResumeBackend();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
     const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -31,7 +34,19 @@ export const DataManagement: React.FC = () => {
             const result = await importResumeFromFile(file);
 
             if (result.success && result.resume) {
-                dispatch({ type: 'SET_RESUME', payload: result.resume });
+                const importedResume = {
+                    ...result.resume,
+                    id: resume.id,
+                };
+                dispatch({ type: 'SET_RESUME', payload: importedResume });
+                if (currentResume) {
+                    Promise.resolve(
+                        updateResume({
+                            templateId: importedResume.template,
+                            content: frontendResumeToBackendContent(importedResume),
+                        })
+                    ).catch(() => {});
+                }
                 showMessage('success', 'Resume imported successfully!');
             } else {
                 showMessage('error', result.error || 'Failed to import resume');
@@ -51,8 +66,19 @@ export const DataManagement: React.FC = () => {
     };
 
     const confirmReset = () => {
-        const defaultResume = createDefaultResume();
+        const defaultResume = {
+            ...createDefaultResume(),
+            id: resume.id,
+        };
         dispatch({ type: 'SET_RESUME', payload: defaultResume });
+        if (currentResume) {
+            Promise.resolve(
+                updateResume({
+                    templateId: defaultResume.template,
+                    content: frontendResumeToBackendContent(defaultResume),
+                })
+            ).catch(() => {});
+        }
         setShowResetConfirm(false);
         showMessage('success', 'Resume reset to default');
     };

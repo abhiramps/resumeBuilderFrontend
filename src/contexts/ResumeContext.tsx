@@ -698,9 +698,10 @@ const resumeReducer = (state: Resume, action: AppAction): Resume => {
           section.id === action.payload.sectionId && section.type === "custom"
             ? {
                 ...section,
+                title: action.payload.title || section.title,
                 content: {
                   custom: {
-                    id: (section.content as any).custom.id,
+                    id: (section.content as any)?.custom?.id || section.id,
                     title: action.payload.title,
                     content: action.payload.content,
                   },

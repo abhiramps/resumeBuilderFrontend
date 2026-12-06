@@ -4,6 +4,7 @@ import { Input, Button } from "../UI";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { PersonalInfo } from "../../types/resume.types";
+import { frontendResumeToBackendContent } from "../../utils/resumeConverter";
 
 /**
  * Custom link interface for additional URLs
@@ -75,9 +76,9 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   /**
-   * Phone validation regex (supports various formats)
+   * Phone validation regex (supports international and local formats, including leading 0)
    */
-  const phoneRegex = /^[\+]?[1-9][\d]{0,15}$/;
+  const phoneRegex = /^[\+]?[\d]{1,16}$/;
 
   /**
    * URL validation regex
@@ -156,28 +157,6 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /**
-   * content mapper helper (reused from ProjectsEditor concept)
-   */
-  const mapResumeToContent = (currentResume: any, updatedPersonalInfo: PersonalInfo) => {
-      const content: any = {
-          personalInfo: updatedPersonalInfo,
-          sectionOrder: currentResume.content?.sectionOrder || [],
-          // Preserve other sections
-          summary: currentResume.content?.summary,
-          experience: currentResume.content?.experience,
-          education: currentResume.content?.education,
-          skills: currentResume.content?.skills,
-          certifications: currentResume.content?.certifications,
-          projects: currentResume.content?.projects,
-          languages: currentResume.content?.languages,
-          customSections: currentResume.content?.customSections,
-          layout: currentResume.content?.layout,
-          additionalInfo: currentResume.content?.additionalInfo
-      };
-      return content;
-  };
-
-  /**
    * Save to backend helper
    */
   const saveToBackend = async (updatedInfo: PersonalInfo) => {
@@ -186,7 +165,10 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
     try {
       setSaveStatus("saving");
       
-      const content = mapResumeToContent(currentResume, updatedInfo);
+      const content = frontendResumeToBackendContent({
+        ...resume,
+        personalInfo: updatedInfo,
+      });
       
       await updateResume({ content });
       

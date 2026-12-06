@@ -72,6 +72,18 @@ const generateYearOptions = () => {
     return years;
 };
 
+const formatMonthYear = (dateStr?: string): string => {
+    if (!dateStr) return "";
+    const parts = dateStr.split("-");
+    const year = Number(parts[0]);
+    const month = Number(parts[1]);
+    if (!year || !month) return dateStr;
+    return new Date(year, month - 1, 1).toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+    });
+};
+
 const YEAR_OPTIONS = generateYearOptions();
 
 /**
@@ -216,6 +228,8 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
 
     // Local state for immediate UI updates
     const [localExperience, setLocalExperience] = useState(experience);
+    const localExperienceRef = useRef(experience);
+    const pendingUpdatesRef = useRef<Partial<WorkExperience>>({});
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Track date selections separately for better UX
@@ -227,6 +241,8 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
     // Update local state when prop changes (e.g., when switching entries)
     useEffect(() => {
         setLocalExperience(experience);
+        localExperienceRef.current = experience;
+        pendingUpdatesRef.current = {};
         // Parse and set date selections
         const [sYear, sMonth] = experience.startDate ? experience.startDate.split("-") : [undefined, undefined];
         const [eYear, eMonth] = experience.endDate ? experience.endDate.split("-") : [undefined, undefined];
@@ -236,21 +252,40 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
         setEndYear(eYear);
     }, [experience.id]); // Only update when switching to a different experience
 
+    const flushPendingUpdates = useCallback(() => {
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+            debounceTimerRef.current = null;
+        }
+        const updates = pendingUpdatesRef.current;
+        if (Object.keys(updates).length > 0) {
+            pendingUpdatesRef.current = {};
+            onUpdate(experience.id, updates);
+        }
+    }, [experience.id, onUpdate]);
+
     const handleFieldUpdate = (field: keyof WorkExperience, value: any) => {
         // Update local state immediately for instant UI feedback
-        const updatedExperience = { ...localExperience, [field]: value };
+        const updatedExperience = { ...localExperienceRef.current, [field]: value };
+        localExperienceRef.current = updatedExperience;
         setLocalExperience(updatedExperience);
+        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, [field]: value };
 
         // Validate the updated experience
         const errors = validateExperience(updatedExperience);
         setValidationErrors(errors);
 
-        // Debounce the parent update
+        // Debounce the parent update without dropping earlier field edits
         if (debounceTimerRef.current) {
             clearTimeout(debounceTimerRef.current);
         }
         debounceTimerRef.current = setTimeout(() => {
-            onUpdate(experience.id, { [field]: value });
+            const updates = pendingUpdatesRef.current;
+            pendingUpdatesRef.current = {};
+            debounceTimerRef.current = null;
+            if (Object.keys(updates).length > 0) {
+                onUpdate(experience.id, updates);
+            }
         }, 300);
     };
 
@@ -295,16 +330,26 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
     };
 
     const handleCurrentToggle = (current: boolean) => {
-        // Update local state immediately
-        const updated = { ...localExperience, current, endDate: current ? "" : localExperience.endDate };
+        const nextEndDate = current ? "" : localExperienceRef.current.endDate;
+        if (current) {
+            setEndMonth(undefined);
+            setEndYear(undefined);
+        }
+        const updated = { ...localExperienceRef.current, current, endDate: nextEndDate };
+        localExperienceRef.current = updated;
         setLocalExperience(updated);
+        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, current, endDate: nextEndDate };
 
-        // Debounce parent update
         if (debounceTimerRef.current) {
             clearTimeout(debounceTimerRef.current);
         }
         debounceTimerRef.current = setTimeout(() => {
-            onUpdate(experience.id, { current, endDate: current ? "" : localExperience.endDate });
+            const updates = pendingUpdatesRef.current;
+            pendingUpdatesRef.current = {};
+            debounceTimerRef.current = null;
+            if (Object.keys(updates).length > 0) {
+                onUpdate(experience.id, updates);
+            }
         }, 300);
     };
 
@@ -363,7 +408,12 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
                     {/* Action buttons */}
                     <button
                         type="button"
-                        onClick={() => onToggleEdit(experience.id)}
+                        onClick={() => {
+                            if (isEditing) {
+                                flushPendingUpdates();
+                            }
+                            onToggleEdit(experience.id);
+                        }}
                         className="px-2 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
                     >
                         {isEditing ? "Save" : "Edit"}
@@ -588,12 +638,12 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
                     <div className="text-xs text-gray-500">
                         {experience.startDate && (
                             <>
-                                {new Date(experience.startDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                                {formatMonthYear(experience.startDate)}
                                 {" - "}
                                 {experience.current
                                     ? "Present"
                                     : experience.endDate
-                                        ? new Date(experience.endDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })
+                                        ? formatMonthYear(experience.endDate)
                                         : "Present"
                                 }
                             </>

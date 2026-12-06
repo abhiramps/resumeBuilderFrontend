@@ -35,7 +35,7 @@ export const useResumePagination = (resume: Resume) => {
     const [paginatedResumes, setPaginatedResumes] = useState<Resume[]>([]);
     const [isCalculating, setIsCalculating] = useState(true);
 
-    const calculatePages = useCallback(async () => {
+    const calculatePages = useCallback(async (isCancelled: () => boolean) => {
         setIsCalculating(true);
 
         // Create a hidden container for measurement
@@ -51,22 +51,25 @@ export const useResumePagination = (resume: Resume) => {
 
         // Render the full resume into the container
         const root = createRoot(container);
-        
-        // We render with printMode=true so it removes shadows/scaling and uses correct print widths
-        // We render ALL sections in one big container to measure them
-        flushSync(() => {
-            root.render(
-                <ResumePreview 
-                    resume={resume} 
-                    printMode={true} 
-                    className="measurement-preview"
-                />
-            );
-        });
 
-        // Small delay to ensure layout is computed (images, fonts, etc.)
-        await document.fonts.ready;
-        await new Promise(resolve => setTimeout(resolve, 50));
+        try {
+            // We render with printMode=true so it removes shadows/scaling and uses correct print widths
+            // We render ALL sections in one big container to measure them
+            flushSync(() => {
+                root.render(
+                    <ResumePreview
+                        resume={resume}
+                        printMode={true}
+                        className="measurement-preview"
+                    />
+                );
+            });
+
+            // Small delay to ensure layout is computed (images, fonts, etc.)
+            await document.fonts.ready;
+            await new Promise(resolve => setTimeout(resolve, 50));
+
+            if (isCancelled()) return;
 
         // --- MEASUREMENT PHASE ---
         
@@ -167,9 +170,7 @@ export const useResumePagination = (resume: Resume) => {
             });
         }
 
-        // Cleanup
-        root.unmount();
-        document.body.removeChild(container);
+        // Note: cleanup is handled in the finally block below
 
 
         // --- PAGINATION ALGORITHM ---
@@ -183,6 +184,13 @@ export const useResumePagination = (resume: Resume) => {
         // Page 1 has header
         currentHeight += headerHeight;
 
+        const isSplittableSection = (section: ResumeSection) =>
+            section.type === 'experience' ||
+            section.type === 'education' ||
+            section.type === 'projects' ||
+            section.type === 'certifications' ||
+            section.type === 'additional-info';
+
         for (const measurement of sectionMeasurements) {
             const originalSection = enabledSections.find(s => s.id === measurement.id);
             if (!originalSection) continue;
@@ -192,6 +200,16 @@ export const useResumePagination = (resume: Resume) => {
             // Safety: +2px for rounding errors
             if (currentHeight + measurement.totalHeight <= contentHeightPx + 2) {
                 // Add full section
+                currentPageSections.push(originalSection);
+                currentHeight += measurement.totalHeight;
+            } else if (!isSplittableSection(originalSection) || measurement.items.length === 0) {
+                // Non-splittable section (summary, skills, custom) - keep intact on next page
+                if (currentPageSections.length > 0) {
+                    pages.push({ ...resume, sections: currentPageSections });
+                    pageIndex++;
+                    currentPageSections = [];
+                    currentHeight = 0;
+                }
                 currentPageSections.push(originalSection);
                 currentHeight += measurement.totalHeight;
             } else {
@@ -348,22 +366,33 @@ export const useResumePagination = (resume: Resume) => {
             }
         }
 
-        // Push Final Page
-        if (currentPageSections.length > 0) {
+        // Push Final Page (ensure at least 1 page renders even when all sections are hidden/empty)
+        if (currentPageSections.length > 0 || pages.length === 0) {
             pages.push({ ...resume, sections: currentPageSections });
         }
 
-        setPaginatedResumes(pages);
-        setIsCalculating(false);
-
-    }, [resume]); 
+        if (!isCancelled()) {
+            setPaginatedResumes(pages);
+            setIsCalculating(false);
+        }
+        } finally {
+            root.unmount();
+            if (container.parentNode) {
+                container.parentNode.removeChild(container);
+            }
+        }
+    }, [resume]);
 
     useEffect(() => {
+        let cancelled = false;
         // Debounce
         const timer = setTimeout(() => {
-            calculatePages();
+            calculatePages(() => cancelled);
         }, 500);
-        return () => clearTimeout(timer);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
     }, [calculatePages]);
 
     return { paginatedResumes, isCalculating };

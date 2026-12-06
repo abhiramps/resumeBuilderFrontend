@@ -65,6 +65,18 @@ const generateYearOptions = () => {
     return years;
 };
 
+const formatMonthYear = (dateStr?: string): string => {
+    if (!dateStr) return "";
+    const parts = dateStr.split("-");
+    const year = Number(parts[0]);
+    const month = Number(parts[1]);
+    if (!year || !month) return dateStr;
+    return new Date(year, month - 1, 1).toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+    });
+};
+
 const YEAR_OPTIONS = generateYearOptions();
 
 /**
@@ -184,6 +196,8 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
 
     // Local state for immediate UI updates
     const [localEducation, setLocalEducation] = useState(education);
+    const localEducationRef = useRef(education);
+    const pendingUpdatesRef = useRef<Partial<Education>>({});
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Track date selections separately for better UX
@@ -195,6 +209,8 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
     // Update local state when prop changes (e.g., when switching entries)
     useEffect(() => {
         setLocalEducation(education);
+        localEducationRef.current = education;
+        pendingUpdatesRef.current = {};
         // Parse and set date selections
         const [sYear, sMonth] = education.startDate ? education.startDate.split("-") : [undefined, undefined];
         const [eYear, eMonth] = education.endDate ? education.endDate.split("-") : [undefined, undefined];
@@ -213,17 +229,36 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
         };
     }, []);
 
+    const flushPendingUpdates = useCallback(() => {
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+            debounceTimerRef.current = null;
+        }
+        const updates = pendingUpdatesRef.current;
+        if (Object.keys(updates).length > 0) {
+            pendingUpdatesRef.current = {};
+            onUpdate(education.id, updates);
+        }
+    }, [education.id, onUpdate]);
+
     const handleFieldUpdate = (field: keyof Education, value: any) => {
         // Update local state immediately for instant UI feedback
-        const updatedEducation = { ...localEducation, [field]: value };
+        const updatedEducation = { ...localEducationRef.current, [field]: value };
+        localEducationRef.current = updatedEducation;
         setLocalEducation(updatedEducation);
+        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, [field]: value };
 
-        // Debounce the parent update
+        // Debounce the parent update without dropping earlier field edits
         if (debounceTimerRef.current) {
             clearTimeout(debounceTimerRef.current);
         }
         debounceTimerRef.current = setTimeout(() => {
-            onUpdate(education.id, { [field]: value });
+            const updates = pendingUpdatesRef.current;
+            pendingUpdatesRef.current = {};
+            debounceTimerRef.current = null;
+            if (Object.keys(updates).length > 0) {
+                onUpdate(education.id, updates);
+            }
         }, 300);
     };
 
@@ -314,7 +349,12 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                     {/* Action buttons */}
                     <button
                         type="button"
-                        onClick={() => onToggleEdit(education.id)}
+                        onClick={() => {
+                            if (isEditing) {
+                                flushPendingUpdates();
+                            }
+                            onToggleEdit(education.id);
+                        }}
                         className="px-2 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
                     >
                         {isEditing ? "Save" : "Edit"}
@@ -498,9 +538,9 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
 
                     {education.startDate && education.endDate && (
                         <p className="text-xs text-gray-500">
-                            {new Date(education.startDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                            {formatMonthYear(education.startDate)}
                             {" - "}
-                            {new Date(education.endDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                            {formatMonthYear(education.endDate)}
                         </p>
                     )}
                 </div>
@@ -544,8 +584,9 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
         return Math.random().toString(36).substr(2, 9);
     };
 
-    // Ref to store the debounce timer
+    // Ref to store the debounce timers
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const backendSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     /**
      * Debounced update function
@@ -572,11 +613,14 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
         [dispatch, educationSection]
     );
 
-    // Cleanup debounce timer on unmount
+    // Cleanup debounce timers on unmount
     useEffect(() => {
         return () => {
             if (debounceTimerRef.current) {
                 clearTimeout(debounceTimerRef.current);
+            }
+            if (backendSaveTimerRef.current) {
+                clearTimeout(backendSaveTimerRef.current);
             }
         };
     }, []);
@@ -622,7 +666,12 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
             edu.id === id ? { ...edu, ...updates } : edu
         );
         debouncedUpdate(updatedEducation);
-        saveToBackend(updatedEducation);
+        if (backendSaveTimerRef.current) {
+            clearTimeout(backendSaveTimerRef.current);
+        }
+        backendSaveTimerRef.current = setTimeout(() => {
+            saveToBackend(updatedEducation);
+        }, 1000);
     };
 
     /**

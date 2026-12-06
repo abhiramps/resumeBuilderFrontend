@@ -4,61 +4,10 @@ import { useResumeBackend } from '../../contexts/ResumeBackendContext';
 import { Ruler, Space, RotateCcw, Link2, Unlink, Type, Palette, ChevronDown, ChevronRight, Database } from 'lucide-react';
 import { TemplateCustomization } from './TemplateCustomization';
 import { DataManagement } from './DataManagement';
-import { Resume, LayoutSettings } from '../../types/resume.types';
+import { LayoutSettings } from '../../types/resume.types';
+import { frontendResumeToBackendContent } from '../../utils/resumeConverter';
 
 type Unit = 'inches' | 'mm';
-
-// Helper to convert frontend Resume state to backend ResumeContent
-const mapResumeToContent = (resume: Resume, updatedLayout?: LayoutSettings): any => {
-    const content: any = {
-        personalInfo: resume.personalInfo,
-        sectionOrder: resume.sections.map(s => ({
-            id: s.id,
-            type: s.type,
-            title: s.title,
-            enabled: s.enabled,
-            order: s.order
-        })),
-        layout: updatedLayout || resume.layout
-    };
-
-    resume.sections.forEach(section => {
-        const sectionContent = section.content as any;
-        switch (section.type) {
-            case 'summary':
-                content.summary = sectionContent.summary;
-                break;
-            case 'experience':
-                content.experience = sectionContent.experiences;
-                break;
-            case 'education':
-                content.education = sectionContent.education;
-                break;
-            case 'skills':
-                content.skills = sectionContent.skills;
-                break;
-            case 'projects':
-                content.projects = sectionContent.projects;
-                break;
-            case 'certifications':
-                content.certifications = sectionContent.certifications;
-                break;
-            case 'additional-info':
-                content.additionalInfo = sectionContent.additionalInfo;
-                break;
-            case 'custom':
-                if (!content.customSections) content.customSections = [];
-                content.customSections.push({
-                    id: sectionContent.custom.id,
-                    title: sectionContent.custom.title,
-                    content: sectionContent.custom.content,
-                    order: section.order
-                });
-                break;
-        }
-    });
-    return content;
-};
 
 const MARGIN_PRESETS = {
   narrow: { top: 0.5, right: 0.5, bottom: 0.5, left: 0.5 },
@@ -153,7 +102,10 @@ export const LayoutControls: React.FC = () => {
 
     try {
       setSaveStatus("saving");
-      const content = mapResumeToContent(resume, updatedLayout);
+      const content = frontendResumeToBackendContent({
+        ...resume,
+        layout: updatedLayout || resume.layout,
+      });
       await updateResume({ content });
       setSaveStatus("saved");
       
@@ -298,7 +250,11 @@ export const LayoutControls: React.FC = () => {
   // Calculate contrast ratio between two colors
   const getContrastRatio = (color1: string, color2: string): number => {
     const getLuminance = (hex: string): number => {
-      const rgb = parseInt(hex.slice(1), 16);
+      let clean = hex.replace('#', '');
+      if (clean.length === 3) {
+        clean = clean.split('').map(ch => ch + ch).join('');
+      }
+      const rgb = parseInt(clean, 16);
       const r = ((rgb >> 16) & 0xff) / 255;
       const g = ((rgb >> 8) & 0xff) / 255;
       const b = (rgb & 0xff) / 255;

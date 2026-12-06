@@ -17,6 +17,8 @@ import { TemplateSelector } from '../components/UI/TemplateSelector';
 import { BottomSheet } from '../components/UI/BottomSheet';
 
 import { TemplateType } from '../types/resume.types';
+import { createDefaultResume } from '../constants/defaultResume';
+import { frontendResumeToBackendContent } from '../utils/resumeConverter';
 import { usePDFExportContext } from '../contexts/PDFExportContext';
 import { usePDFExport, formatExportFileName } from '../hooks/usePDFExport';
 import { useReactToPrint } from 'react-to-print';
@@ -27,7 +29,7 @@ import { SEO } from '../components/common/SEO';
 const EditorPageContent: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const { currentResume, loadResume, updateResume, isSaving, error } = useResumeBackend();
+    const { currentResume, loadResume, updateResume, isLoading, isSaving, error } = useResumeBackend();
     const { resume, dispatch } = useResumeContext();
 
     // UI States
@@ -162,32 +164,33 @@ const EditorPageContent: React.FC = () => {
     };
 
     const isExporting = isServerExporting || isPrintExporting;
-    const hasLoadedRef = useRef(false);
-    const hasSyncedRef = useRef(false);
+    const loadedIdRef = useRef<string | null>(null);
+    const syncedIdRef = useRef<string | null>(null);
     const lastTemplateRef = useRef(resume.template);
 
     // Watch for template changes to trigger autosave
     useEffect(() => {
-        if (hasSyncedRef.current && lastTemplateRef.current !== resume.template) {
+        if (syncedIdRef.current === id && lastTemplateRef.current !== resume.template) {
             lastTemplateRef.current = resume.template;
-            if (currentResume) {
-                updateResume({ templateId: resume.template });
+            if (currentResume && currentResume.id === id) {
+                Promise.resolve(updateResume({ templateId: resume.template })).catch(() => {});
             }
         }
-    }, [resume.template, currentResume, updateResume]);
+    }, [resume.template, currentResume, id, updateResume]);
 
-    // Load resume on mount
+    // Load resume on mount or when route id changes
     useEffect(() => {
-        if (id && !hasLoadedRef.current) {
-            hasLoadedRef.current = true;
-            loadResume(id);
+        if (id && loadedIdRef.current !== id) {
+            loadedIdRef.current = id;
+            syncedIdRef.current = null;
+            loadResume(id).catch(() => {});
         }
     }, [id, loadResume]);
 
     // Sync backend resume to local context
     useEffect(() => {
-        if (currentResume && currentResume.id === id && !hasSyncedRef.current) {
-            hasSyncedRef.current = true;
+        if (currentResume && currentResume.id === id && syncedIdRef.current !== id) {
+            syncedIdRef.current = id;
 
             const createdAt = new Date(currentResume.createdAt);
             const now = new Date();
@@ -195,6 +198,7 @@ const EditorPageContent: React.FC = () => {
             setIsNewResume(diffInSeconds < 30);
 
             if (currentResume.content) {
+                const defaultResume = createDefaultResume();
                 let updatedSections = [];
                 if (currentResume.content.sectionOrder && currentResume.content.sectionOrder.length > 0) {
                     updatedSections = currentResume.content.sectionOrder.map(metadata => {
@@ -221,18 +225,19 @@ const EditorPageContent: React.FC = () => {
                             case 'additional-info':
                                 content = { additionalInfo: currentResume.content.additionalInfo || [] };
                                 break;
-                            case 'custom':
+                            case 'custom': {
                                 const customSectionData = currentResume.content.customSections?.find(
-                                    cs => cs.id === metadata.id
+                                    cs => cs.id === metadata.id || cs.title === metadata.title
                                 );
                                 content = {
                                     custom: {
                                         id: metadata.id,
-                                        title: metadata.title,
+                                        title: customSectionData?.title || metadata.title,
                                         content: customSectionData?.content || ''
                                     }
                                 };
                                 break;
+                            }
                         }
 
                         return {
@@ -246,83 +251,75 @@ const EditorPageContent: React.FC = () => {
                     });
                     updatedSections.sort((a, b) => a.order - b.order);
                 } else {
-                     // Fallback for legacy
-                     updatedSections = resume.sections.map(section => {
-                        // ... legacy mapping logic ...
-                        // Keeping it simple as it was mostly redundant in the original file
-                        // Assuming the original map logic was correct, I will just copy the essence
-                        // to save tokens, assuming modern resumes use sectionOrder.
-                         if (section.type === 'summary' && currentResume.content.summary) return { ...section, content: { summary: currentResume.content.summary } };
-                         if (section.type === 'experience' && currentResume.content.experience) return { ...section, content: { experiences: currentResume.content.experience } };
-                         if (section.type === 'education' && currentResume.content.education) return { ...section, content: { education: currentResume.content.education } };
-                         if (section.type === 'skills' && currentResume.content.skills) return { ...section, content: { skills: currentResume.content.skills } };
-                         if (section.type === 'projects' && currentResume.content.projects) return { ...section, content: { projects: currentResume.content.projects } };
-                         if (section.type === 'certifications' && currentResume.content.certifications) return { ...section, content: { certifications: currentResume.content.certifications } };
-                         if (section.type === 'additional-info' && currentResume.content.additionalInfo) return { ...section, content: { additionalInfo: currentResume.content.additionalInfo } };
+                    // Fallback for legacy resumes without sectionOrder
+                    updatedSections = defaultResume.sections.map(section => {
+                        if (section.type === 'summary') return { ...section, content: { summary: currentResume.content.summary || '' } };
+                        if (section.type === 'experience') return { ...section, content: { experiences: currentResume.content.experience || [] } };
+                        if (section.type === 'education') return { ...section, content: { education: currentResume.content.education || [] } };
+                        if (section.type === 'skills') return { ...section, content: { skills: currentResume.content.skills || [] } };
+                        if (section.type === 'projects') return { ...section, content: { projects: currentResume.content.projects || [] } };
+                        if (section.type === 'certifications') return { ...section, content: { certifications: currentResume.content.certifications || [] } };
+                        if (section.type === 'additional-info') return { ...section, content: { additionalInfo: currentResume.content.additionalInfo || [] } };
                         return section;
                     });
+                    if (currentResume.content.customSections && currentResume.content.customSections.length > 0) {
+                        currentResume.content.customSections.forEach((cs, idx) => {
+                            updatedSections.push({
+                                id: cs.id || `custom-${idx}`,
+                                type: 'custom' as const,
+                                title: cs.title || 'Custom Section',
+                                enabled: true,
+                                order: cs.order ?? updatedSections.length,
+                                content: {
+                                    custom: {
+                                        id: cs.id || `custom-${idx}`,
+                                        title: cs.title || 'Custom Section',
+                                        content: cs.content || '',
+                                    }
+                                }
+                            });
+                        });
+                    }
                 }
 
-                lastTemplateRef.current = (currentResume.templateId || resume.template) as TemplateType;
+                const resolvedTemplate = (currentResume.templateId || defaultResume.template) as TemplateType;
+                lastTemplateRef.current = resolvedTemplate;
 
                 dispatch({
                     type: 'SET_RESUME',
                     payload: {
-                        ...resume,
+                        ...defaultResume,
                         id: currentResume.id,
-                        template: currentResume.templateId || resume.template,
-                        personalInfo: currentResume.content.personalInfo || resume.personalInfo,
+                        template: resolvedTemplate,
+                        personalInfo: currentResume.content.personalInfo || defaultResume.personalInfo,
                         sections: updatedSections,
-                        layout: currentResume.content.layout || resume.layout,
+                        layout: currentResume.content.layout || defaultResume.layout,
                         createdAt: currentResume.createdAt,
                         updatedAt: currentResume.updatedAt,
                     }
                 });
             }
         }
-    }, [currentResume, id, dispatch, resume]);
+    }, [currentResume, id, dispatch]);
 
     useEffect(() => {
-        if (currentResume && !isEditingTitle) {
+        if (currentResume && currentResume.id === id && !isEditingTitle) {
             setEditedTitle(currentResume.title);
         }
-    }, [currentResume, isEditingTitle]);
+    }, [currentResume, id, isEditingTitle]);
 
     const handleSave = useCallback(async () => {
         if (!currentResume) return;
 
-        const summarySection = resume.sections.find(s => s.type === 'summary');
-        const experienceSection = resume.sections.find(s => s.type === 'experience');
-        const educationSection = resume.sections.find(s => s.type === 'education');
-        const skillsSection = resume.sections.find(s => s.type === 'skills');
-        const projectsSection = resume.sections.find(s => s.type === 'projects');
-        const certificationsSection = resume.sections.find(s => s.type === 'certifications');
-        const additionalInfoSection = resume.sections.find(s => s.type === 'additional-info');
-
-        const sectionOrder = resume.sections.map(section => ({
-            id: section.id,
-            type: section.type,
-            title: section.title,
-            enabled: section.enabled,
-            order: section.order,
-        }));
-
-        updateResume({
-            title: editedTitle || currentResume.title,
-            templateId: resume.template || 'modern',
-            content: {
-                personalInfo: resume.personalInfo,
-                summary: (summarySection?.content as any)?.summary || '',
-                experience: (experienceSection?.content as any)?.experiences || [],
-                education: (educationSection?.content as any)?.education || [],
-                skills: (skillsSection?.content as any)?.skills || [],
-                projects: (projectsSection?.content as any)?.projects || [],
-                certifications: (certificationsSection?.content as any)?.certifications || [],
-                additionalInfo: (additionalInfoSection?.content as any)?.additionalInfo || [],
-                sectionOrder,
-                layout: resume.layout,
-            },
-        });
+        try {
+            await updateResume({
+                title: editedTitle || currentResume.title,
+                templateId: resume.template || 'modern',
+                content: frontendResumeToBackendContent(resume),
+            });
+        } catch {
+            // Error is already surfaced via ResumeBackendContext error state
+        }
     }, [resume, currentResume, updateResume, editedTitle]);
 
     const handleTitleClick = () => setIsEditingTitle(true);
@@ -333,7 +330,7 @@ const EditorPageContent: React.FC = () => {
         if (titleSaveTimerRef.current) clearTimeout(titleSaveTimerRef.current);
         titleSaveTimerRef.current = setTimeout(() => {
             if (newTitle.trim() !== '' && currentResume && newTitle !== currentResume.title) {
-                updateResume({ title: newTitle });
+                Promise.resolve(updateResume({ title: newTitle })).catch(() => {});
             }
         }, 1000);
     };
@@ -344,7 +341,7 @@ const EditorPageContent: React.FC = () => {
             setEditedTitle(currentResume?.title || 'Untitled Resume');
         } else if (currentResume && editedTitle !== currentResume.title) {
             if (titleSaveTimerRef.current) clearTimeout(titleSaveTimerRef.current);
-            updateResume({ title: editedTitle });
+            Promise.resolve(updateResume({ title: editedTitle })).catch(() => {});
         }
     };
 
@@ -354,7 +351,7 @@ const EditorPageContent: React.FC = () => {
             if (editedTitle.trim() === '') setEditedTitle(currentResume?.title || 'Untitled Resume');
             else if (currentResume && editedTitle !== currentResume.title) {
                 if (titleSaveTimerRef.current) clearTimeout(titleSaveTimerRef.current);
-                updateResume({ title: editedTitle });
+                Promise.resolve(updateResume({ title: editedTitle })).catch(() => {});
             }
         } else if (e.key === 'Escape') {
             setEditedTitle(currentResume?.title || 'Untitled Resume');
@@ -367,7 +364,37 @@ const EditorPageContent: React.FC = () => {
     const handleShare = () => id && navigate(`/share/${id}`);
     const handleVersions = () => id && navigate(`/versions/${id}`);
 
-    if (!currentResume) {
+    if (!currentResume || currentResume.id !== id) {
+        if (error && !isLoading) {
+            return (
+                <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+                    <SEO title="Resume Editor" noindex />
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 max-w-md w-full text-center space-y-4">
+                        <h2 className="text-lg font-semibold text-gray-900">Unable to load resume</h2>
+                        <p className="text-sm text-red-600">{error}</p>
+                        <div className="flex items-center justify-center gap-3">
+                            <Button variant="secondary" size="sm" onClick={handleBack}>
+                                Back to Dashboard
+                            </Button>
+                            {id && (
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() => {
+                                        loadedIdRef.current = id;
+                                        syncedIdRef.current = null;
+                                        loadResume(id).catch(() => {});
+                                    }}
+                                >
+                                    Retry
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
                 <SEO title="Resume Editor" noindex />
