@@ -17,6 +17,7 @@ import { defaultSections } from '../constants/defaultResume';
 import type { ResumeResponse, ResumeContent } from '../types/api.types';
 import { TemplateThumbnail } from '../components/Templates/TemplateThumbnail';
 import { TemplateType } from '../types/resume.types';
+import { SEO } from '../components/common/SEO';
 
 export const DashboardPage: React.FC = () => {
     const navigate = useNavigate();
@@ -201,6 +202,7 @@ export const DashboardPage: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-gray-50">
+            <SEO title="Dashboard" noindex />
             {/* Header */}
             <header className="bg-white shadow-sm sticky top-0 z-40">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">

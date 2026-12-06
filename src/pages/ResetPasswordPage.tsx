@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import { clearAuthToken } from '../utils/axios';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
+import { SEO } from '../components/common/SEO';
 
 export const ResetPasswordPage: React.FC = () => {
     const navigate = useNavigate();
@@ -118,6 +119,7 @@ export const ResetPasswordPage: React.FC = () => {
     if (isCheckingSession) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
+                <SEO title="Reset Password" noindex />
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
             </div>
         );
@@ -126,6 +128,7 @@ export const ResetPasswordPage: React.FC = () => {
     if (!hasRecoverySession && !success) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+                <SEO title="Reset Password" noindex />
                 <div className="max-w-md w-full space-y-6 bg-white p-8 rounded-lg shadow-md text-center">
                     <h2 className="text-2xl font-bold text-gray-900">
                         Invalid or Expired Reset Link
@@ -147,6 +150,7 @@ export const ResetPasswordPage: React.FC = () => {
     if (success) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+                <SEO title="Reset Password" noindex />
                 <div className="max-w-md w-full space-y-8">
                     <div>
                         <h2 className="mt-6 text-center text-3xl font-bold text-gray-900">
@@ -177,6 +181,7 @@ export const ResetPasswordPage: React.FC = () => {
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+            <SEO title="Reset Password" noindex />
             <div className="max-w-md w-full space-y-8">
                 <div>
                     <h2 className="mt-6 text-center text-3xl font-bold text-gray-900">

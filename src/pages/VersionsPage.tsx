@@ -10,6 +10,7 @@ import { Button } from '../components/UI/Button';
 import { Modal } from '../components/UI/Modal';
 import { ArrowLeft, Clock, RotateCcw, Plus, Eye } from 'lucide-react';
 import type { ResumeVersion } from '../types/version.types';
+import { SEO } from '../components/common/SEO';
 
 export const VersionsPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -73,6 +74,7 @@ export const VersionsPage: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-gray-50">
+            <SEO title="Version History" noindex />
             {/* Header */}
             <header className="bg-white shadow-sm">
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
