@@ -9,6 +9,7 @@ import { useSharing } from '../hooks/useSharing';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 import { ArrowLeft, Copy, Check, Globe, Lock, Eye, Calendar } from 'lucide-react';
+import { SEO } from '../components/common/SEO';
 
 export const SharePage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -70,6 +71,7 @@ export const SharePage: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-gray-50">
+            <SEO title="Share Resume" noindex />
             {/* Header */}
             <header className="bg-white shadow-sm">
                 <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4">

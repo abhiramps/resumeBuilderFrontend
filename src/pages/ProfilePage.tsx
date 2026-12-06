@@ -10,6 +10,7 @@ import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 import { ArrowLeft, PlayCircle } from 'lucide-react';
 import { useReplayTutorial } from '../components/Tutorial';
+import { SEO } from '../components/common/SEO';
 
 export const ProfilePage: React.FC = () => {
     const navigate = useNavigate();
@@ -67,6 +68,7 @@ export const ProfilePage: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-gray-50">
+            <SEO title="Profile Settings" noindex />
             {/* Header */}
             <header className="bg-white shadow-sm">
                 <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-4">

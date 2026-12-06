@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Button } from '../components/UI/Button';
 import { API_CONFIG } from '../config/api.config';
 import { useAuth } from '../contexts/AuthContext';
+import { SEO } from '../components/common/SEO';
 
 export const VerifyEmailPage: React.FC = () => {
     const [searchParams] = useSearchParams();
@@ -50,6 +51,7 @@ export const VerifyEmailPage: React.FC = () => {
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+            <SEO title="Verify Email" noindex />
             <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-lg shadow-md text-center">
                 {status === 'verifying' && (
                     <div className="space-y-4">

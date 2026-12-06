@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Helmet } from "react-helmet-async";
 import { useLocation } from "react-router-dom";
 
@@ -70,6 +71,10 @@ export const SEO = ({
       ? `${title} | ${SITE_NAME}`
       : title
     : `${SITE_NAME} - Free ATS Resume Builder & Online CV Maker`;
+
+  useEffect(() => {
+    document.title = finalTitle;
+  }, [finalTitle]);
 
   const defaultDescription =
     "Create professional, ATS-friendly resumes for free with ResumeBuildr. Real-time preview, developer-focused templates, version history, and unlimited PDF export.";

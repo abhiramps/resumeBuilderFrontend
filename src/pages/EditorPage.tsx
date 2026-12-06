@@ -22,6 +22,7 @@ import { usePDFExport, formatExportFileName } from '../hooks/usePDFExport';
 import { useReactToPrint } from 'react-to-print';
 import { ArrowLeft, Download, Share2, History, Eye, Settings, Save, ChevronDown, Edit2, Layout, PanelRightClose, PanelRight, Printer } from 'lucide-react';
 import { QuickStartTutorial } from '../components/Tutorial';
+import { SEO } from '../components/common/SEO';
 
 const EditorPageContent: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -369,6 +370,7 @@ const EditorPageContent: React.FC = () => {
     if (!currentResume) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
+                <SEO title="Resume Editor" noindex />
                 <div className="text-center">
                     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
                     <p className="mt-4 text-gray-600">Loading resume...</p>
@@ -379,6 +381,7 @@ const EditorPageContent: React.FC = () => {
 
     return (
         <div className="h-screen flex flex-col bg-gray-50 print:h-auto print:overflow-visible print:bg-white print:block">
+            <SEO title={currentResume.title || 'Resume Editor'} noindex />
             <QuickStartTutorial resumeId={id} isNewResume={isNewResume} />
 
             {/* Header */}

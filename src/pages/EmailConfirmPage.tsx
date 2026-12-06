@@ -6,6 +6,7 @@
 import React, { useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Button } from "../components/UI/Button";
+import { SEO } from "../components/common/SEO";
 
 export const EmailConfirmPage: React.FC = () => {
   const navigate = useNavigate();
@@ -21,6 +22,7 @@ export const EmailConfirmPage: React.FC = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+      <SEO title="Email Confirmed" noindex />
       <div className="max-w-md w-full bg-white rounded-lg shadow-md p-8 text-center">
         <div className="mb-6">
           <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100">
