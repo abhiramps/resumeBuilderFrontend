@@ -244,8 +244,11 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
     const [endMonth, setEndMonth] = useState<string | undefined>(undefined);
     const [endYear, setEndYear] = useState<string | undefined>(undefined);
 
-    // Update local state when prop changes (e.g., when switching entries)
+    // Update local state when prop changes externally (e.g., switching entries, canvas edit, or undo/redo)
     useEffect(() => {
+        if (Object.keys(pendingUpdatesRef.current).length > 0 && localExperienceRef.current.id === experience.id) {
+            return;
+        }
         setLocalExperience(experience);
         localExperienceRef.current = experience;
         pendingUpdatesRef.current = {};
@@ -256,7 +259,7 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
         setStartYear(sYear);
         setEndMonth(eMonth);
         setEndYear(eYear);
-    }, [experience.id]); // Only update when switching to a different experience
+    }, [experience]);
 
     const flushPendingUpdates = useCallback(() => {
         if (debounceTimerRef.current) {

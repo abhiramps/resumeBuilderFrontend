@@ -206,8 +206,11 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
     const [endMonth, setEndMonth] = useState<string | undefined>(undefined);
     const [endYear, setEndYear] = useState<string | undefined>(undefined);
 
-    // Update local state when prop changes (e.g., when switching entries)
+    // Update local state when prop changes externally (e.g., switching entries, canvas edit, or undo/redo)
     useEffect(() => {
+        if (Object.keys(pendingUpdatesRef.current).length > 0 && localEducationRef.current.id === education.id) {
+            return;
+        }
         setLocalEducation(education);
         localEducationRef.current = education;
         pendingUpdatesRef.current = {};
@@ -218,7 +221,7 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
         setStartYear(sYear);
         setEndMonth(eMonth);
         setEndYear(eYear);
-    }, [education.id]);
+    }, [education]);
 
     // Cleanup on unmount
     useEffect(() => {

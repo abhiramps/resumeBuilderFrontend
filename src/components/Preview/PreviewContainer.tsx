@@ -3,7 +3,8 @@ import { ResumePreview } from "./ResumePreview";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { usePDFExportContext } from "../../contexts/PDFExportContext";
 import { useResumePagination } from "../../hooks/useResumePagination";
-import { ZoomIn, ZoomOut, Maximize2, FileText } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize2, FileText, MousePointerClick } from "lucide-react";
+import { CanvasEditProvider } from "../../contexts/CanvasEditContext";
 
 /**
  * Preview Container Component Props
@@ -15,6 +16,10 @@ export interface PreviewContainerProps {
   showZoomControls?: boolean;
   /** Deprecated: Whether to show print mode toggle (Print mode is now always on) */
   showPrintMode?: boolean;
+  /** Allow 2-way direct canvas editing inside this preview */
+  enableDirectEdit?: boolean;
+  /** Callback to jump to a section in the left sidebar when clicking structured fields */
+  onFocusSection?: (sectionTarget: string) => void;
 }
 
 // Standard A4 pixel dimensions at 96 DPI (210mm x 296.5mm)
@@ -35,10 +40,22 @@ const ZOOM_LEVELS = [40, 50, 60, 75, 85, 100, 115, 125, 150];
 export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   className = "",
   showZoomControls = true,
+  enableDirectEdit = false,
+  onFocusSection,
 }) => {
   const { resume } = useResumeContext();
   const { previewRef, zoom, setZoom } = usePDFExportContext();
-  const { paginatedResumes, isCalculating } = useResumePagination(resume);
+
+  const [directEditEnabled, setDirectEditEnabled] = useState<boolean>(() =>
+    enableDirectEdit && typeof window !== "undefined" ? window.innerWidth >= 1024 : false
+  );
+  const [isEditingField, setIsEditingField] = useState(false);
+
+  const { paginatedResumes, isCalculating } = useResumePagination(resume, {
+    paused: isEditingField,
+  });
+
+  const isCanvasEditable = enableDirectEdit && directEditEnabled;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [isAutoFit, setIsAutoFit] = useState(true);
@@ -179,6 +196,29 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
               <span className="hidden sm:inline">Fit</span>
             </button>
           )}
+
+          {/* Direct Canvas Edit Toggle */}
+          {enableDirectEdit && (
+            <button
+              type="button"
+              onClick={() => setDirectEditEnabled((prev) => !prev)}
+              className={`ml-1 pl-2 border-l border-gray-200 flex items-center gap-1.5 pr-2 py-0.5 rounded-full text-xs font-medium transition-colors ${
+                directEditEnabled
+                  ? "text-blue-700 bg-blue-50 hover:bg-blue-100"
+                  : "text-gray-500 hover:text-gray-800 hover:bg-gray-100"
+              }`}
+              title={
+                directEditEnabled
+                  ? "Direct canvas editing is ON — click any text on the page to edit. Click to switch to read-only preview."
+                  : "Direct canvas editing is OFF — click to enable editing directly on the page."
+              }
+            >
+              <MousePointerClick className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {directEditEnabled ? "Direct Edit" : "View Only"}
+              </span>
+            </button>
+          )}
         </div>
       )}
 
@@ -198,33 +238,39 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
             }}
           >
             <div className="preview-zoom-wrapper" style={zoomWrapperStyle}>
-              <div
-                ref={previewRef}
-                className="print-wrapper flex flex-col items-center print:block"
-                style={{ gap: `${PAGE_GAP_PX}px` }}
+              <CanvasEditProvider
+                enabled={isCanvasEditable}
+                onFocusSection={onFocusSection}
+                onEditingFieldChange={setIsEditingField}
               >
-                {paginatedResumes.map((pageResume, i) => (
-                  <div
-                    key={i}
-                    className="resume-page bg-white shadow-[0_4px_24px_rgba(15,23,42,0.10)] ring-1 ring-gray-900/5 print:shadow-none print:ring-0 print:m-0"
-                    style={{
-                      width: "210mm",
-                      height: "296.5mm",
-                      position: "relative",
-                      overflow: "hidden",
-                      padding: `${resume.layout.pageMargins.top}in ${resume.layout.pageMargins.right}in ${resume.layout.pageMargins.bottom}in ${resume.layout.pageMargins.left}in`,
-                      pageBreakAfter: i < paginatedResumes.length - 1 ? "always" : "auto",
-                    }}
-                  >
-                    <ResumePreview
-                      resume={pageResume}
-                      printMode={true}
-                      className="h-full w-full"
-                      hideHeader={i > 0}
-                    />
-                  </div>
-                ))}
-              </div>
+                <div
+                  ref={previewRef}
+                  className="print-wrapper flex flex-col items-center print:block"
+                  style={{ gap: `${PAGE_GAP_PX}px` }}
+                >
+                  {paginatedResumes.map((pageResume, i) => (
+                    <div
+                      key={i}
+                      className="resume-page bg-white shadow-[0_4px_24px_rgba(15,23,42,0.10)] ring-1 ring-gray-900/5 print:shadow-none print:ring-0 print:m-0"
+                      style={{
+                        width: "210mm",
+                        height: "296.5mm",
+                        position: "relative",
+                        overflow: "hidden",
+                        padding: `${resume.layout.pageMargins.top}in ${resume.layout.pageMargins.right}in ${resume.layout.pageMargins.bottom}in ${resume.layout.pageMargins.left}in`,
+                        pageBreakAfter: i < paginatedResumes.length - 1 ? "always" : "auto",
+                      }}
+                    >
+                      <ResumePreview
+                        resume={pageResume}
+                        printMode={true}
+                        className="h-full w-full"
+                        hideHeader={i > 0}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </CanvasEditProvider>
             </div>
           </div>
         </div>

@@ -837,7 +837,12 @@ const EditorPageContent: React.FC = () => {
                     />
 
                     <div className="flex-1 min-h-0 pt-2 sm:pt-4 z-10 relative print:p-0 print:min-h-0">
-                        <PreviewContainer className="h-full w-full" showZoomControls={true} />
+                        <PreviewContainer
+                            className="h-full w-full"
+                            showZoomControls={true}
+                            enableDirectEdit={true}
+                            onFocusSection={handleJumpToSection}
+                        />
                     </div>
                 </main>
 

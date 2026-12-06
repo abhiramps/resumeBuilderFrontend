@@ -31,7 +31,11 @@ interface SectionMeasurement {
     items: MeasuredItem[];
 }
 
-export const useResumePagination = (resume: Resume) => {
+export const useResumePagination = (
+    resume: Resume,
+    options?: { paused?: boolean }
+) => {
+    const paused = options?.paused ?? false;
     const [paginatedResumes, setPaginatedResumes] = useState<Resume[]>([]);
     const [isCalculating, setIsCalculating] = useState(true);
 
@@ -384,6 +388,7 @@ export const useResumePagination = (resume: Resume) => {
     }, [resume]);
 
     useEffect(() => {
+        if (paused) return;
         let cancelled = false;
         // Debounce
         const timer = setTimeout(() => {
@@ -393,7 +398,7 @@ export const useResumePagination = (resume: Resume) => {
             cancelled = true;
             clearTimeout(timer);
         };
-    }, [calculatePages]);
+    }, [calculatePages, paused]);
 
     return { paginatedResumes, isCalculating };
 };
