@@ -8,7 +8,8 @@ export const TermsPage: React.FC = () => {
     <div className="min-h-screen bg-gray-50 font-inter">
       <SEO
         title="Terms of Service"
-        description="Terms and conditions for using ResumeBuilder"
+        description="Read the ResumeBuildr terms of service governing your use of our free ATS resume builder."
+        path="/terms"
         useCompanyTitle={true}
       />
 

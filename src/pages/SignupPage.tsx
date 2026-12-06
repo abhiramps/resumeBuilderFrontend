@@ -126,9 +126,9 @@ export const SignupPage: React.FC = () => {
       <div className="max-w-md w-full space-y-6 sm:space-y-8">
         {/* Header */}
         <div>
-          <h2 className="mt-4 sm:mt-6 text-center text-2xl sm:text-3xl font-bold text-gray-900">
+          <h1 className="mt-4 sm:mt-6 text-center text-2xl sm:text-3xl font-bold text-gray-900">
             Create your account
-          </h2>
+          </h1>
           <p className="mt-2 text-center text-sm text-gray-600 px-4">
             Or{" "}
             <Link

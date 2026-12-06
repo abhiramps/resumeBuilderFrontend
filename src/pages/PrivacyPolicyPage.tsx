@@ -8,7 +8,8 @@ export const PrivacyPolicyPage: React.FC = () => {
     <div className="min-h-screen bg-gray-50 font-inter">
       <SEO
         title="Privacy Policy"
-        description="Privacy policy for ResumeBuilder"
+        description="Read the ResumeBuildr privacy policy to learn how we protect your resume data and personal information."
+        path="/privacy-policy"
         useCompanyTitle={true}
       />
 

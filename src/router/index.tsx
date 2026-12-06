@@ -21,6 +21,7 @@ import {
   OAuthCallbackPage,
   ResetPasswordPage,
   VerifyEmailPage,
+  NotFoundPage,
 } from "../pages";
 import { useAuth } from "../contexts/AuthContext";
 import { ResumeProvider } from "../contexts/ResumeContext";
@@ -169,6 +170,6 @@ export const router = createBrowserRouter([
   },
   {
     path: "*",
-    element: <Navigate to="/dashboard" replace />,
+    element: <NotFoundPage />,
   },
 ]);

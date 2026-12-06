@@ -1,0 +1,17 @@
+{
+  "name": "ResumeBuildr - Free ATS Resume Builder",
+  "short_name": "ResumeBuildr",
+  "description": "Create professional, ATS-friendly resumes for free with real-time preview, developer-focused templates, and unlimited PDF export.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
