@@ -47,6 +47,7 @@ export const useUndoRedo = (
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isUndoRedoActionRef = useRef(false);
     const lastTemplateRef = useRef(currentState.template);
+    const lastResumeIdRef = useRef(currentState.id);
 
     // Update present state when current state changes (but not during undo/redo)
     useEffect(() => {
@@ -55,8 +56,9 @@ export const useUndoRedo = (
             return;
         }
 
-        // Clear history if template changed
-        if (lastTemplateRef.current !== currentState.template) {
+        // Clear history if resume ID or template changed (e.g. loading a resume from backend)
+        if (lastResumeIdRef.current !== currentState.id || lastTemplateRef.current !== currentState.template) {
+            lastResumeIdRef.current = currentState.id;
             lastTemplateRef.current = currentState.template;
             historyRef.current = {
                 past: [],
@@ -159,17 +161,29 @@ export const useUndoRedo = (
     // Keyboard shortcuts
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
+            // Do not hijack native undo/redo when user is typing in an input, textarea, or contenteditable
+            const target = e.target as HTMLElement | null;
+            if (
+                target &&
+                (target.tagName === 'INPUT' ||
+                    target.tagName === 'TEXTAREA' ||
+                    target.isContentEditable)
+            ) {
+                return;
+            }
+
             const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
             const ctrlKey = isMac ? e.metaKey : e.ctrlKey;
+            const key = e.key.toLowerCase();
 
             // Undo: Ctrl/Cmd+Z
-            if (ctrlKey && e.key === 'z' && !e.shiftKey) {
+            if (ctrlKey && key === 'z' && !e.shiftKey) {
                 e.preventDefault();
                 undo();
             }
 
-            // Redo: Ctrl/Cmd+Shift+Z
-            if (ctrlKey && e.key === 'z' && e.shiftKey) {
+            // Redo: Ctrl/Cmd+Shift+Z or Ctrl+Y
+            if ((ctrlKey && key === 'z' && e.shiftKey) || (!isMac && ctrlKey && key === 'y')) {
                 e.preventDefault();
                 redo();
             }

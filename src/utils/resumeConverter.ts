@@ -162,35 +162,39 @@ export const frontendResumeToBackendContent = (resume: Resume): any => {
             enabled: s.enabled,
             order: s.order,
         })),
+        layout: resume.layout,
     };
 
     resume.sections.forEach(section => {
         const sectionContent = section.content as any;
         switch (section.type) {
             case 'summary':
-                content.summary = sectionContent.summary;
+                content.summary = sectionContent?.summary ?? '';
                 break;
             case 'experience':
-                content.experience = sectionContent.experiences;
+                content.experience = sectionContent?.experiences ?? [];
                 break;
             case 'education':
-                content.education = sectionContent.education;
+                content.education = sectionContent?.education ?? [];
                 break;
             case 'skills':
-                content.skills = sectionContent.skills;
+                content.skills = sectionContent?.skills ?? [];
                 break;
             case 'projects':
-                content.projects = sectionContent.projects;
+                content.projects = sectionContent?.projects ?? [];
                 break;
             case 'certifications':
-                content.certifications = sectionContent.certifications;
+                content.certifications = sectionContent?.certifications ?? [];
+                break;
+            case 'additional-info':
+                content.additionalInfo = sectionContent?.additionalInfo ?? [];
                 break;
             case 'custom':
                 if (!content.customSections) content.customSections = [];
                 content.customSections.push({
-                    id: sectionContent.custom.id,
-                    title: sectionContent.custom.title,
-                    content: sectionContent.custom.content,
+                    id: section.id,
+                    title: sectionContent?.custom?.title ?? section.title ?? '',
+                    content: sectionContent?.custom?.content ?? '',
                     order: section.order,
                 });
                 break;

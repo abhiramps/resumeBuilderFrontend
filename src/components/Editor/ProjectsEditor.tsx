@@ -388,6 +388,8 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
 
     // Local state for immediate UI updates
     const [localProject, setLocalProject] = useState(project);
+    const localProjectRef = useRef(project);
+    const pendingUpdatesRef = useRef<Partial<Project>>({});
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Track date selections separately for better UX
@@ -399,6 +401,8 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
     // Update local state when prop changes (e.g., when switching entries)
     useEffect(() => {
         setLocalProject(project);
+        localProjectRef.current = project;
+        pendingUpdatesRef.current = {};
         // Parse and set date selections
         const [sYear, sMonth] = project.startDate ? project.startDate.split("-") : [undefined, undefined];
         const [eYear, eMonth] = project.endDate ? project.endDate.split("-") : [undefined, undefined];
@@ -417,21 +421,40 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
         };
     }, []);
 
+    const flushPendingUpdates = useCallback(() => {
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+            debounceTimerRef.current = null;
+        }
+        const updates = pendingUpdatesRef.current;
+        if (Object.keys(updates).length > 0) {
+            pendingUpdatesRef.current = {};
+            onUpdate(project.id, updates);
+        }
+    }, [project.id, onUpdate]);
+
     const handleFieldUpdate = (field: keyof Project, value: any) => {
         // Update local state immediately for instant UI feedback
-        const updatedProject = { ...localProject, [field]: value };
+        const updatedProject = { ...localProjectRef.current, [field]: value };
+        localProjectRef.current = updatedProject;
         setLocalProject(updatedProject);
+        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, [field]: value };
 
         // Validate the updated project
         const errors = validateProject(updatedProject);
         setValidationErrors(errors);
 
-        // Debounce the parent update
+        // Debounce the parent update without dropping earlier field edits
         if (debounceTimerRef.current) {
             clearTimeout(debounceTimerRef.current);
         }
         debounceTimerRef.current = setTimeout(() => {
-            onUpdate(project.id, { [field]: value });
+            const updates = pendingUpdatesRef.current;
+            pendingUpdatesRef.current = {};
+            debounceTimerRef.current = null;
+            if (Object.keys(updates).length > 0) {
+                onUpdate(project.id, updates);
+            }
         }, 300);
     };
 
@@ -471,16 +494,26 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
     };
 
     const handleCurrentToggle = (current: boolean) => {
-        // Update local state immediately
-        const updated = { ...localProject, current, endDate: current ? "" : localProject.endDate };
+        const nextEndDate = current ? "" : localProjectRef.current.endDate;
+        if (current) {
+            setEndMonth(undefined);
+            setEndYear(undefined);
+        }
+        const updated = { ...localProjectRef.current, current, endDate: nextEndDate };
+        localProjectRef.current = updated;
         setLocalProject(updated);
+        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, current, endDate: nextEndDate };
 
-        // Debounce parent update
         if (debounceTimerRef.current) {
             clearTimeout(debounceTimerRef.current);
         }
         debounceTimerRef.current = setTimeout(() => {
-            onUpdate(project.id, { current, endDate: current ? "" : localProject.endDate });
+            const updates = pendingUpdatesRef.current;
+            pendingUpdatesRef.current = {};
+            debounceTimerRef.current = null;
+            if (Object.keys(updates).length > 0) {
+                onUpdate(project.id, updates);
+            }
         }, 300);
     };
 
@@ -544,7 +577,12 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                     {/* Action buttons */}
                     <button
                         type="button"
-                        onClick={() => onToggleEdit(project.id)}
+                        onClick={() => {
+                            if (isEditing) {
+                                flushPendingUpdates();
+                            }
+                            onToggleEdit(project.id);
+                        }}
                         className="px-2 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
                     >
                         {isEditing ? "Save" : "Edit"}

@@ -1,5 +1,7 @@
 import React from 'react';
 import { useResumeContext } from '../../contexts/ResumeContext';
+import { useResumeBackend } from '../../contexts/ResumeBackendContext';
+import { frontendResumeToBackendContent } from '../../utils/resumeConverter';
 import { SortableSectionList } from './SortableSectionList';
 import { ATSScorePanel } from './ATSScorePanel';
 import { PersonalInfoEditor } from './PersonalInfoEditor';
@@ -25,18 +27,41 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
     onToggleCollapse = () => {} 
 }) => {
     const { resume, dispatch, atsValidation } = useResumeContext();
+    const { currentResume, updateResume } = useResumeBackend();
+
+    const saveSectionsToBackend = (updatedSections: ResumeSection[]) => {
+        if (!currentResume) return;
+        const content = frontendResumeToBackendContent({
+            ...resume,
+            sections: updatedSections,
+        });
+        Promise.resolve(updateResume({ content })).catch(() => {});
+    };
 
     const handleReorderSections = (sectionIds: string[]) => {
         dispatch({ type: 'REORDER_SECTIONS', payload: sectionIds });
+        const reorderedSections = sectionIds
+            .map((sectionId, index) => {
+                const section = resume.sections.find((s) => s.id === sectionId);
+                return section ? { ...section, order: index } : null;
+            })
+            .filter(Boolean) as ResumeSection[];
+        saveSectionsToBackend(reorderedSections);
     };
 
     const handleToggleSection = (sectionId: string) => {
         dispatch({ type: 'TOGGLE_SECTION', payload: sectionId });
+        const updatedSections = resume.sections.map((section) =>
+            section.id === sectionId ? { ...section, enabled: !section.enabled } : section
+        );
+        saveSectionsToBackend(updatedSections);
     };
 
     const handleDeleteSection = (sectionId: string) => {
         if (window.confirm('Are you sure you want to delete this section?')) {
             dispatch({ type: 'DELETE_SECTION', payload: sectionId });
+            const updatedSections = resume.sections.filter((section) => section.id !== sectionId);
+            saveSectionsToBackend(updatedSections);
         }
     };
 
@@ -117,21 +142,23 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                     onClick={() => {
                         const title = prompt('Enter section title:');
                         if (title?.trim()) {
+                            const sectionId = Math.random().toString(36).substr(2, 9);
                             const newSection: ResumeSection = {
-                                id: Math.random().toString(36).substr(2, 9),
+                                id: sectionId,
                                 type: 'custom',
                                 title: title.trim(),
                                 enabled: true,
                                 order: resume.sections.length,
                                 content: {
                                     custom: {
-                                        id: Math.random().toString(36).substr(2, 9),
+                                        id: sectionId,
                                         title: title.trim(),
                                         content: '',
                                     },
                                 },
                             };
                             dispatch({ type: 'ADD_SECTION', payload: newSection });
+                            saveSectionsToBackend([...resume.sections, newSection]);
                         }
                     }}
                     className="w-full py-2.5 sm:py-3 px-3 sm:px-4 bg-white border-2 border-dashed border-gray-300 rounded-lg text-sm sm:text-base text-gray-600 hover:border-blue-400 hover:text-blue-600 transition-colors flex items-center justify-center gap-2 group"

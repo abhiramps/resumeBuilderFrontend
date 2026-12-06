@@ -2,6 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from "react";
 import { Textarea, Button } from "../UI";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
+import { frontendResumeToBackendContent } from "../../utils/resumeConverter";
 
 /**
  * Summary Editor Component Props
@@ -111,58 +112,27 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
 
   // Local state for immediate UI updates
   const [localSummary, setLocalSummary] = useState(propsSummary);
+  const lastDispatchedSummaryRef = useRef(propsSummary);
 
-  // Sync local state when props change (e.g., loading saved data)
+  // Sync local state when props change externally (e.g., loading saved data, undo/redo)
   useEffect(() => {
-    setLocalSummary(propsSummary);
-  }, [summarySection?.id]); // Only sync when section changes
+    if (propsSummary !== lastDispatchedSummaryRef.current) {
+      setLocalSummary(propsSummary);
+      lastDispatchedSummaryRef.current = propsSummary;
+    }
+  }, [propsSummary, summarySection?.id, resume.id]);
 
   // Character and word counts (use local state)
   const charCount = localSummary.length;
   const wordCount = localSummary.trim() ? localSummary.trim().split(/\s+/).length : 0;
 
-  // Validation states
+  // Validation states (allow standard resume punctuation like +, /, %, &, ', ", #, @)
   const isOptimalLength = charCount >= 150 && charCount <= 300;
-  const hasSpecialChars = /[^\w\s.,;:!?()-]/.test(localSummary);
+  const hasSpecialChars = /[^\w\s.,;:!?()'"\/+&%#@\-–—]/.test(localSummary);
   const isValidFormat = !hasSpecialChars;
 
   // Ref to store the debounce timer
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  /**
-   * content mapper helper
-   */
-  const mapResumeToContent = (updatedSummary: string) => {
-      const content: any = {
-          personalInfo: resume.personalInfo,
-          sectionOrder: resume.sections.map(s => ({
-              id: s.id,
-              type: s.type,
-              title: s.title,
-              enabled: s.enabled,
-              order: s.order
-          })),
-          summary: updatedSummary,
-          // Map other sections from backend state if available to preserve them
-          experience: currentResume?.content?.experience || (resume.sections.find(s => s.type === 'experience')?.content as any)?.experiences || [],
-          education: currentResume?.content?.education || (resume.sections.find(s => s.type === 'education')?.content as any)?.education || [],
-          skills: currentResume?.content?.skills || (resume.sections.find(s => s.type === 'skills')?.content as any)?.skills || [],
-          certifications: currentResume?.content?.certifications || (resume.sections.find(s => s.type === 'certifications')?.content as any)?.certifications || [],
-          projects: currentResume?.content?.projects || (resume.sections.find(s => s.type === 'projects')?.content as any)?.projects || [],
-          languages: currentResume?.content?.languages || [],
-          customSections: currentResume?.content?.customSections || resume.sections
-              .filter(s => s.type === 'custom')
-              .map(s => ({
-                  id: s.id,
-                  title: s.title,
-                  content: (s.content as any)?.custom?.content || '',
-                  order: s.order
-              })),
-          layout: currentResume?.content?.layout || resume.layout,
-          additionalInfo: currentResume?.content?.additionalInfo || (resume.sections.find(s => s.type === 'additional-info')?.content as any)?.additionalInfo || []
-      };
-      return content;
-  };
 
   /**
    * Save to backend helper
@@ -172,7 +142,8 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
 
     try {
       setSaveStatus("saving");
-      const content = mapResumeToContent(updatedValue);
+      const content = frontendResumeToBackendContent(resume);
+      content.summary = updatedValue;
       await updateResume({ content });
       setSaveStatus("saved");
       
@@ -197,6 +168,7 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
       
       debounceTimerRef.current = setTimeout(() => {
         if (summarySection) {
+          lastDispatchedSummaryRef.current = value;
           // 1. Update local context
           dispatch({
             type: "UPDATE_SECTION",

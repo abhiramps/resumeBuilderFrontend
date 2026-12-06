@@ -58,7 +58,8 @@ export const TemplateCustomization: React.FC = () => {
       {currentTemplate === "classic" && <ClassicOptions />}
       {currentTemplate === "modern" && <ModernOptions />}
       {currentTemplate === "minimal" && <MinimalOptions />}
-      {currentTemplate === "professional" && <ProfessionalOptions />}
+      {(currentTemplate === "professional" || currentTemplate === "professional-sample-1") && <ProfessionalOptions />}
+      {currentTemplate === "academic" && <ClassicOptions />}
     </div>
   );
 };
@@ -72,10 +73,8 @@ const ClassicOptions: React.FC = () => {
     resume.layout.fontFamily?.includes("Times") ||
     resume.layout.fontFamily?.includes("Georgia");
 
-  const toggleFontStyle = () => {
-    const newFont = isSerif
-      ? "Arial, Helvetica, sans-serif"
-      : "Times New Roman, serif";
+  const setFontStyle = (serif: boolean) => {
+    const newFont = serif ? "Times New Roman" : "Arial";
     dispatch({ type: "UPDATE_FONT_FAMILY", payload: newFont });
   };
 
@@ -101,7 +100,7 @@ const ClassicOptions: React.FC = () => {
         <label className="text-xs font-medium text-gray-700">Font Style</label>
         <div className="flex gap-2">
           <button
-            onClick={toggleFontStyle}
+            onClick={() => setFontStyle(true)}
             className={`flex-1 px-3 py-2 text-xs rounded transition-colors ${
               isSerif
                 ? "bg-purple-600 text-white"
@@ -111,7 +110,7 @@ const ClassicOptions: React.FC = () => {
             Serif
           </button>
           <button
-            onClick={toggleFontStyle}
+            onClick={() => setFontStyle(false)}
             className={`flex-1 px-3 py-2 text-xs rounded transition-colors ${
               !isSerif
                 ? "bg-purple-600 text-white"
@@ -316,8 +315,8 @@ const ProfessionalOptions: React.FC = () => {
     {
       name: "Navy Professional",
       primary: "#2c3e50",
-      secondary: "#555",
-      text: "#333",
+      secondary: "#555555",
+      text: "#333333",
     },
     {
       name: "Dark Blue",

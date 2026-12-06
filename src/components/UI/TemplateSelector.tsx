@@ -109,7 +109,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
     null
   );
 
-  const currentInfo = TEMPLATE_INFO[currentTemplate];
+  const currentInfo = TEMPLATE_INFO[currentTemplate] || TEMPLATE_INFO.modern;
 
   const handleTemplateSelect = (template: TemplateType) => {
     if (template === currentTemplate) {
