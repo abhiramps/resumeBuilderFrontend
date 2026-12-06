@@ -95,7 +95,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
                 {/* Content */}
                 <div 
-                    className="flex-1 pb-safe-area min-h-0"
+                    className="flex-1 overflow-y-auto pb-safe-area min-h-0"
                 >
                     {children}
                 </div>

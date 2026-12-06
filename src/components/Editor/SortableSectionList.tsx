@@ -26,6 +26,9 @@ interface SortableSectionListProps {
     onToggleSection: (sectionId: string) => void;
     onDeleteSection: (sectionId: string) => void;
     renderSectionContent: (section: ResumeSection) => React.ReactNode;
+    expandedSectionIds?: Set<string>;
+    onToggleExpand?: (sectionId: string) => void;
+    getSectionBadge?: (section: ResumeSection) => string | undefined;
 }
 
 export const SortableSectionList: React.FC<SortableSectionListProps> = ({
@@ -34,10 +37,12 @@ export const SortableSectionList: React.FC<SortableSectionListProps> = ({
     onToggleSection,
     onDeleteSection,
     renderSectionContent,
+    expandedSectionIds,
+    onToggleExpand,
+    getSectionBadge,
 }) => {
     const [activeId, setActiveId] = React.useState<string | null>(null);
 
-    // Configure sensors for drag interactions
     const sensors = useSensors(
         useSensor(MouseSensor, {
             activationConstraint: {
@@ -77,7 +82,6 @@ export const SortableSectionList: React.FC<SortableSectionListProps> = ({
         setActiveId(null);
     };
 
-    // Sort sections by order
     const sortedSections = [...sections].sort((a, b) => a.order - b.order);
     const activeSection = sortedSections.find((s) => s.id === activeId);
 
@@ -93,13 +97,16 @@ export const SortableSectionList: React.FC<SortableSectionListProps> = ({
                 items={sortedSections.map((s) => s.id)}
                 strategy={verticalListSortingStrategy}
             >
-                <div className="space-y-4">
+                <div className="space-y-2.5">
                     {sortedSections.map((section) => (
                         <DraggableSection
                             key={section.id}
                             section={section}
                             onToggle={() => onToggleSection(section.id)}
                             onDelete={() => onDeleteSection(section.id)}
+                            isExpanded={expandedSectionIds ? expandedSectionIds.has(section.id) : undefined}
+                            onToggleExpand={onToggleExpand ? () => onToggleExpand(section.id) : undefined}
+                            summaryBadge={getSectionBadge?.(section)}
                         >
                             {renderSectionContent(section)}
                         </DraggableSection>
@@ -107,11 +114,10 @@ export const SortableSectionList: React.FC<SortableSectionListProps> = ({
                 </div>
             </SortableContext>
 
-            {/* Drag Overlay for visual feedback */}
             <DragOverlay>
                 {activeSection ? (
-                    <div className="bg-white rounded-lg border-2 border-blue-500 shadow-2xl p-4 opacity-90">
-                        <h3 className="font-semibold text-gray-900">{activeSection.title}</h3>
+                    <div className="bg-white rounded-xl border-2 border-blue-500 shadow-2xl px-4 py-3 opacity-95">
+                        <h3 className="text-sm font-semibold text-gray-900">{activeSection.title}</h3>
                     </div>
                 ) : null}
             </DragOverlay>

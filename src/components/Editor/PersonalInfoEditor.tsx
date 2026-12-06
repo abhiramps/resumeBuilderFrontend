@@ -1,30 +1,19 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { Input, Button } from "../UI";
+import { ChevronDown, ChevronUp, User } from "lucide-react";
+import { Input } from "../UI";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { PersonalInfo } from "../../types/resume.types";
 import { frontendResumeToBackendContent } from "../../utils/resumeConverter";
 
-/**
- * Custom link interface for additional URLs
- */
-interface CustomLink {
-  id: string;
-  label: string;
-  url: string;
-}
-
-/**
- * Personal Info Editor Component Props
- */
 export interface PersonalInfoEditorProps {
   className?: string;
+  /** Optional controlled expanded state */
+  isExpanded?: boolean;
+  /** Optional controlled toggle handler */
+  onToggleExpand?: () => void;
 }
 
-/**
- * Validation error interface
- */
 interface ValidationErrors {
   fullName?: string;
   title?: string;
@@ -34,193 +23,114 @@ interface ValidationErrors {
   linkedin?: string;
   github?: string;
   portfolio?: string;
-  customLinks?: { [key: string]: string | undefined };
 }
 
-/**
- * Personal Information Editor Component
- *
- * Provides a comprehensive form for editing personal information with:
- * - Real-time validation
- * - Custom links management
- * - Context integration
- * - Collapsible sections
- * - Error handling
- */
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const phoneRegex = /^[\+]?[\d]{1,16}$/;
+const urlRegex =
+  /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$/;
+
 export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
   className = "",
+  isExpanded: controlledExpanded,
+  onToggleExpand,
 }) => {
   const { resume, dispatch } = useResumeContext();
-  const {
-    currentResume,
-    updateResume,
-  } = useResumeBackend();
+  const { currentResume, updateResume } = useResumeBackend();
   const [personalInfo, setPersonalInfo] = useState<PersonalInfo>(
     resume.personalInfo
   );
-  const [customLinks, setCustomLinks] = useState<CustomLink[]>([]);
   const [errors, setErrors] = useState<ValidationErrors>({});
-  const [isCollapsed, setIsCollapsed] = useState(true);
-  // Autosave status state
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const lastSavedDataRef = useRef<string>(JSON.stringify(resume.personalInfo));
+  // Default expanded so users can start typing immediately
+  const [internalExpanded, setInternalExpanded] = useState(true);
 
-  // Update local state when context changes
+  const isExpanded =
+    controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
+
+  const handleToggleExpand = () => {
+    if (onToggleExpand) {
+      onToggleExpand();
+    } else {
+      setInternalExpanded((prev) => !prev);
+    }
+  };
+
   useEffect(() => {
     setPersonalInfo(resume.personalInfo);
   }, [resume.personalInfo]);
 
-  /**
-   * Email validation regex
-   */
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-  /**
-   * Phone validation regex (supports international and local formats, including leading 0)
-   */
-  const phoneRegex = /^[\+]?[\d]{1,16}$/;
-
-  /**
-   * URL validation regex
-   */
-  const urlRegex =
-    /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$/;
-
-  /**
-   * Check if the personal info is valid for saving to backend
-   * Relaxed validation to allow saving incomplete drafts
-   */
   const isPersonalInfoValid = (info: PersonalInfo): boolean => {
-    // Only check for format validity, allow empty required fields for draft saving
-    
-    // Check formatted fields if provided
-    if (info.email && info.email.trim()) {
-      if (!emailRegex.test(info.email)) return false;
+    if (info.email && info.email.trim() && !emailRegex.test(info.email)) {
+      return false;
     }
-
     if (info.phone && info.phone.trim()) {
       const cleanPhone = info.phone.replace(/[\s\-\(\)]/g, "");
       if (!phoneRegex.test(cleanPhone)) return false;
     }
-
-    // Check optional URLs
     if (info.linkedin && !urlRegex.test(info.linkedin)) return false;
     if (info.github && !urlRegex.test(info.github)) return false;
     if (info.portfolio && !urlRegex.test(info.portfolio)) return false;
-
     return true;
   };
 
-  /**
-   * Validate email format
-   */
   const validateEmail = (email: string): string | undefined => {
-    if (!email.trim()) {
-      return "Email is required";
-    }
-    if (!emailRegex.test(email)) {
-      return "Please enter a valid email address";
-    }
+    if (!email.trim()) return "Email is required";
+    if (!emailRegex.test(email)) return "Please enter a valid email address";
     return undefined;
   };
 
-  /**
-   * Validate phone format
-   */
   const validatePhone = (phone: string): string | undefined => {
-    if (!phone.trim()) {
-      return "Phone number is required";
-    }
+    if (!phone.trim()) return "Phone number is required";
     const cleanPhone = phone.replace(/[\s\-\(\)]/g, "");
-    if (!phoneRegex.test(cleanPhone)) {
-      return "Please enter a valid phone number";
-    }
+    if (!phoneRegex.test(cleanPhone)) return "Please enter a valid phone number";
     return undefined;
   };
 
-  /**
-   * Validate URL format
-   */
   const validateUrl = (url: string, fieldName: string): string | undefined => {
-    if (!url.trim()) {
-      return undefined; // URLs are optional
-    }
-    if (!urlRegex.test(url)) {
-      return `Please enter a valid ${fieldName} URL`;
-    }
+    if (!url.trim()) return undefined;
+    if (!urlRegex.test(url)) return `Please enter a valid ${fieldName} URL`;
     return undefined;
   };
 
-
-
-  // Debounce timer ref
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  /**
-   * Save to backend helper
-   */
   const saveToBackend = async (updatedInfo: PersonalInfo) => {
     if (!currentResume) return;
-
     try {
-      setSaveStatus("saving");
-      
       const content = frontendResumeToBackendContent({
         ...resume,
         personalInfo: updatedInfo,
       });
-      
       await updateResume({ content });
-      
-      setSaveStatus("saved");
-      lastSavedDataRef.current = JSON.stringify(updatedInfo);
-      
-      // Reset to idle after delay
-      setTimeout(() => setSaveStatus("idle"), 2000);
     } catch (err) {
       console.error("Autosave failed:", err);
-      setSaveStatus("error");
     }
   };
 
-  /**
-   * Debounced save function
-   */
   const debouncedSave = useCallback(
     (updatedInfo: PersonalInfo) => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
 
-      setSaveStatus("saving");
-
       debounceTimerRef.current = setTimeout(() => {
-        // 1. Update Context (always update UI state)
         dispatch({
           type: "UPDATE_PERSONAL_INFO",
           payload: updatedInfo,
         });
 
-        // 2. Persist to Backend - ONLY if valid to avoid API errors
         if (isPersonalInfoValid(updatedInfo)) {
           saveToBackend(updatedInfo);
-        } else {
-          // If invalid, don't try to save to backend, just reset status
-          setSaveStatus("idle");
         }
-      }, 1000); // 1 second delay
+      }, 600);
     },
-    [dispatch, currentResume, updateResume]
+    [dispatch, currentResume, updateResume, resume]
   );
 
-  /**
-   * Handle input change with real-time validation and autosave
-   */
   const handleInputChange = (field: keyof PersonalInfo, value: string) => {
     const updatedInfo = { ...personalInfo, [field]: value };
     setPersonalInfo(updatedInfo);
 
-    // Real-time validation for specific fields
     let fieldError: string | undefined;
     switch (field) {
       case "email":
@@ -242,17 +152,14 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
         fieldError = undefined;
     }
 
-    // Update errors
     setErrors((prev) => ({
       ...prev,
       [field]: fieldError,
     }));
 
-    // Trigger autosave
     debouncedSave(updatedInfo);
   };
 
-  // Cleanup debounce timer on unmount
   useEffect(() => {
     return () => {
       if (debounceTimerRef.current) {
@@ -261,122 +168,71 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
     };
   }, []);
 
-  /**
-   * Add custom link
-   */
-  const addCustomLink = () => {
-    const newLink: CustomLink = {
-      id: Math.random().toString(36).substr(2, 9),
-      label: "",
-      url: "",
-    };
-    setCustomLinks([...customLinks, newLink]);
-  };
-
-  /**
-   * Remove custom link
-   */
-  const removeCustomLink = (id: string) => {
-    setCustomLinks(customLinks.filter((link) => link.id !== id));
-    // Clear any errors for this link
-    setErrors((prev) => {
-      const newErrors = { ...prev };
-      if (newErrors.customLinks) {
-        delete newErrors.customLinks[id];
-      }
-      return newErrors;
-    });
-  };
-
-  /**
-   * Update custom link
-   */
-  const updateCustomLink = (
-    id: string,
-    field: keyof CustomLink,
-    value: string
-  ) => {
-    setCustomLinks(
-      customLinks.map((link) =>
-        link.id === id ? { ...link, [field]: value } : link
-      )
-    );
-
-    // Validate URL if it's the url field
-    if (field === "url") {
-      const link = customLinks.find((l) => l.id === id);
-      const label = link?.label || "Custom link";
-      const urlError = validateUrl(value, label);
-
-      setErrors((prev) => ({
-        ...prev,
-        customLinks: {
-          ...prev.customLinks,
-          [id]: urlError,
-        },
-      }));
-    }
-  };
-
-  /**
-   * Collapse/expand icon
-   */
-
+  const filledRequiredCount = [
+    personalInfo.fullName,
+    personalInfo.title,
+    personalInfo.email,
+    personalInfo.phone,
+    personalInfo.location,
+  ].filter((v) => v && v.trim().length > 0).length;
 
   return (
-    <div data-tutorial="personal-info" className={`bg-white rounded-lg border border-gray-200 mb-4 ${className}`}>
+    <div
+      data-tutorial="personal-info"
+      data-section-id="personal-info"
+      className={`bg-white rounded-xl border transition-all duration-200 ${
+        isExpanded
+          ? "border-blue-200 shadow-sm ring-1 ring-blue-50"
+          : "border-gray-200 hover:border-gray-300"
+      } ${className}`}
+    >
       {/* Header */}
-      <div className="flex items-center gap-2 px-4 py-3 bg-gray-50 border-b border-gray-200 rounded-t-lg">
-        {/* Title - Clickable to collapse/expand */}
+      <div
+        className={`flex items-center gap-2 px-3.5 py-2.5 transition-colors ${
+          isExpanded
+            ? "bg-blue-50/40 border-b border-gray-200 rounded-t-xl"
+            : "bg-white rounded-xl hover:bg-gray-50/80"
+        }`}
+      >
         <button
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          className="flex-1 text-left text-xs font-bold text-gray-700 uppercase tracking-wider hover:text-blue-600 transition-colors flex items-center gap-2"
+          type="button"
+          onClick={handleToggleExpand}
+          className="flex-1 min-w-0 text-left flex items-center gap-2 py-0.5"
+          aria-expanded={isExpanded}
         >
-          Personal Information
-          {isCollapsed ? (
-            <ChevronDown className="w-3 h-3 text-gray-400" />
-          ) : (
-            <ChevronUp className="w-3 h-3 text-gray-400" />
-          )}
+          <User className={`w-4 h-4 ${isExpanded ? "text-blue-600" : "text-gray-500"}`} />
+          <span
+            className={`text-xs font-semibold tracking-wide ${
+              isExpanded ? "text-blue-900" : "text-gray-800"
+            }`}
+          >
+            Personal Information
+          </span>
+          <span
+            className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full flex-shrink-0 ${
+              filledRequiredCount === 5
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-gray-100 text-gray-600"
+            }`}
+          >
+            {filledRequiredCount}/5
+          </span>
+          <span className="ml-auto text-gray-400">
+            {isExpanded ? (
+              <ChevronUp className="w-4 h-4" />
+            ) : (
+              <ChevronDown className="w-4 h-4" />
+            )}
+          </span>
         </button>
-
-        <div className="flex items-center gap-3">
-          {/* Autosave Status Indicator */}
-          {saveStatus === "saving" && (
-            <span className="text-xs text-gray-400 flex items-center">
-              <div className="w-2 h-2 bg-blue-500 rounded-full mr-1.5 animate-pulse"></div>
-              Saving...
-            </span>
-          )}
-          {saveStatus === "saved" && (
-            <span className="text-xs text-green-600 flex items-center">
-              <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-              Saved
-            </span>
-          )}
-          {saveStatus === "error" && (
-            <span className="text-xs text-red-500 flex items-center">
-              <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              Error saving
-            </span>
-          )}
-        </div>
       </div>
 
       {/* Form Content */}
-      {!isCollapsed && (
-        <div className="p-4 space-y-6">
+      {isExpanded && (
+        <div className="p-3.5 sm:p-4 space-y-5">
           {/* Basic Information */}
-          <div className="space-y-4">
-            <h4 className="text-md font-medium text-gray-900 border-b border-gray-100 pb-2">
-              Basic Information
-            </h4>
-
-            <div className="grid grid-cols-1 gap-4">
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 label="Full Name"
                 value={personalInfo.fullName}
@@ -396,7 +252,7 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 label="Email Address"
                 type="email"
@@ -429,12 +285,12 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
           </div>
 
           {/* Social Links */}
-          <div className="space-y-4">
-            <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-1.5">
-              Social Links
+          <div className="space-y-3 pt-2 border-t border-gray-100">
+            <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+              Online Profiles (Optional)
             </h4>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               <Input
                 label="LinkedIn URL"
                 type="url"
@@ -442,117 +298,28 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
                 onChange={(e) => handleInputChange("linkedin", e.target.value)}
                 error={errors.linkedin}
                 placeholder="https://linkedin.com/in/johndoe"
-                helperText="Optional - Your LinkedIn profile"
               />
 
-              <Input
-                label="GitHub URL"
-                type="url"
-                value={personalInfo.github || ""}
-                onChange={(e) => handleInputChange("github", e.target.value)}
-                error={errors.github}
-                placeholder="https://github.com/johndoe"
-                helperText="Optional - Your GitHub profile"
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  label="GitHub URL"
+                  type="url"
+                  value={personalInfo.github || ""}
+                  onChange={(e) => handleInputChange("github", e.target.value)}
+                  error={errors.github}
+                  placeholder="https://github.com/johndoe"
+                />
 
-              <Input
-                label="Portfolio URL"
-                type="url"
-                value={personalInfo.portfolio || ""}
-                onChange={(e) => handleInputChange("portfolio", e.target.value)}
-                error={errors.portfolio}
-                placeholder="https://johndoe.dev"
-                helperText="Optional - Your personal website or portfolio"
-              />
-            </div>
-          </div>
-
-          {/* Custom Links */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-1.5">
-              <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-                Additional Links
-              </h4>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={addCustomLink}
-                leftIcon={
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 4v16m8-8H4"
-                    />
-                  </svg>
-                }
-              >
-                Add Link
-              </Button>
-            </div>
-
-            {customLinks.map((link) => (
-              <div
-                key={link.id}
-                className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg"
-              >
-                <div className="flex-1 space-y-3">
-                  <Input
-                    label="Link Label"
-                    value={link.label}
-                    onChange={(e) =>
-                      updateCustomLink(link.id, "label", e.target.value)
-                    }
-                    placeholder="e.g., Blog, Twitter, Medium"
-                  />
-                  <Input
-                    label="URL"
-                    type="url"
-                    value={link.url}
-                    onChange={(e) =>
-                      updateCustomLink(link.id, "url", e.target.value)
-                    }
-                    error={errors.customLinks?.[link.id]}
-                    placeholder="https://example.com"
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => removeCustomLink(link.id)}
-                  className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    />
-                  </svg>
-                </Button>
+                <Input
+                  label="Portfolio URL"
+                  type="url"
+                  value={personalInfo.portfolio || ""}
+                  onChange={(e) => handleInputChange("portfolio", e.target.value)}
+                  error={errors.portfolio}
+                  placeholder="https://johndoe.dev"
+                />
               </div>
-            ))}
-
-            {customLinks.length === 0 && (
-              <p className="text-sm text-gray-500 text-center py-4">
-                No additional links added yet. Click "Add Link" to include more
-                URLs.
-              </p>
-            )}
+            </div>
           </div>
         </div>
       )}

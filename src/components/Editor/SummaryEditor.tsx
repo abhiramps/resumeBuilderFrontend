@@ -97,9 +97,6 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
   const [showTips, setShowTips] = useState(false);
   const [showSamples, setShowSamples] = useState(false);
   const [showKeywords, setShowKeywords] = useState(false);
-  
-  // Autosave status state
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   // Find the summary section
   const summarySection = (resume.sections || []).find(
@@ -141,17 +138,11 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
     if (!currentResume) return;
 
     try {
-      setSaveStatus("saving");
       const content = frontendResumeToBackendContent(resume);
       content.summary = updatedValue;
       await updateResume({ content });
-      setSaveStatus("saved");
-      
-      // Reset to idle after delay
-      setTimeout(() => setSaveStatus("idle"), 2000);
     } catch (err) {
       console.error("Autosave failed:", err);
-      setSaveStatus("error");
     }
   };
 
@@ -163,9 +154,7 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
-      
-      setSaveStatus("saving");
-      
+
       debounceTimerRef.current = setTimeout(() => {
         if (summarySection) {
           lastDispatchedSummaryRef.current = value;
@@ -287,36 +276,6 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
     <div className={className}>
       {/* Editor Content */}
       <div className="space-y-4">
-        {/* Header with Save Status */}
-        <div className="flex items-center justify-between mb-1">
-            <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Professional Summary</h4>
-            <div className="flex items-center gap-3">
-                 {/* Autosave Status Indicator */}
-                {saveStatus === "saving" && (
-                    <span className="text-xs text-gray-400 flex items-center">
-                        <div className="w-2 h-2 bg-blue-500 rounded-full mr-1.5 animate-pulse"></div>
-                        Saving...
-                    </span>
-                )}
-                {saveStatus === "saved" && (
-                    <span className="text-xs text-green-600 flex items-center">
-                        <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
-                        Saved
-                    </span>
-                )}
-                {saveStatus === "error" && (
-                    <span className="text-xs text-red-500 flex items-center">
-                        <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        Error saving
-                    </span>
-                )}
-            </div>
-        </div>
-
         {/* Main Editor */}
         <div className="space-y-4">
           <Textarea

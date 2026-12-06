@@ -173,7 +173,13 @@ const BulletPointManager: React.FC<BulletPointManagerProps> = ({
                         <Textarea
                             value={point}
                             onChange={(e) => updateBulletPoint(index, e.target.value)}
-                            placeholder="Describe your responsibility or achievement..."
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter" && !e.shiftKey && point.trim() && bulletPoints.length < maxPoints) {
+                                    e.preventDefault();
+                                    addBulletPoint();
+                                }
+                            }}
+                            placeholder="Describe your responsibility or achievement... (Enter to add next)"
                             rows={2}
                             maxLength={200}
                             showCharCount
@@ -365,22 +371,31 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
     return (
         <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
             {/* Entry Header */}
-            <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start space-x-2 flex-1 min-w-0">
+            <div className="flex items-start justify-between gap-2">
+                <button
+                    type="button"
+                    onClick={() => {
+                        if (isEditing) {
+                            flushPendingUpdates();
+                        }
+                        onToggleEdit(experience.id);
+                    }}
+                    className="flex items-start space-x-2.5 flex-1 min-w-0 text-left group"
+                >
                     <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
                         <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2-2v2m8 0V6a2 2 0 012 2v6a2 2 0 01-2 2H8a2 2 0 01-2-2V8a2 2 0 012-2V6" />
                         </svg>
                     </div>
                     <div className="flex-1 min-w-0">
-                        <h4 className="text-xs font-bold text-gray-800 truncate">
+                        <h4 className="text-xs font-bold text-gray-800 group-hover:text-blue-600 transition-colors truncate">
                             {experience.jobTitle || "New Experience"}
                         </h4>
                         <p className="text-xs text-gray-500 truncate">
                             {experience.company && `${experience.company}${experience.location ? ` • ${experience.location}` : ""}`}
                         </p>
                     </div>
-                </div>
+                </button>
 
                 <div className="flex items-center gap-1 flex-shrink-0">
                     {/* Move buttons */}
@@ -416,7 +431,7 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
                         }}
                         className="px-2 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
                     >
-                        {isEditing ? "Save" : "Edit"}
+                        {isEditing ? "Done" : "Edit"}
                     </button>
                     <button
                         type="button"
@@ -498,7 +513,7 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
             {isEditing && (
                 <div className="space-y-3 border-t border-gray-200 pt-3">
                     {/* Basic Information */}
-                    <div className="grid grid-cols-1 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Input
                             label="Job Title"
                             value={localExperience.jobTitle}
