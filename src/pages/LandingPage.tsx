@@ -31,7 +31,7 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
-import { SEO } from "../components/common/SEO";
+import { SEO, SITE_URL } from "../components/common/SEO";
 import { useScrollAnimation } from "../hooks/useScrollAnimation";
 import { useScrollThreshold } from "../hooks/useScrollPosition";
 
@@ -111,6 +111,96 @@ const TRUST_BADGES = [
   { icon: CheckCircle2, text: "ATS-Optimized", color: "text-purple-600" },
 ];
 
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: "01",
+    title: "Pick an ATS-Friendly Template",
+    description:
+      "Choose from clean, single-column and modern layouts engineered for software engineers, designers, QA engineers, and academics.",
+  },
+  {
+    step: "02",
+    title: "Edit with Real-Time Preview",
+    description:
+      "Add your experience, projects, skills, and education while watching your formatted resume update live with instant typography and spacing controls.",
+  },
+  {
+    step: "03",
+    title: "Export Crisp PDFs or Share",
+    description:
+      "Download unlimited, watermark-free, print-ready PDFs or generate a secure shareable link for recruiters in one click.",
+  },
+];
+
+const FAQ_ITEMS = [
+  {
+    question: "Is ResumeBuildr really 100% free?",
+    answer:
+      "Yes. You can create resumes, switch between templates, save version history, and export unlimited watermark-free PDFs completely free with no credit card required.",
+  },
+  {
+    question: "Are ResumeBuildr templates ATS-friendly?",
+    answer:
+      "Yes. Every template is structured with clean semantic hierarchy, standard fonts, and selectable text so Applicant Tracking Systems (Workday, Greenhouse, Lever, Taleo) parse your experience accurately.",
+  },
+  {
+    question: "Can I export my resume as a PDF without watermarks?",
+    answer:
+      "Yes. ResumeBuildr generates clean, high-resolution, text-selectable PDF files ready for job applications, with zero watermarks or paywalls.",
+  },
+  {
+    question: "Can I tailor multiple versions of my resume for different roles?",
+    answer:
+      "Yes. You can create multiple resumes, track changes with built-in version control, and import or export your resume data in JSON format at any time.",
+  },
+];
+
+const HOME_STRUCTURED_DATA = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "ResumeBuildr",
+    alternateName: ["ATS Resume Builder", "ResumeBuilder"],
+    url: `${SITE_URL}/`,
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "ResumeBuildr",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    url: `${SITE_URL}/`,
+    image: `${SITE_URL}/og-image.png`,
+    description:
+      "Free online ATS-friendly resume builder with real-time preview, developer-focused templates, version control, and unlimited watermark-free PDF export.",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    },
+    featureList: [
+      "ATS-optimized resume templates",
+      "Real-time live preview editor",
+      "Unlimited watermark-free PDF export",
+      "Resume version history and rollback",
+      "JSON import and export",
+      "Shareable recruiter links",
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQ_ITEMS.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
+  },
+];
+
 const containerVariants = {
   hidden: { opacity: 0 },
   visible: {
@@ -141,14 +231,19 @@ export const LandingPage: React.FC = () => {
   return (
     <div className="relative min-h-screen font-sans text-gray-900">
       <SEO
-        title="Free ATS Resume Builder for Software Engineers"
-        description="Build professional, ATS-friendly resumes for free. 100% free resume builder with PDF export, real-time preview, and developer-focused templates."
+        title="ResumeBuildr - Free ATS Resume Builder for Software Engineers"
+        useCompanyTitle={false}
+        path="/"
+        description="Build professional, ATS-friendly resumes for free with ResumeBuildr. Real-time preview, developer-focused templates, version history, and unlimited watermark-free PDF export."
         keywords={[
+          "ResumeBuildr",
           "free resume builder",
           "completely free cv maker",
           "free pdf resume",
           "software engineer resume free",
+          "ATS friendly resume builder",
         ]}
+        structuredData={HOME_STRUCTURED_DATA}
       />
 
       {/* Background blobs and grid */}
@@ -191,12 +286,30 @@ export const LandingPage: React.FC = () => {
                 className="h-8 w-8 sm:h-10 sm:w-10"
               />
               <span className="text-xl sm:text-2xl font-bold text-gray-900 truncate">
-                ResumeBuilder
+                ResumeBuildr
               </span>
             </motion.div>
 
             {/* Desktop Navigation */}
             <div className="hidden md:flex items-center space-x-4 flex-shrink-0">
+              <a
+                href="#features"
+                className="px-3 py-2 text-gray-700 hover:text-gray-900 font-medium transition-colors"
+              >
+                Features
+              </a>
+              <a
+                href="#how-it-works"
+                className="px-3 py-2 text-gray-700 hover:text-gray-900 font-medium transition-colors"
+              >
+                How It Works
+              </a>
+              <a
+                href="#faq"
+                className="px-3 py-2 text-gray-700 hover:text-gray-900 font-medium transition-colors"
+              >
+                FAQ
+              </a>
               <a
                 href="https://mail.google.com/mail/?view=cm&to=abhiramps776@gmail.com"
                 target="_blank"
@@ -439,6 +552,12 @@ export const LandingPage: React.FC = () => {
         {/* Enhanced Features Grid */}
         <FeaturesSection features={FEATURES} />
 
+        {/* How It Works Section */}
+        <HowItWorksSection />
+
+        {/* FAQ Section */}
+        <FAQSection />
+
         {/* Enhanced CTA Section */}
         <CTASection isAuthenticated={isAuthenticated} />
 
@@ -474,6 +593,7 @@ const FeaturesSection: React.FC<{ features: any[] }> = ({ features }) => {
 
   return (
     <section
+      id="features"
       ref={ref}
       className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-24"
     >
@@ -548,6 +668,83 @@ const FeaturesSection: React.FC<{ features: any[] }> = ({ features }) => {
   );
 };
 
+// How It Works Section Component
+const HowItWorksSection: React.FC = () => {
+  return (
+    <section
+      id="how-it-works"
+      className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20"
+    >
+      <div className="max-w-5xl mx-auto">
+        <div className="text-center mb-12 sm:mb-16">
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 mb-3 sm:mb-4">
+            How ResumeBuildr Works
+          </h2>
+          <p className="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto">
+            Go from blank page to an ATS-ready PDF resume in minutes
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
+          {HOW_IT_WORKS_STEPS.map((item) => (
+            <div
+              key={item.step}
+              className="p-6 sm:p-8 rounded-2xl bg-white border border-gray-100 shadow-sm"
+            >
+              <span className="inline-block text-sm font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full mb-4">
+                Step {item.step}
+              </span>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                {item.title}
+              </h3>
+              <p className="text-sm text-gray-600 leading-relaxed">
+                {item.description}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+// FAQ Section Component
+const FAQSection: React.FC = () => {
+  return (
+    <section
+      id="faq"
+      className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20"
+    >
+      <div className="max-w-3xl mx-auto">
+        <div className="text-center mb-10 sm:mb-14">
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 mb-3 sm:mb-4">
+            Frequently Asked Questions
+          </h2>
+          <p className="text-base sm:text-lg text-gray-600">
+            Everything you need to know about building your resume with ResumeBuildr
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          {FAQ_ITEMS.map((item) => (
+            <div
+              key={item.question}
+              className="p-6 rounded-2xl bg-white border border-gray-100 shadow-sm"
+            >
+              <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-2">
+                {item.question}
+              </h3>
+              <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
+                {item.answer}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
 // CTA Section Component
 const CTASection: React.FC<{ isAuthenticated: boolean }> = ({
   isAuthenticated,
@@ -556,6 +753,7 @@ const CTASection: React.FC<{ isAuthenticated: boolean }> = ({
 
   return (
     <section
+      id="features"
       ref={ref}
       className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-24"
     >
@@ -625,7 +823,7 @@ const Footer: React.FC<{ isAuthenticated: boolean }> = ({
             <div className="flex items-center space-x-2 mb-4">
               <img src="/logo.svg" alt="Resume Builder" className="h-8 w-8" />
               <span className="text-xl font-semibold text-gray-900">
-                ResumeBuilder
+                ResumeBuildr
               </span>
             </div>
             <p className="text-sm text-gray-600">
@@ -753,7 +951,7 @@ const Footer: React.FC<{ isAuthenticated: boolean }> = ({
         <div className="border-t border-gray-200 pt-8">
           <div className="flex flex-col items-center space-y-4">
             <p className="text-sm text-gray-600">
-              © {new Date().getFullYear()} ResumeBuilder. All rights reserved.
+              © {new Date().getFullYear()} ResumeBuildr. All rights reserved.
             </p>
             <p className="text-sm text-gray-500">
               Designed and developed by{" "}

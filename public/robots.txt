@@ -1,7 +1,13 @@
 User-agent: *
 Allow: /
-Disallow: /dashboard/
-Disallow: /editor/
-Disallow: /profile/
+Disallow: /dashboard
+Disallow: /editor
+Disallow: /profile
+Disallow: /share
+Disallow: /versions
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /forgot-password
+Disallow: /verify
 
 Sitemap: https://resumebuildr.org/sitemap.xml

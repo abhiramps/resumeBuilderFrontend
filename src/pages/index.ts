@@ -18,3 +18,4 @@ export { PrivacyPolicyPage } from './PrivacyPolicyPage';
 export { OAuthCallbackPage } from './OAuthCallbackPage';
 export { ResetPasswordPage } from './ResetPasswordPage';
 export { VerifyEmailPage } from './VerifyEmailPage';
+export { NotFoundPage } from './NotFoundPage';
