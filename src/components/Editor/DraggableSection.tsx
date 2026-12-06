@@ -11,6 +11,12 @@ interface DraggableSectionProps {
     onToggle: () => void;
     onDelete: () => void;
     isDragging?: boolean;
+    /** Optional controlled expanded state */
+    isExpanded?: boolean;
+    /** Optional controlled toggle handler */
+    onToggleExpand?: () => void;
+    /** Optional completion/count badge text */
+    summaryBadge?: string;
 }
 
 export const DraggableSection: React.FC<DraggableSectionProps> = ({
@@ -18,8 +24,20 @@ export const DraggableSection: React.FC<DraggableSectionProps> = ({
     children,
     onToggle,
     onDelete,
+    isExpanded: controlledExpanded,
+    onToggleExpand,
+    summaryBadge,
 }) => {
-    const [isCollapsed, setIsCollapsed] = useState(true);
+    const [internalExpanded, setInternalExpanded] = useState(false);
+    const isExpanded = controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
+
+    const handleToggleExpand = () => {
+        if (onToggleExpand) {
+            onToggleExpand();
+        } else {
+            setInternalExpanded((prev) => !prev);
+        }
+    };
 
     const {
         attributes,
@@ -40,68 +58,102 @@ export const DraggableSection: React.FC<DraggableSectionProps> = ({
         <div
             ref={setNodeRef}
             style={style}
-            className={`bg-white rounded-lg border ${isDragging ? 'border-blue-500 shadow-lg' : 'border-gray-200'
-                } mb-4 transition-all duration-200 ease-in-out`}
+            data-section-id={section.id}
+            data-section-type={section.type}
+            className={`bg-white rounded-xl border transition-all duration-200 ${
+                isDragging
+                    ? 'border-blue-500 shadow-lg'
+                    : isExpanded
+                    ? 'border-blue-200 shadow-sm ring-1 ring-blue-50'
+                    : 'border-gray-200 hover:border-gray-300'
+            }`}
         >
             {/* Section Header with Drag Handle */}
-            <div className="flex items-center gap-2 px-4 py-3 bg-gray-50 border-b border-gray-200 rounded-t-lg group">
+            <div
+                className={`flex items-center gap-2 px-3 py-2.5 transition-colors group ${
+                    isExpanded
+                        ? 'bg-blue-50/40 border-b border-gray-200 rounded-t-xl'
+                        : 'bg-white rounded-xl hover:bg-gray-50/80'
+                }`}
+            >
                 {/* Drag Handle */}
                 <button
+                    type="button"
                     {...attributes}
                     {...listeners}
-                    className="cursor-grab active:cursor-grabbing p-1 hover:bg-gray-200 rounded transition-colors touch-none"
+                    className="cursor-grab active:cursor-grabbing p-1 hover:bg-gray-200/70 rounded transition-colors touch-none text-gray-400 hover:text-gray-600"
                     aria-label="Drag to reorder section"
+                    title="Drag to reorder"
                 >
-                    <GripVertical className="w-5 h-5 text-gray-400" />
+                    <GripVertical className="w-4 h-4" />
                 </button>
 
-                {/* Section Icon */}
-                <div className="text-gray-500">
-                    <SectionIcon type={section.type} className="w-5 h-5" />
-                </div>
-
-                {/* Section Title - Clickable to collapse/expand */}
+                {/* Section Title & Icon - Clickable to collapse/expand */}
                 <button
-                    onClick={() => setIsCollapsed(!isCollapsed)}
-                    className="flex-1 text-left text-xs font-bold text-gray-700 uppercase tracking-wider hover:text-blue-600 transition-colors flex items-center gap-2 ml-1"
+                    type="button"
+                    onClick={handleToggleExpand}
+                    className="flex-1 min-w-0 text-left flex items-center gap-2 py-0.5"
+                    aria-expanded={isExpanded}
                 >
-                    {section.title}
-                    {isCollapsed ? (
-                        <ChevronDown className="w-3 h-3 text-gray-400" />
-                    ) : (
-                        <ChevronUp className="w-3 h-3 text-gray-400" />
+                    <span className={isExpanded ? 'text-blue-600' : 'text-gray-500'}>
+                        <SectionIcon type={section.type} className="w-4 h-4" />
+                    </span>
+                    <span
+                        className={`text-xs font-semibold tracking-wide truncate ${
+                            !section.enabled
+                                ? 'text-gray-400 line-through'
+                                : isExpanded
+                                ? 'text-blue-900'
+                                : 'text-gray-800 group-hover:text-blue-600'
+                        }`}
+                    >
+                        {section.title}
+                    </span>
+                    {summaryBadge && (
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 flex-shrink-0">
+                            {summaryBadge}
+                        </span>
                     )}
+                    <span className="ml-auto text-gray-400 flex-shrink-0">
+                        {isExpanded ? (
+                            <ChevronUp className="w-4 h-4" />
+                        ) : (
+                            <ChevronDown className="w-4 h-4" />
+                        )}
+                    </span>
                 </button>
 
                 {/* Action Buttons */}
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-0.5 border-l border-gray-200/80 pl-1.5">
                     <button
+                        type="button"
                         onClick={onToggle}
-                        className="p-1.5 hover:bg-gray-200 rounded transition-colors"
+                        className="p-1.5 hover:bg-gray-200/70 rounded-md transition-colors"
                         aria-label={section.enabled ? 'Hide section' : 'Show section'}
-                        title={section.enabled ? 'Hide section' : 'Show section'}
+                        title={section.enabled ? 'Hide section from resume' : 'Show section on resume'}
                     >
                         {section.enabled ? (
-                            <Eye className="w-4 h-4 text-gray-600" />
+                            <Eye className="w-3.5 h-3.5 text-gray-500" />
                         ) : (
-                            <EyeOff className="w-4 h-4 text-gray-400" />
+                            <EyeOff className="w-3.5 h-3.5 text-gray-400" />
                         )}
                     </button>
 
                     <button
+                        type="button"
                         onClick={onDelete}
-                        className="p-1.5 hover:bg-red-100 rounded transition-colors"
+                        className="p-1.5 hover:bg-red-50 rounded-md transition-colors text-gray-400 hover:text-red-600"
                         aria-label="Delete section"
                         title="Delete section"
                     >
-                        <Trash2 className="w-4 h-4 text-red-600" />
+                        <Trash2 className="w-3.5 h-3.5" />
                     </button>
                 </div>
             </div>
 
             {/* Section Content - Collapsible */}
-            {!isCollapsed && (
-                <div className={`p-4 ${!section.enabled ? 'opacity-50' : ''}`}>
+            {isExpanded && (
+                <div className={`p-3.5 sm:p-4 ${!section.enabled ? 'opacity-50' : ''}`}>
                     {children}
                 </div>
             )}

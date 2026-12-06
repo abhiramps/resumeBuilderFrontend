@@ -7,6 +7,12 @@ import { TemplateThumbnail } from "../Templates/TemplateThumbnail";
 interface TemplateSelectorProps {
   currentTemplate: TemplateType;
   onTemplateChange: (template: TemplateType) => void;
+  /** Controlled modal open state (for 1-click header trigger) */
+  isOpen?: boolean;
+  /** Controlled modal close handler */
+  onClose?: () => void;
+  /** Hide the inline card trigger when opened from an external button */
+  hideTrigger?: boolean;
 }
 
 interface TemplateInfo {
@@ -103,17 +109,43 @@ const TEMPLATE_INFO: Record<TemplateType, TemplateInfo> = {
 export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
   currentTemplate,
   onTemplateChange,
+  isOpen: controlledIsOpen,
+  onClose,
+  hideTrigger = false,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalIsOpen, setInternalIsOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateType | null>(
     null
   );
+
+  const isControlled = controlledIsOpen !== undefined;
+  const isOpen = isControlled ? controlledIsOpen : internalIsOpen;
+
+  const closeModal = () => {
+    setSelectedTemplate(null);
+    if (isControlled) {
+      onClose?.();
+    } else {
+      setInternalIsOpen(false);
+    }
+  };
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeModal();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen]);
 
   const currentInfo = TEMPLATE_INFO[currentTemplate] || TEMPLATE_INFO.modern;
 
   const handleTemplateSelect = (template: TemplateType) => {
     if (template === currentTemplate) {
-      setIsOpen(false);
+      closeModal();
       return;
     }
     setSelectedTemplate(template);
@@ -122,19 +154,18 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
   const handleConfirm = () => {
     if (selectedTemplate) {
       onTemplateChange(selectedTemplate);
-      setSelectedTemplate(null);
-      setIsOpen(false);
+      closeModal();
     }
   };
 
   const handleCancel = () => {
-    setSelectedTemplate(null);
-    setIsOpen(false);
+    closeModal();
   };
 
   return (
-    <div className="w-full max-w-3xl mx-auto">
+    <div className={hideTrigger ? undefined : "w-full max-w-3xl mx-auto"}>
       {/* Selected Template Info Card */}
+      {!hideTrigger && (
       <div className="flex items-center p-2 sm:p-3 bg-gray-50 border border-gray-200 rounded-xl transition-all hover:border-gray-300 hover:shadow-sm">
         {/* Thumbnail Preview */}
         <div className="h-16 w-12 sm:h-20 sm:w-16 flex-shrink-0 border border-gray-200 rounded-lg overflow-hidden bg-white shadow-sm">
@@ -171,13 +202,14 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
 
         {/* Action Button */}
         <button
-          onClick={() => setIsOpen(true)}
+          onClick={() => setInternalIsOpen(true)}
           className="ml-3 sm:ml-4 px-3 sm:px-4 py-2 bg-white border border-gray-200 hover:border-blue-400 hover:text-blue-600 text-gray-700 text-xs sm:text-sm font-medium rounded-lg shadow-sm transition-all flex items-center gap-2 flex-shrink-0 group"
         >
           <span>Change</span>
           <ChevronDown className="w-3 h-3 sm:w-4 sm:h-4 group-hover:translate-y-0.5 transition-transform" />
         </button>
       </div>
+      )}
 
       {/* Modal Overlay */}
       {isOpen &&

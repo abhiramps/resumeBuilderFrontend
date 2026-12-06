@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useResumeContext } from '../../contexts/ResumeContext';
 import { useResumeBackend } from '../../contexts/ResumeBackendContext';
 import { frontendResumeToBackendContent } from '../../utils/resumeConverter';
@@ -15,19 +15,124 @@ import { AdditionalInfoEditor } from './AdditionalInfoEditor';
 import { CustomSectionEditor } from './CustomSectionEditor';
 import { ResumeSection } from '../../types/resume.types';
 import { SidebarIconNav } from './SidebarIconNav';
-import { ChevronLeft } from 'lucide-react';
+import { Modal } from '../UI/Modal';
+import { Button } from '../UI/Button';
+import { Input } from '../UI/Input';
+import { Plus, ChevronsUpDown } from 'lucide-react';
 
 interface EditorSidebarProps {
     isCollapsed?: boolean;
     onToggleCollapse?: () => void;
+    /** Hide inline ATS panel when ATS has its own dedicated tab */
+    hideAtsPanel?: boolean;
+    /** External request to expand & scroll to a section id or type/name */
+    focusSectionRequest?: { target: string; nonce: number } | null;
 }
 
-export const EditorSidebar: React.FC<EditorSidebarProps> = ({ 
-    isCollapsed = false, 
-    onToggleCollapse = () => {} 
+const getSectionSummaryBadge = (section: ResumeSection): string | undefined => {
+    const content = section.content as any;
+    switch (section.type) {
+        case 'summary':
+            return content?.summary?.trim() ? 'Filled' : 'Empty';
+        case 'experience': {
+            const count = content?.experiences?.length || 0;
+            return `${count}`;
+        }
+        case 'education': {
+            const count = content?.education?.length || 0;
+            return `${count}`;
+        }
+        case 'skills': {
+            const count = content?.skills?.length || 0;
+            return `${count}`;
+        }
+        case 'projects': {
+            const count = content?.projects?.length || 0;
+            return `${count}`;
+        }
+        case 'certifications': {
+            const count = content?.certifications?.length || 0;
+            return `${count}`;
+        }
+        case 'additional-info': {
+            const count = content?.additionalInfo?.length || 0;
+            return `${count}`;
+        }
+        case 'custom': {
+            const lines = (content?.custom?.content || '')
+                .split('\n')
+                .filter((line: string) => line.trim().length > 0).length;
+            return `${lines}`;
+        }
+        default:
+            return undefined;
+    }
+};
+
+export const EditorSidebar: React.FC<EditorSidebarProps> = ({
+    isCollapsed = false,
+    onToggleCollapse = () => {},
+    hideAtsPanel = false,
+    focusSectionRequest = null,
 }) => {
     const { resume, dispatch, atsValidation } = useResumeContext();
     const { currentResume, updateResume } = useResumeBackend();
+
+    const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+    const [personalInfoExpanded, setPersonalInfoExpanded] = useState(true);
+    const [expandedSectionIds, setExpandedSectionIds] = useState<Set<string>>(new Set());
+    const [activeSectionId, setActiveSectionId] = useState<string>('personal-info');
+
+    // Modal states (replacing window.prompt and window.confirm)
+    const [showAddSectionModal, setShowAddSectionModal] = useState(false);
+    const [newSectionTitle, setNewSectionTitle] = useState('');
+    const [sectionToDelete, setSectionToDelete] = useState<ResumeSection | null>(null);
+
+    const scrollToTarget = (targetId: string) => {
+        requestAnimationFrame(() => {
+            const container = scrollContainerRef.current;
+            if (!container) return;
+            const el = container.querySelector(`[data-section-id="${targetId}"]`) as HTMLElement | null;
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    };
+
+    const focusSectionByTarget = (target: string) => {
+        const normalized = target.toLowerCase().trim();
+        if (normalized === 'personal-info' || normalized.includes('personal') || normalized.includes('contact')) {
+            setPersonalInfoExpanded(true);
+            setActiveSectionId('personal-info');
+            scrollToTarget('personal-info');
+            return;
+        }
+
+        const matchedSection = resume.sections.find(
+            (s) =>
+                s.id === target ||
+                s.type.toLowerCase() === normalized ||
+                s.title.toLowerCase().includes(normalized) ||
+                normalized.includes(s.type.toLowerCase())
+        );
+
+        if (matchedSection) {
+            setExpandedSectionIds((prev) => {
+                const next = new Set(prev);
+                next.add(matchedSection.id);
+                return next;
+            });
+            setActiveSectionId(matchedSection.id);
+            scrollToTarget(matchedSection.id);
+        }
+    };
+
+    // Handle external focus requests (e.g. from ATS tab or collapsed icon rail)
+    useEffect(() => {
+        if (focusSectionRequest?.target) {
+            focusSectionByTarget(focusSectionRequest.target);
+        }
+    }, [focusSectionRequest]);
 
     const saveSectionsToBackend = (updatedSections: ResumeSection[]) => {
         if (!currentResume) return;
@@ -57,12 +162,74 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
         saveSectionsToBackend(updatedSections);
     };
 
-    const handleDeleteSection = (sectionId: string) => {
-        if (window.confirm('Are you sure you want to delete this section?')) {
-            dispatch({ type: 'DELETE_SECTION', payload: sectionId });
-            const updatedSections = resume.sections.filter((section) => section.id !== sectionId);
-            saveSectionsToBackend(updatedSections);
+    const handleToggleExpand = (sectionId: string) => {
+        setExpandedSectionIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(sectionId)) {
+                next.delete(sectionId);
+            } else {
+                next.add(sectionId);
+                setActiveSectionId(sectionId);
+            }
+            return next;
+        });
+    };
+
+    const allExpanded =
+        personalInfoExpanded &&
+        resume.sections.length > 0 &&
+        resume.sections.every((s) => expandedSectionIds.has(s.id));
+
+    const handleToggleExpandAll = () => {
+        if (allExpanded) {
+            setPersonalInfoExpanded(false);
+            setExpandedSectionIds(new Set());
+        } else {
+            setPersonalInfoExpanded(true);
+            setExpandedSectionIds(new Set(resume.sections.map((s) => s.id)));
         }
+    };
+
+    const handleRequestDeleteSection = (sectionId: string) => {
+        const target = resume.sections.find((s) => s.id === sectionId) || null;
+        setSectionToDelete(target);
+    };
+
+    const handleConfirmDeleteSection = () => {
+        if (!sectionToDelete) return;
+        dispatch({ type: 'DELETE_SECTION', payload: sectionToDelete.id });
+        const updatedSections = resume.sections.filter((section) => section.id !== sectionToDelete.id);
+        saveSectionsToBackend(updatedSections);
+        setSectionToDelete(null);
+    };
+
+    const handleConfirmAddSection = (e: React.FormEvent) => {
+        e.preventDefault();
+        const trimmed = newSectionTitle.trim();
+        if (!trimmed) return;
+
+        const sectionId = Math.random().toString(36).substr(2, 9);
+        const newSection: ResumeSection = {
+            id: sectionId,
+            type: 'custom',
+            title: trimmed,
+            enabled: true,
+            order: resume.sections.length,
+            content: {
+                custom: {
+                    id: sectionId,
+                    title: trimmed,
+                    content: '',
+                },
+            },
+        };
+        dispatch({ type: 'ADD_SECTION', payload: newSection });
+        saveSectionsToBackend([...resume.sections, newSection]);
+        setExpandedSectionIds((prev) => new Set(prev).add(sectionId));
+        setActiveSectionId(sectionId);
+        setNewSectionTitle('');
+        setShowAddSectionModal(false);
+        scrollToTarget(sectionId);
     };
 
     const renderSectionContent = (section: ResumeSection) => {
@@ -90,11 +257,12 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
 
     if (isCollapsed) {
         return (
-            <SidebarIconNav 
-                sections={resume.sections} 
-                onSectionClick={() => {
-                     // TODO: Scroll to section functionality
-                     onToggleCollapse();
+            <SidebarIconNav
+                sections={resume.sections}
+                activeSectionId={activeSectionId}
+                onSectionClick={(sectionId) => {
+                    onToggleCollapse();
+                    setTimeout(() => focusSectionByTarget(sectionId), 150);
                 }}
                 onExpand={onToggleCollapse}
             />
@@ -102,77 +270,140 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
     }
 
     return (
-        <div className="h-full flex flex-col bg-gray-50">
-            {/* Header / Collapse Toggle - Only visible on Desktop */}
-            <div className="hidden lg:flex items-center justify-between p-3 sm:px-4 border-b border-gray-200 bg-white sticky top-0 z-20">
-                <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wide">Editor</h2>
-                <button 
-                    onClick={onToggleCollapse}
-                    className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-500 transition-colors"
-                    title="Collapse Sidebar"
-                >
-                    <ChevronLeft className="w-4 h-4" />
-                </button>
-            </div>
+        <div className="h-full flex flex-col bg-gray-50/70">
+            <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3 custom-scrollbar">
+                {/* Inline ATS Score Panel only when not in dedicated ATS tab mode */}
+                {!hideAtsPanel && (
+                    <ATSScorePanel
+                        validation={atsValidation}
+                        onJumpToSection={(sectionName) => focusSectionByTarget(sectionName)}
+                    />
+                )}
 
-            <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 sm:space-y-6">
-                {/* ATS Score Panel - Always visible at top */}
-                <ATSScorePanel validation={atsValidation} />
-
-                {/* Personal Information - Not draggable, always at top */}
-                <PersonalInfoEditor />
+                {/* Personal Information */}
+                <PersonalInfoEditor
+                    isExpanded={personalInfoExpanded}
+                    onToggleExpand={() => {
+                        setPersonalInfoExpanded((prev) => !prev);
+                        setActiveSectionId('personal-info');
+                    }}
+                />
 
                 {/* Sortable Sections */}
-                <div>
-                    <h3 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2 sm:mb-3 px-1 flex items-center justify-between">
-                        <span>Resume Sections</span>
-                        <span className="font-medium">{resume.sections.length} sections</span>
-                    </h3>
+                <div className="pt-1">
+                    <div className="flex items-center justify-between mb-2 px-1">
+                        <h3 className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+                            Resume Sections ({resume.sections.length})
+                        </h3>
+                        <button
+                            type="button"
+                            onClick={handleToggleExpandAll}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-gray-500 hover:text-blue-600 transition-colors"
+                        >
+                            <ChevronsUpDown className="w-3 h-3" />
+                            <span>{allExpanded ? 'Collapse all' : 'Expand all'}</span>
+                        </button>
+                    </div>
                     <SortableSectionList
                         sections={resume.sections}
                         onReorder={handleReorderSections}
                         onToggleSection={handleToggleSection}
-                        onDeleteSection={handleDeleteSection}
+                        onDeleteSection={handleRequestDeleteSection}
                         renderSectionContent={renderSectionContent}
+                        expandedSectionIds={expandedSectionIds}
+                        onToggleExpand={handleToggleExpand}
+                        getSectionBadge={getSectionSummaryBadge}
                     />
                 </div>
 
                 {/* Add Custom Section Button */}
                 <button
+                    type="button"
                     onClick={() => {
-                        const title = prompt('Enter section title:');
-                        if (title?.trim()) {
-                            const sectionId = Math.random().toString(36).substr(2, 9);
-                            const newSection: ResumeSection = {
-                                id: sectionId,
-                                type: 'custom',
-                                title: title.trim(),
-                                enabled: true,
-                                order: resume.sections.length,
-                                content: {
-                                    custom: {
-                                        id: sectionId,
-                                        title: title.trim(),
-                                        content: '',
-                                    },
-                                },
-                            };
-                            dispatch({ type: 'ADD_SECTION', payload: newSection });
-                            saveSectionsToBackend([...resume.sections, newSection]);
-                        }
+                        setNewSectionTitle('');
+                        setShowAddSectionModal(true);
                     }}
-                    className="w-full py-2.5 sm:py-3 px-3 sm:px-4 bg-white border-2 border-dashed border-gray-300 rounded-lg text-sm sm:text-base text-gray-600 hover:border-blue-400 hover:text-blue-600 transition-colors flex items-center justify-center gap-2 group"
+                    className="w-full py-2.5 px-4 bg-white border border-dashed border-gray-300 rounded-xl text-sm font-medium text-gray-600 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50/30 transition-colors flex items-center justify-center gap-2"
                 >
-                    <div className="p-1 rounded-full bg-gray-100 group-hover:bg-blue-50 transition-colors">
-                        <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                        </svg>
-                    </div>
-                    <span className="font-medium">Add Custom Section</span>
+                    <Plus className="w-4 h-4" />
+                    <span>Add Custom Section</span>
                 </button>
-                
-                <div className="h-4" /> {/* Bottom spacer */}
+
+                <div className="h-6" />
             </div>
+
+            {/* Add Custom Section Modal */}
+            <Modal
+                isOpen={showAddSectionModal}
+                onClose={() => setShowAddSectionModal(false)}
+                title="Add Custom Section"
+                size="sm"
+            >
+                <form onSubmit={handleConfirmAddSection} className="space-y-4">
+                    <Input
+                        label="Section Title"
+                        value={newSectionTitle}
+                        onChange={(e) => setNewSectionTitle(e.target.value)}
+                        placeholder="e.g., Awards, Publications, Volunteering"
+                        autoFocus
+                        required
+                    />
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setShowAddSectionModal(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            size="sm"
+                            disabled={!newSectionTitle.trim()}
+                        >
+                            Add Section
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
+
+            {/* Delete Section Confirmation Modal */}
+            <Modal
+                isOpen={!!sectionToDelete}
+                onClose={() => setSectionToDelete(null)}
+                title="Delete Section"
+                size="sm"
+            >
+                <div className="space-y-4">
+                    <p className="text-sm text-gray-600">
+                        Are you sure you want to delete{' '}
+                        <span className="font-semibold text-gray-900">
+                            {sectionToDelete?.title}
+                        </span>
+                        ? You can also hide it with the eye icon instead of deleting it.
+                    </p>
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setSectionToDelete(null)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            onClick={handleConfirmDeleteSection}
+                        >
+                            Delete Section
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
         </div>
     );
 };

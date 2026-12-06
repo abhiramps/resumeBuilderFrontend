@@ -1,6 +1,8 @@
 import React, { forwardRef } from "react";
 import { TemplateBaseProps } from "./TemplateBase";
 import { templateHelpers } from "../../utils/templateHelpers";
+import { useCanvasEdit } from "../../contexts/CanvasEditContext";
+import { InlineEditableText } from "../Preview/InlineEditableText";
 import {
     WorkExperience,
     Education,
@@ -28,6 +30,7 @@ import {
 export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
     (props, ref) => {
         const { resume, layout, className = "", printMode = false, hideHeader = false } = props;
+        const editCtx = useCanvasEdit();
         const enabledSections = resume.sections
             .filter((section) => section.enabled)
             .sort((a, b) => a.order - b.order);
@@ -91,44 +94,88 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
         };
 
         const renderContactInfo = () => {
-            const line1Parts = [];
-            const line2Parts = [];
+            const line1Parts: JSX.Element[] = [];
+            const line2Parts: JSX.Element[] = [];
 
             // First line: phone and location
             if (resume.personalInfo?.phone) {
-                line1Parts.push(templateHelpers.phone.format(resume.personalInfo.phone));
+                line1Parts.push(
+                    <InlineEditableText
+                        key="phone"
+                        as="span"
+                        value={resume.personalInfo.phone}
+                        displayValue={templateHelpers.phone.format(resume.personalInfo.phone)}
+                        placeholder="Phone"
+                        onCommit={(val) => editCtx?.updatePersonalInfoField("phone", val)}
+                    />
+                );
             }
             if (resume.personalInfo?.location) {
-                line1Parts.push(resume.personalInfo.location);
+                line1Parts.push(
+                    <InlineEditableText
+                        key="location"
+                        as="span"
+                        value={resume.personalInfo.location}
+                        placeholder="Location"
+                        onCommit={(val) => editCtx?.updatePersonalInfoField("location", val)}
+                    />
+                );
             }
 
-            // Second line: email, linkedin, portfolio (as links)
+            // Second line: email, linkedin, portfolio, github (as links)
             if (resume.personalInfo?.email) {
                 line2Parts.push(
-                    <a key="email" href={`mailto:${resume.personalInfo.email}`} style={linkStyles}>
-                        {resume.personalInfo.email}
-                    </a>
+                    <InlineEditableText
+                        key="email"
+                        as="a"
+                        href={`mailto:${resume.personalInfo.email}`}
+                        style={linkStyles}
+                        value={resume.personalInfo.email}
+                        placeholder="email@example.com"
+                        onCommit={(val) => editCtx?.updatePersonalInfoField("email", val)}
+                    />
                 );
             }
             if (resume.personalInfo?.linkedin) {
                 line2Parts.push(
-                    <a key="linkedin" href={resume.personalInfo.linkedin} style={linkStyles}>
-                        {templateHelpers.url.formatForDisplay(resume.personalInfo.linkedin)}
-                    </a>
+                    <InlineEditableText
+                        key="linkedin"
+                        as="a"
+                        href={resume.personalInfo.linkedin}
+                        style={linkStyles}
+                        value={resume.personalInfo.linkedin}
+                        displayValue={templateHelpers.url.formatForDisplay(resume.personalInfo.linkedin)}
+                        placeholder="LinkedIn URL"
+                        onCommit={(val) => editCtx?.updatePersonalInfoField("linkedin", val)}
+                    />
                 );
             }
             if (resume.personalInfo?.portfolio) {
                 line2Parts.push(
-                    <a key="portfolio" href={resume.personalInfo.portfolio} style={linkStyles}>
-                        {templateHelpers.url.formatForDisplay(resume.personalInfo.portfolio)}
-                    </a>
+                    <InlineEditableText
+                        key="portfolio"
+                        as="a"
+                        href={resume.personalInfo.portfolio}
+                        style={linkStyles}
+                        value={resume.personalInfo.portfolio}
+                        displayValue={templateHelpers.url.formatForDisplay(resume.personalInfo.portfolio)}
+                        placeholder="Portfolio URL"
+                        onCommit={(val) => editCtx?.updatePersonalInfoField("portfolio", val)}
+                    />
                 );
             }
             if (resume.personalInfo?.github) {
                 line2Parts.push(
-                    <a key="github" href={resume.personalInfo.github} style={linkStyles}>
-                        {templateHelpers.url.formatForDisplay(resume.personalInfo.github)}
-                    </a>
+                    <InlineEditableText
+                        key="github"
+                        as="a"
+                        href={resume.personalInfo.github}
+                        style={linkStyles}
+                        value={resume.personalInfo.github}
+                        displayValue={templateHelpers.url.formatForDisplay(resume.personalInfo.github)}
+                        placeholder="GitHub URL"
+                        onCommit={(val) => editCtx?.updatePersonalInfoField("github", val)}
+                    />
                 );
             }
 
@@ -158,23 +205,26 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
             );
         };
 
-        const renderSummary = (content: { summary: string }) => {
+        const renderSummary = (content: { summary: string }, sectionId: string) => {
             if (!content.summary) return null;
 
             return (
-                <div
+                <InlineEditableText
+                    as="div"
+                    multiline
                     style={{
                         fontSize: `${layout.fontSize.body}pt`,
                         lineHeight: layout.lineHeight,
                         marginBottom: "4px",
                     }}
-                >
-                    {content.summary}
-                </div>
+                    value={content.summary}
+                    placeholder="Professional summary..."
+                    onCommit={(val) => editCtx?.updateSummary(sectionId, val)}
+                />
             );
         };
 
-        const renderEducation = (content: { education: Education[] }) => {
+        const renderEducation = (content: { education: Education[] }, sectionId: string) => {
             if (!content.education || content.education.length === 0) return null;
 
             return (
@@ -196,11 +246,23 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                                 }}
                             >
                                 <div>
-                                    <strong style={{ fontSize: `${layout.fontSize.body}pt`, fontWeight: "bold" }}>
-                                        {edu.degree || "Degree"}
-                                    </strong>
+                                    <InlineEditableText
+                                        as="span"
+                                        style={{ fontSize: `${layout.fontSize.body}pt`, fontWeight: "bold" }}
+                                        value={edu.degree || ""}
+                                        displayValue={edu.degree || "Degree"}
+                                        placeholder="Degree"
+                                        onCommit={(val) => editCtx?.updateEducationField(sectionId, edu.id, "degree", val)}
+                                    />
                                     <span style={{ fontSize: `${layout.fontSize.body}pt` }}>
-                                        , {edu.institution || "Institution"}
+                                        {", "}
+                                        <InlineEditableText
+                                            as="span"
+                                            value={edu.institution || ""}
+                                            displayValue={edu.institution || "Institution"}
+                                            placeholder="Institution"
+                                            onCommit={(val) => editCtx?.updateEducationField(sectionId, edu.id, "institution", val)}
+                                        />
                                     </span>
                                 </div>
                                 <span
@@ -208,7 +270,10 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                                         fontSize: `${layout.fontSize.body}pt`,
                                         whiteSpace: "nowrap",
                                         marginLeft: "12px",
+                                        cursor: editCtx?.enabled ? "pointer" : undefined,
                                     }}
+                                    title={editCtx?.enabled ? "Click to edit dates in sidebar" : undefined}
+                                    onClick={() => editCtx?.enabled && editCtx.focusSection(sectionId)}
                                 >
                                     {templateHelpers.date.formatDateRange(
                                         edu.startDate || "",
@@ -223,7 +288,13 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                             )}
                             {edu.gpa && (
                                 <div style={{ fontSize: `${layout.fontSize.body}pt`, marginTop: "2px" }}>
-                                    GPA: {edu.gpa}
+                                    GPA:{" "}
+                                    <InlineEditableText
+                                        as="span"
+                                        value={edu.gpa}
+                                        placeholder="GPA"
+                                        onCommit={(val) => editCtx?.updateEducationField(sectionId, edu.id, "gpa", val)}
+                                    />
                                 </div>
                             )}
                         </div>
@@ -232,7 +303,10 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
             );
         };
 
-        const renderSkills = (content: { skills: Skill[]; skillCategories?: Record<string, string> }) => {
+        const renderSkills = (
+            content: { skills: Skill[]; skillCategories?: Record<string, string> },
+            sectionId: string
+        ) => {
             if (!content.skills || content.skills.length === 0) return null;
 
             // Helper function to get category display name
@@ -262,7 +336,14 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
             });
 
             return (
-                <div style={{ marginLeft: "0" }}>
+                <div
+                    style={{
+                        marginLeft: "0",
+                        cursor: editCtx?.enabled ? "pointer" : undefined,
+                    }}
+                    title={editCtx?.enabled ? "Click to edit skills in sidebar" : undefined}
+                    onClick={() => editCtx?.enabled && editCtx.focusSection(sectionId)}
+                >
                     <table style={{ width: "100%", borderCollapse: "collapse", borderSpacing: 0 }}>
                         <tbody>
                             {Object.entries(skillsByCategory).map(([categoryName, skillNames]) => (
@@ -295,7 +376,7 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
             );
         };
 
-        const renderExperience = (content: { experiences: WorkExperience[] }) => {
+        const renderExperience = (content: { experiences: WorkExperience[] }, sectionId: string) => {
             if (!content.experiences || content.experiences.length === 0) return null;
 
             return (
@@ -317,16 +398,24 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                                 }}
                             >
                                 <div>
-                                    <strong style={{ fontSize: `${layout.fontSize.body}pt`, fontWeight: "bold" }}>
-                                        {exp.jobTitle || "Job Title"}
-                                    </strong>
+                                    <InlineEditableText
+                                        as="span"
+                                        style={{ fontSize: `${layout.fontSize.body}pt`, fontWeight: "bold" }}
+                                        value={exp.jobTitle || ""}
+                                        displayValue={exp.jobTitle || "Job Title"}
+                                        placeholder="Job Title"
+                                        onCommit={(val) => editCtx?.updateExperienceField(sectionId, exp.id, "jobTitle", val)}
+                                    />
                                 </div>
                                 <span
                                     style={{
                                         fontSize: `${layout.fontSize.body}pt`,
                                         whiteSpace: "nowrap",
                                         marginLeft: "12px",
+                                        cursor: editCtx?.enabled ? "pointer" : undefined,
                                     }}
+                                    title={editCtx?.enabled ? "Click to edit dates in sidebar" : undefined}
+                                    onClick={() => editCtx?.enabled && editCtx.focusSection(sectionId)}
                                 >
                                     {templateHelpers.date.formatDateRange(
                                         exp.startDate || "",
@@ -342,10 +431,24 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                                     marginBottom: "3px",
                                 }}
                             >
-                                {exp.company || "Company Name"}
+                                <InlineEditableText
+                                    as="span"
+                                    value={exp.company || ""}
+                                    displayValue={exp.company || "Company Name"}
+                                    placeholder="Company Name"
+                                    onCommit={(val) => editCtx?.updateExperienceField(sectionId, exp.id, "company", val)}
+                                />
                                 {exp.location && (
                                     <span style={{ marginLeft: "0", fontStyle: "italic" }}>
-                                        {" "}<em>{exp.location}</em>
+                                        {" "}
+                                        <em>
+                                            <InlineEditableText
+                                                as="span"
+                                                value={exp.location}
+                                                placeholder="Location"
+                                                onCommit={(val) => editCtx?.updateExperienceField(sectionId, exp.id, "location", val)}
+                                            />
+                                        </em>
                                     </span>
                                 )}
                             </div>
@@ -358,16 +461,19 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                                     }}
                                 >
                                     {exp.achievements.map((achievement, achIndex) => (
-                                        <li
+                                        <InlineEditableText
                                             key={achIndex}
+                                            as="li"
                                             style={{
                                                 marginBottom: "2px",
                                                 fontSize: `${layout.fontSize.body}pt`,
                                                 lineHeight: layout.lineHeight,
                                             }}
-                                        >
-                                            {achievement}
-                                        </li>
+                                            value={achievement}
+                                            onCommit={(val) =>
+                                                editCtx?.updateExperienceBullet(sectionId, exp.id, achIndex, val)
+                                            }
+                                        />
                                     ))}
                                 </ul>
                             )}
@@ -377,7 +483,7 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
             );
         };
 
-        const renderProjects = (content: { projects: Project[] }) => {
+        const renderProjects = (content: { projects: Project[] }, sectionId: string) => {
             if (!content.projects || content.projects.length === 0) return null;
 
             return (
@@ -400,9 +506,24 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                                 }}
                             >
                                 <strong style={{ fontWeight: "bold" }}>
-                                    {project.name || "Project Name"}.
+                                    <InlineEditableText
+                                        as="span"
+                                        value={project.name || ""}
+                                        displayValue={project.name || "Project Name"}
+                                        placeholder="Project Name"
+                                        onCommit={(val) => editCtx?.updateProjectField(sectionId, project.id, "name", val)}
+                                    />
+                                    .
                                 </strong>{" "}
-                                {project.description && <span>{project.description}</span>}
+                                {project.description && (
+                                    <InlineEditableText
+                                        as="span"
+                                        multiline
+                                        value={project.description}
+                                        placeholder="Project description..."
+                                        onCommit={(val) => editCtx?.updateProjectField(sectionId, project.id, "description", val)}
+                                    />
+                                )}
                                 {project.achievements && project.achievements.length > 0 && (
                                     <ul
                                         style={{
@@ -412,25 +533,36 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                                         }}
                                     >
                                         {project.achievements.map((achievement, achIndex) => (
-                                            <li
+                                            <InlineEditableText
                                                 key={achIndex}
+                                                as="li"
                                                 style={{
                                                     marginBottom: "1px",
                                                     fontSize: `${layout.fontSize.body}pt`,
                                                     lineHeight: layout.lineHeight,
                                                 }}
-                                            >
-                                                {achievement}
-                                            </li>
+                                                value={achievement}
+                                                onCommit={(val) => {
+                                                    const next = [...(project.achievements || [])];
+                                                    next[achIndex] = val;
+                                                    editCtx?.updateProjectField(sectionId, project.id, "achievements", next);
+                                                }}
+                                            />
                                         ))}
                                     </ul>
                                 )}
                                 {project.url && (
                                     <span>
                                         {" "}(
-                                        <a href={project.url} style={linkStyles}>
-                                            Try it here
-                                        </a>
+                                        <InlineEditableText
+                                            as="a"
+                                            href={project.url}
+                                            style={linkStyles}
+                                            value={project.url}
+                                            displayValue="Try it here"
+                                            placeholder="Project URL"
+                                            onCommit={(val) => editCtx?.updateProjectField(sectionId, project.id, "url", val)}
+                                        />
                                         )
                                     </span>
                                 )}
@@ -441,7 +573,10 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
             );
         };
 
-        const renderCertifications = (content: { certifications: Certification[] }) => {
+        const renderCertifications = (
+            content: { certifications: Certification[] },
+            sectionId: string
+        ) => {
             if (!content.certifications || content.certifications.length === 0) return null;
 
             return (
@@ -462,11 +597,23 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                                 }}
                             >
                                 <div>
-                                    <strong style={{ fontSize: `${layout.fontSize.body}pt`, fontWeight: "bold" }}>
-                                        {cert.name || "Certification Name"}
-                                    </strong>
+                                    <InlineEditableText
+                                        as="span"
+                                        style={{ fontSize: `${layout.fontSize.body}pt`, fontWeight: "bold" }}
+                                        value={cert.name || ""}
+                                        displayValue={cert.name || "Certification Name"}
+                                        placeholder="Certification Name"
+                                        onCommit={(val) => editCtx?.updateCertificationField(sectionId, cert.id, "name", val)}
+                                    />
                                     <span style={{ fontSize: `${layout.fontSize.body}pt` }}>
-                                        , {cert.issuer || "Issuing Organization"}
+                                        {", "}
+                                        <InlineEditableText
+                                            as="span"
+                                            value={cert.issuer || ""}
+                                            displayValue={cert.issuer || "Issuing Organization"}
+                                            placeholder="Issuing Organization"
+                                            onCommit={(val) => editCtx?.updateCertificationField(sectionId, cert.id, "issuer", val)}
+                                        />
                                     </span>
                                 </div>
                                 <span
@@ -474,7 +621,10 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                                         fontSize: `${layout.fontSize.body}pt`,
                                         whiteSpace: "nowrap",
                                         marginLeft: "12px",
+                                        cursor: editCtx?.enabled ? "pointer" : undefined,
                                     }}
+                                    title={editCtx?.enabled ? "Click to edit dates in sidebar" : undefined}
+                                    onClick={() => editCtx?.enabled && editCtx.focusSection(sectionId)}
                                 >
                                     {templateHelpers.date.formatDate(cert.issueDate || "")}
                                 </span>
@@ -485,9 +635,10 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
             );
         };
 
-        const renderAdditionalInfo = (content: {
-            additionalInfo: AdditionalInfoItem[];
-        }) => {
+        const renderAdditionalInfo = (
+            content: { additionalInfo: AdditionalInfoItem[] },
+            sectionId: string
+        ) => {
             if (!content.additionalInfo || content.additionalInfo.length === 0)
                 return null;
 
@@ -501,7 +652,8 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                                 pageBreakInside: "auto",
                             }}
                         >
-                            <h3
+                            <InlineEditableText
+                                as="h3"
                                 style={{
                                     fontSize: `${layout.fontSize.body}pt`,
                                     fontWeight: "bold",
@@ -509,18 +661,27 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                                     margin: "0 0 4px 0",
                                     textDecoration: "underline",
                                 }}
-                            >
-                                {item.title}
-                            </h3>
+                                value={item.title}
+                                placeholder="Title"
+                                onCommit={(val) => editCtx?.updateAdditionalInfoField(sectionId, item.id, "title", val)}
+                            />
                             <ul style={{ margin: "0 0 0 16px", padding: 0, listStyle: "disc" }}>
                                 {item.content.map((line, i) => (
-                                    <li key={i} style={{
-                                        fontSize: `${layout.fontSize.body}pt`,
-                                        color: layout.colors?.text || "#000",
-                                        marginBottom: "2px",
-                                    }}>
-                                        {line}
-                                    </li>
+                                    <InlineEditableText
+                                        key={i}
+                                        as="li"
+                                        style={{
+                                            fontSize: `${layout.fontSize.body}pt`,
+                                            color: layout.colors?.text || "#000",
+                                            marginBottom: "2px",
+                                        }}
+                                        value={line}
+                                        onCommit={(val) => {
+                                            const next = [...item.content];
+                                            next[i] = val;
+                                            editCtx?.updateAdditionalInfoField(sectionId, item.id, "content", next);
+                                        }}
+                                    />
                                 ))}
                             </ul>
                         </div>
@@ -529,11 +690,17 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
             );
         };
 
-        const renderCustom = (content: { custom: { title: string; content: string } }) => {
+        const renderCustom = (
+            content: { custom: { title: string; content: string } },
+            sectionId: string
+        ) => {
             if (!content.custom || !content.custom.content) return null;
 
-            // Split content by lines and render as bullet points
-            const lines = content.custom.content.split("\n").filter(line => line.trim());
+            // Split content by lines and preserve raw line index for accurate commits
+            const lines = content.custom.content
+                .split("\n")
+                .map((line, rawIndex) => ({ line: line.trim(), rawIndex }))
+                .filter(({ line }) => Boolean(line));
 
             return (
                 <div>
@@ -544,17 +711,18 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
                             listStyleType: "disc",
                         }}
                     >
-                        {lines.map((line, index) => (
-                            <li
-                                key={index}
+                        {lines.map(({ line, rawIndex }) => (
+                            <InlineEditableText
+                                key={rawIndex}
+                                as="li"
                                 style={{
                                     marginBottom: "4px",
                                     fontSize: `${layout.fontSize.body}pt`,
                                     lineHeight: layout.lineHeight,
                                 }}
-                            >
-                                {line.trim()}
-                            </li>
+                                value={line}
+                                onCommit={(val) => editCtx?.updateCustomSectionItem(sectionId, rawIndex, val)}
+                            />
                         ))}
                     </ul>
                 </div>
@@ -564,21 +732,21 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
         const renderSectionContent = (section: (typeof resume.sections)[0]) => {
             switch (section.type) {
                 case "summary":
-                    return renderSummary(section.content as { summary: string });
+                    return renderSummary(section.content as { summary: string }, section.id);
                 case "experience":
-                    return renderExperience(section.content as { experiences: WorkExperience[] });
+                    return renderExperience(section.content as { experiences: WorkExperience[] }, section.id);
                 case "education":
-                    return renderEducation(section.content as { education: Education[] });
+                    return renderEducation(section.content as { education: Education[] }, section.id);
                 case "skills":
-                    return renderSkills(section.content as { skills: Skill[] });
+                    return renderSkills(section.content as { skills: Skill[] }, section.id);
                 case "certifications":
-                    return renderCertifications(section.content as { certifications: Certification[] });
+                    return renderCertifications(section.content as { certifications: Certification[] }, section.id);
                 case "projects":
-                    return renderProjects(section.content as { projects: Project[] });
+                    return renderProjects(section.content as { projects: Project[] }, section.id);
                 case "additional-info":
-                    return renderAdditionalInfo(section.content as { additionalInfo: AdditionalInfoItem[] });
+                    return renderAdditionalInfo(section.content as { additionalInfo: AdditionalInfoItem[] }, section.id);
                 case "custom":
-                    return renderCustom(section.content as { custom: { title: string; content: string } });
+                    return renderCustom(section.content as { custom: { title: string; content: string } }, section.id);
                 default:
                     return null;
             }
@@ -592,9 +760,14 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
             >
                 {!hideHeader && (
                     <header style={headerStyles}>
-                        <h1 style={nameStyles}>
-                            {resume.personalInfo?.fullName || "FIRSTNAME LASTNAME"}
-                        </h1>
+                        <InlineEditableText
+                            as="h1"
+                            style={nameStyles}
+                            value={resume.personalInfo?.fullName || ""}
+                            displayValue={resume.personalInfo?.fullName || "FIRSTNAME LASTNAME"}
+                            placeholder="FIRSTNAME LASTNAME"
+                            onCommit={(val) => editCtx?.updatePersonalInfoField("fullName", val)}
+                        />
                         {renderContactInfo()}
                     </header>
                 )}
@@ -605,7 +778,14 @@ export const AcademicTemplate = forwardRef<HTMLDivElement, TemplateBaseProps>(
 
                     return (
                         <section key={section.id} data-section-id={section.id} style={{ pageBreakInside: "auto" }}>
-                            {!section.hideTitle && <h2 style={sectionHeaderStyles}>{section.title}</h2>}
+                            {!section.hideTitle && (
+                                <InlineEditableText
+                                    as="h2"
+                                    style={sectionHeaderStyles}
+                                    value={section.title}
+                                    onCommit={(val) => editCtx?.updateSectionTitle(section.id, val)}
+                                />
+                            )}
                             {content}
                         </section>
                     );

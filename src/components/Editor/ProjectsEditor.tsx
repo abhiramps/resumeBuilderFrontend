@@ -398,8 +398,11 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
     const [endMonth, setEndMonth] = useState<string | undefined>(undefined);
     const [endYear, setEndYear] = useState<string | undefined>(undefined);
 
-    // Update local state when prop changes (e.g., when switching entries)
+    // Update local state when prop changes externally (e.g., switching entries, canvas edit, or undo/redo)
     useEffect(() => {
+        if (Object.keys(pendingUpdatesRef.current).length > 0 && localProjectRef.current.id === project.id) {
+            return;
+        }
         setLocalProject(project);
         localProjectRef.current = project;
         pendingUpdatesRef.current = {};
@@ -410,7 +413,7 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
         setStartYear(sYear);
         setEndMonth(eMonth);
         setEndYear(eYear);
-    }, [project.id]);
+    }, [project]);
 
     // Cleanup on unmount
     useEffect(() => {

@@ -1,18 +1,22 @@
 import React from 'react';
-import { AlertCircle, AlertTriangle, Info, CheckCircle, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Info, CheckCircle, ChevronDown, ChevronUp, ArrowUpRight } from 'lucide-react';
 import { ATSValidation, ATSIssue } from '../../types/resume.types';
 import { getScoreColor, getScoreBgColor, getIssueColor } from '../../utils/atsValidator';
 
 interface ATSScorePanelProps {
     validation: ATSValidation;
     className?: string;
+    defaultExpanded?: boolean;
+    onJumpToSection?: (sectionName: string) => void;
 }
 
 export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
     validation,
     className = '',
+    defaultExpanded = false,
+    onJumpToSection,
 }) => {
-    const [isExpanded, setIsExpanded] = React.useState(false);
+    const [isExpanded, setIsExpanded] = React.useState(defaultExpanded);
     const [selectedType, setSelectedType] = React.useState<'all' | 'error' | 'warning' | 'info'>('all');
 
     const { score, issues } = validation;
@@ -168,28 +172,40 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
                             </div>
 
                             {/* Issues List */}
-                            <div className="space-y-3 max-h-96 overflow-y-auto">
+                            <div className="space-y-3 max-h-[60vh] overflow-y-auto">
                                 {filteredIssues.map((issue) => (
                                     <div
                                         key={issue.id}
-                                        className="p-3 bg-gray-50 rounded-lg border border-gray-200"
+                                        className="p-3 bg-gray-50 rounded-lg border border-gray-200 hover:border-gray-300 transition-colors"
                                     >
                                         <div className="flex items-start gap-3">
                                             <IssueIcon type={issue.type} />
                                             <div className="flex-1 min-w-0">
-                                                <div className="flex items-center gap-2 mb-1">
+                                                <div className="flex items-center justify-between gap-2 mb-1">
                                                     <h4 className="font-medium text-gray-900 text-sm">
                                                         {issue.message}
                                                     </h4>
                                                     {issue.section && (
-                                                        <span className="text-xs text-gray-500 bg-white px-2 py-0.5 rounded">
-                                                            {issue.section}
-                                                        </span>
+                                                        onJumpToSection ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => onJumpToSection(issue.section!)}
+                                                                className="inline-flex items-center gap-0.5 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded flex-shrink-0 transition-colors"
+                                                                title={`Jump to ${issue.section}`}
+                                                            >
+                                                                <span>{issue.section}</span>
+                                                                <ArrowUpRight className="w-3 h-3" />
+                                                            </button>
+                                                        ) : (
+                                                            <span className="text-xs text-gray-500 bg-white px-2 py-0.5 rounded flex-shrink-0">
+                                                                {issue.section}
+                                                            </span>
+                                                        )
                                                     )}
                                                 </div>
                                                 {issue.suggestion && (
                                                     <p className="text-sm text-gray-600 mt-1">
-                                                        💡 {issue.suggestion}
+                                                        {issue.suggestion}
                                                     </p>
                                                 )}
                                             </div>

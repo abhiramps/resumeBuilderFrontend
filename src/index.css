@@ -419,3 +419,39 @@
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #a8a8a8;
 }
+
+/* Direct Canvas Inline Editing */
+.canvas-editable {
+  border-radius: 2px;
+  cursor: text;
+  transition: outline-color 0.15s ease, background-color 0.15s ease;
+  outline: 1px solid transparent;
+  outline-offset: 2px;
+}
+
+.canvas-editable:hover {
+  outline: 1px dashed rgba(59, 130, 246, 0.75);
+  background-color: rgba(59, 130, 246, 0.05);
+}
+
+.canvas-editable:focus {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+  background-color: rgba(239, 246, 255, 0.75);
+}
+
+.canvas-editable:empty::before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  font-style: italic;
+}
+
+@media print {
+  .canvas-editable,
+  .canvas-editable:hover,
+  .canvas-editable:focus {
+    outline: none !important;
+    background-color: transparent !important;
+    cursor: default !important;
+  }
+}

@@ -1,9 +1,8 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useResumeContext } from '../../contexts/ResumeContext';
 import { useResumeBackend } from '../../contexts/ResumeBackendContext';
-import { Ruler, Space, RotateCcw, Link2, Unlink, Type, Palette, ChevronDown, ChevronRight, Database } from 'lucide-react';
+import { Ruler, Space, RotateCcw, Link2, Unlink, Type, Palette, ChevronDown, ChevronRight } from 'lucide-react';
 import { TemplateCustomization } from './TemplateCustomization';
-import { DataManagement } from './DataManagement';
 import { LayoutSettings } from '../../types/resume.types';
 import { frontendResumeToBackendContent } from '../../utils/resumeConverter';
 
@@ -71,11 +70,9 @@ export const LayoutControls: React.FC = () => {
   const [unit, setUnit] = useState<Unit>('inches');
   const [linkedMargins, setLinkedMargins] = useState(true);
   const [expandedSections, setExpandedSections] = useState<Set<string>>(
-    new Set(['margins', 'typography', 'data'])
+    new Set(['typography', 'margins', 'colors'])
   );
   
-  // Autosave status state
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const toggleSection = (sectionId: string) => {
@@ -101,19 +98,13 @@ export const LayoutControls: React.FC = () => {
     if (!currentResume) return;
 
     try {
-      setSaveStatus("saving");
       const content = frontendResumeToBackendContent({
         ...resume,
         layout: updatedLayout || resume.layout,
       });
       await updateResume({ content });
-      setSaveStatus("saved");
-      
-      // Reset to idle after delay
-      setTimeout(() => setSaveStatus("idle"), 2000);
     } catch (err) {
       console.error("Autosave failed:", err);
-      setSaveStatus("error");
     }
   };
 
@@ -125,9 +116,7 @@ export const LayoutControls: React.FC = () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
-      
-      setSaveStatus("saving");
-      
+
       debounceTimerRef.current = setTimeout(() => {
         saveToBackend(updatedLayout);
       }, 1000);
@@ -310,37 +299,61 @@ export const LayoutControls: React.FC = () => {
     return { min: 2.54, max: 50.8, step: 1.27 };
   };
 
+  const activeMarginPreset = (Object.keys(MARGIN_PRESETS) as Array<keyof typeof MARGIN_PRESETS>).find(
+    (key) => {
+      const p = MARGIN_PRESETS[key];
+      return (
+        Math.abs(pageMargins.top - p.top) < 0.01 &&
+        Math.abs(pageMargins.right - p.right) < 0.01 &&
+        Math.abs(pageMargins.bottom - p.bottom) < 0.01 &&
+        Math.abs(pageMargins.left - p.left) < 0.01
+      );
+    }
+  );
+
+  const activeFontSizePreset = (Object.keys(FONT_SIZE_PRESETS) as Array<keyof typeof FONT_SIZE_PRESETS>).find(
+    (key) => {
+      const p = FONT_SIZE_PRESETS[key];
+      return (
+        fontSize.name === p.name &&
+        fontSize.title === p.title &&
+        fontSize.sectionHeader === p.sectionHeader &&
+        fontSize.body === p.body
+      );
+    }
+  );
+
+  const activeColorPreset = (Object.keys(COLOR_PRESETS) as Array<keyof typeof COLOR_PRESETS>).find(
+    (key) => {
+      const p = COLOR_PRESETS[key];
+      return (
+        colors.primary.toLowerCase() === p.primary.toLowerCase() &&
+        colors.secondary.toLowerCase() === p.secondary.toLowerCase() &&
+        colors.text.toLowerCase() === p.text.toLowerCase()
+      );
+    }
+  );
+
   const marginLimits = getMinMax();
 
   return (
-    <div className="h-full flex flex-col overflow-y-auto custom-scrollbar">
-      {/* Global Autosave Status Indicator */}
-      {(saveStatus !== "idle") && (
-          <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-sm px-4 py-2 border-b border-gray-100 flex justify-end">
-                {saveStatus === "saving" && (
-                    <span className="text-[10px] uppercase tracking-wider font-semibold text-blue-500 flex items-center">
-                        <div className="w-1.5 h-1.5 bg-blue-500 rounded-full mr-1.5 animate-pulse"></div>
-                        Autosaving Settings...
-                    </span>
-                )}
-                {saveStatus === "saved" && (
-                    <span className="text-[10px] uppercase tracking-wider font-semibold text-green-600 flex items-center">
-                        <svg className="w-2.5 h-2.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M5 13l4 4L19 7" />
-                        </svg>
-                        Settings Saved
-                    </span>
-                )}
-                {saveStatus === "error" && (
-                    <span className="text-[10px] uppercase tracking-wider font-semibold text-red-500 flex items-center">
-                        <svg className="w-2.5 h-2.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        Sync Error
-                    </span>
-                )}
-          </div>
-      )}
+    <div className="h-full flex flex-col overflow-y-auto custom-scrollbar bg-white">
+      {/* Design Controls Header */}
+      <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-gray-50/70">
+        <div>
+          <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wider">Appearance & Layout</h3>
+          <p className="text-[11px] text-gray-500">Customize fonts, colors, spacing, and margins</p>
+        </div>
+        <button
+          type="button"
+          onClick={resetToDefaults}
+          className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-200/70 rounded-md transition-colors"
+          title="Reset all layout settings to defaults"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          Reset
+        </button>
+      </div>
       {/* Template-Specific Customization - Collapsible */}
       <div className="border-b border-gray-200">
         <button
@@ -440,24 +453,20 @@ export const LayoutControls: React.FC = () => {
 
             {/* Margin Presets */}
             <div className="flex gap-2">
-              <button
-                onClick={() => applyPreset('narrow')}
-                className="flex-1 px-2 py-1.5 text-xs bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded transition-colors"
-              >
-                Narrow
-              </button>
-              <button
-                onClick={() => applyPreset('normal')}
-                className="flex-1 px-2 py-1.5 text-xs bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded transition-colors"
-              >
-                Normal
-              </button>
-              <button
-                onClick={() => applyPreset('wide')}
-                className="flex-1 px-2 py-1.5 text-xs bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded transition-colors"
-              >
-                Wide
-              </button>
+              {(['narrow', 'normal', 'wide'] as const).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => applyPreset(preset)}
+                  className={`flex-1 px-2 py-1.5 text-xs font-medium capitalize border rounded-md transition-colors ${
+                    activeMarginPreset === preset
+                      ? 'bg-blue-50 text-blue-700 border-blue-400 ring-1 ring-blue-400'
+                      : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
             </div>
 
             {/* Individual Margin Controls */}
@@ -572,24 +581,20 @@ export const LayoutControls: React.FC = () => {
             <div className="space-y-2">
               <label className="text-xs font-medium text-gray-600">Size Presets</label>
               <div className="flex gap-2">
-                <button
-                  onClick={() => applyFontSizePreset('small')}
-                  className="flex-1 px-2 py-1.5 text-xs bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded transition-colors"
-                >
-                  Small
-                </button>
-                <button
-                  onClick={() => applyFontSizePreset('medium')}
-                  className="flex-1 px-2 py-1.5 text-xs bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded transition-colors"
-                >
-                  Medium
-                </button>
-                <button
-                  onClick={() => applyFontSizePreset('large')}
-                  className="flex-1 px-2 py-1.5 text-xs bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded transition-colors"
-                >
-                  Large
-                </button>
+                {(['small', 'medium', 'large'] as const).map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => applyFontSizePreset(preset)}
+                    className={`flex-1 px-2 py-1.5 text-xs font-medium capitalize border rounded-md transition-colors ${
+                      activeFontSizePreset === preset
+                        ? 'bg-blue-50 text-blue-700 border-blue-400 ring-1 ring-blue-400'
+                        : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -683,29 +688,6 @@ export const LayoutControls: React.FC = () => {
         )}
       </div>
 
-      {/* Data Management - Collapsible */}
-      <div className="border-b border-gray-200">
-        <button
-          onClick={() => toggleSection('data')}
-          className="w-full p-3 sm:p-4 flex items-center justify-between hover:bg-gray-100 transition-colors"
-        >
-          <h4 className="text-xs sm:text-sm font-semibold text-gray-900 flex items-center">
-            <Database className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-600 mr-2" />
-            Data Management
-          </h4>
-          {isSectionExpanded('data') ? (
-            <ChevronDown className="w-4 h-4 text-gray-500" />
-          ) : (
-            <ChevronRight className="w-4 h-4 text-gray-500" />
-          )}
-        </button>
-        {isSectionExpanded('data') && (
-          <div className="px-3 sm:px-4 pb-3 sm:pb-4">
-            <DataManagement />
-          </div>
-        )}
-      </div>
-
       {/* Colors - Collapsible */}
       <div className="border-b border-gray-200">
         <button
@@ -728,27 +710,30 @@ export const LayoutControls: React.FC = () => {
             <div className="space-y-2">
               <label className="text-xs font-medium text-gray-600">Color Schemes</label>
               <div className="flex gap-2">
-                <button
-                  onClick={() => applyColorPreset('professional')}
-                  className="flex-1 px-2 py-1.5 text-xs bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded transition-colors"
-                  title="Professional: Navy & Gray"
-                >
-                  Professional
-                </button>
-                <button
-                  onClick={() => applyColorPreset('modern')}
-                  className="flex-1 px-2 py-1.5 text-xs bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded transition-colors"
-                  title="Modern: Blue & Gray"
-                >
-                  Modern
-                </button>
-                <button
-                  onClick={() => applyColorPreset('vibrant')}
-                  className="flex-1 px-2 py-1.5 text-xs bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded transition-colors"
-                  title="Vibrant: Red & Gray"
-                >
-                  Vibrant
-                </button>
+                {(
+                  [
+                    { key: 'professional', label: 'Professional', swatch: '#2c3e50' },
+                    { key: 'modern', label: 'Modern', swatch: '#1a73e8' },
+                    { key: 'vibrant', label: 'Vibrant', swatch: '#d32f2f' },
+                  ] as const
+                ).map(({ key, label, swatch }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => applyColorPreset(key)}
+                    className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium border rounded-md transition-colors ${
+                      activeColorPreset === key
+                        ? 'bg-blue-50 text-blue-700 border-blue-400 ring-1 ring-blue-400'
+                        : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: swatch }}
+                    />
+                    <span>{label}</span>
+                  </button>
+                ))}
               </div>
             </div>
 

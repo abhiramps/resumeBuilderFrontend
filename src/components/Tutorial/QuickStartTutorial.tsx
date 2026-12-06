@@ -174,14 +174,17 @@ export const QuickStartTutorial: React.FC<QuickStartTutorialProps> = ({
         const step = TUTORIAL_STEPS[currentStep];
 
         if (step.targetSelector) {
-            const element = document.querySelector(step.targetSelector) as HTMLElement;
+            const element = document.querySelector(step.targetSelector) as HTMLElement | null;
 
             if (element) {
                 const rect = element.getBoundingClientRect();
-                setHighlightPosition(rect);
-
-                // Scroll element into view
-                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (rect.width > 0 && rect.height > 0) {
+                    setHighlightPosition(rect);
+                    // Scroll element into view
+                    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                } else {
+                    setHighlightPosition(null);
+                }
             } else {
                 setHighlightPosition(null);
             }
@@ -374,8 +377,8 @@ export const QuickStartTutorial: React.FC<QuickStartTutorialProps> = ({
 
             {/* Tutorial tooltip */}
             <div
-                className="absolute bg-white rounded-lg shadow-2xl p-6 max-w-md z-[60]"
-                style={{ ...getTooltipPosition(), width: '400px' }}
+                className="absolute bg-white rounded-lg shadow-2xl p-6 max-w-[calc(100vw-2rem)] sm:max-w-md z-[60]"
+                style={{ ...getTooltipPosition(), width: 'min(400px, calc(100vw - 2rem))' }}
             >
                 {/* Close button */}
                 <button

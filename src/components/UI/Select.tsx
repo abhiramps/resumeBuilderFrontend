@@ -1,4 +1,4 @@
-import React, { forwardRef, useState, useRef, useEffect } from "react";
+import React, { forwardRef, useState, useRef, useEffect, useId, useCallback } from "react";
 
 /**
  * Select option interface
@@ -74,11 +74,25 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
     const [focusedIndex, setFocusedIndex] = useState(-1);
-    const selectId = `select-${Math.random().toString(36).substr(2, 9)}`;
+    const generatedId = useId();
+    const selectId = `select-${generatedId}`;
+    const internalContainerRef = useRef<HTMLDivElement | null>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLUListElement>(null);
     const hasError = !!error;
+
+    const setContainerRef = useCallback(
+      (node: HTMLDivElement | null) => {
+        internalContainerRef.current = node;
+        if (typeof ref === "function") {
+          ref(node);
+        } else if (ref) {
+          (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;
+        }
+      },
+      [ref]
+    );
 
     // Filter options based on search term
     const filteredOptions = searchable
@@ -150,20 +164,22 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
 
     // Close dropdown when clicking outside
     useEffect(() => {
+      if (!isOpen) return;
       const handleClickOutside = (event: MouseEvent) => {
-        if (ref && "current" in ref && ref.current) {
-          if (!ref.current.contains(event.target as Node)) {
-            setIsOpen(false);
-            setSearchTerm("");
-            setFocusedIndex(-1);
-          }
+        if (
+          internalContainerRef.current &&
+          !internalContainerRef.current.contains(event.target as Node)
+        ) {
+          setIsOpen(false);
+          setSearchTerm("");
+          setFocusedIndex(-1);
         }
       };
 
       document.addEventListener("mousedown", handleClickOutside);
       return () =>
         document.removeEventListener("mousedown", handleClickOutside);
-    }, [ref]);
+    }, [isOpen]);
 
     // Scroll focused option into view
     useEffect(() => {
@@ -181,7 +197,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
     }, [focusedIndex]);
 
     return (
-      <div ref={ref} className={`space-y-1 ${containerClassName}`}>
+      <div ref={setContainerRef} className={`space-y-1 ${containerClassName}`}>
         {label && (
           <label
             htmlFor={selectId}
