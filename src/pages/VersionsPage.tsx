@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useVersionsManagement as useVersions } from '../hooks/useVersions';
+import { useResumeBackend } from '../contexts/ResumeBackendContext';
 import { Button } from '../components/UI/Button';
 import { Modal } from '../components/UI/Modal';
 import { ArrowLeft, Clock, RotateCcw, Plus, Eye } from 'lucide-react';
@@ -15,6 +16,7 @@ import { SEO } from '../components/common/SEO';
 export const VersionsPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const { loadResume } = useResumeBackend();
     const {
         versions,
         isLoading,
@@ -61,6 +63,9 @@ export const VersionsPage: React.FC = () => {
 
         try {
             await restoreVersion(versionId);
+            if (id) {
+                await loadResume(id);
+            }
             navigate(`/editor/${id}`);
         } catch (err) {
             console.error('Failed to restore version:', err);
