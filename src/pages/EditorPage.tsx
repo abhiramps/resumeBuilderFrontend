@@ -205,7 +205,6 @@ const EditorPageContent: React.FC = () => {
     };
 
     const isExporting = isServerExporting || isPrintExporting;
-    const loadedIdRef = useRef<string | null>(null);
     const syncedIdRef = useRef<string | null>(null);
     const [freshLoadedId, setFreshLoadedId] = useState<string | null>(null);
     const lastTemplateRef = useRef(resume.template);
@@ -220,21 +219,19 @@ const EditorPageContent: React.FC = () => {
         }
     }, [resume.template, currentResume, id, updateResume]);
 
-    // Load resume on mount or when route id changes
+    // Load resume on mount or when route id changes (StrictMode-safe)
     useEffect(() => {
+        if (!id) return;
         let active = true;
-        if (id && loadedIdRef.current !== id) {
-            loadedIdRef.current = id;
-            syncedIdRef.current = null;
-            setFreshLoadedId(null);
-            loadResume(id)
-                .then(() => {
-                    if (active) setFreshLoadedId(id);
-                })
-                .catch(() => {
-                    if (active) setFreshLoadedId(id);
-                });
-        }
+        syncedIdRef.current = null;
+        setFreshLoadedId(null);
+        loadResume(id)
+            .then(() => {
+                if (active) setFreshLoadedId(id);
+            })
+            .catch(() => {
+                if (active) setFreshLoadedId(id);
+            });
         return () => {
             active = false;
         };
@@ -466,9 +463,11 @@ const EditorPageContent: React.FC = () => {
                                     variant="primary"
                                     size="sm"
                                     onClick={() => {
-                                        loadedIdRef.current = id;
                                         syncedIdRef.current = null;
-                                        loadResume(id).catch(() => {});
+                                        setFreshLoadedId(null);
+                                        loadResume(id)
+                                            .then(() => setFreshLoadedId(id))
+                                            .catch(() => setFreshLoadedId(id));
                                     }}
                                 >
                                     Retry
