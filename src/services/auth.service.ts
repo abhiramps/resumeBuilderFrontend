@@ -101,15 +101,6 @@ export const authService = {
      * Get current session
      */
     async getSession(): Promise<SessionResponse> {
-        // Ensure local supabase client is synced if we have a token but no session
-        const token = getAuthToken();
-        if (token) {
-             const { data: { session } } = await supabase.auth.getSession();
-             if (!session) {
-                 // Try to recover session or it might be expired
-             }
-        }
-
         const response = await apiClient.get<SessionResponse>(
             API_CONFIG.ENDPOINTS.AUTH.SESSION
         );
@@ -127,8 +118,7 @@ export const authService = {
      */
     async signInWithOAuth(provider: 'google' | 'github'): Promise<OAuthResponse> {
         const redirectUrl = `${window.location.origin}/auth/callback`;
-        // console.log("redirectUrl", redirectUrl);
-        
+
         const { data, error } = await supabase.auth.signInWithOAuth({
             provider,
             options: {
@@ -136,9 +126,6 @@ export const authService = {
                 skipBrowserRedirect: true,
             },
         });
-        // console.log("data", data);
-        // console.log("error", error);
-
 
         if (error) throw error;
         return { url: data.url };
@@ -171,11 +158,8 @@ export const authService = {
 
         // 2. Sync with Backend (ensure user exists in DB)
         try {
-            // We call the session endpoint which should upsert the user
-            // console.log('Frontend: Attempting to sync with backend...');
             const response = await apiClient.get<SessionResponse>(API_CONFIG.ENDPOINTS.AUTH.SESSION);
-            // console.log('Frontend: Backend sync successful', response.data);
-            
+
             // Return combined data
             return {
                 user: response.data.user || supabaseUser,

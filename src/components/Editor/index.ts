@@ -3,10 +3,8 @@ export { SortableSectionList } from './SortableSectionList';
 export { DraggableSection } from './DraggableSection';
 export { ATSScorePanel } from './ATSScorePanel';
 export { EditorSidebar } from './EditorSidebar';
-export { SectionManager } from './SectionManager';
-export { KeywordOptimizer } from './KeywordOptimizer';
 
-// Re-export existing editors
+// Re-export section editors
 export { PersonalInfoEditor } from './PersonalInfoEditor';
 export { SummaryEditor } from './SummaryEditor';
 export { ExperienceEditor } from './ExperienceEditor';
