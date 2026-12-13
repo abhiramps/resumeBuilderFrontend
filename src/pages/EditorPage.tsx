@@ -207,6 +207,7 @@ const EditorPageContent: React.FC = () => {
     const isExporting = isServerExporting || isPrintExporting;
     const loadedIdRef = useRef<string | null>(null);
     const syncedIdRef = useRef<string | null>(null);
+    const [freshLoadedId, setFreshLoadedId] = useState<string | null>(null);
     const lastTemplateRef = useRef(resume.template);
 
     // Watch for template changes to trigger autosave
@@ -221,16 +222,32 @@ const EditorPageContent: React.FC = () => {
 
     // Load resume on mount or when route id changes
     useEffect(() => {
+        let active = true;
         if (id && loadedIdRef.current !== id) {
             loadedIdRef.current = id;
             syncedIdRef.current = null;
-            loadResume(id).catch(() => {});
+            setFreshLoadedId(null);
+            loadResume(id)
+                .then(() => {
+                    if (active) setFreshLoadedId(id);
+                })
+                .catch(() => {
+                    if (active) setFreshLoadedId(id);
+                });
         }
+        return () => {
+            active = false;
+        };
     }, [id, loadResume]);
 
-    // Sync backend resume to local context
+    // Sync backend resume to local context only after this mount's fresh load completes
     useEffect(() => {
-        if (currentResume && currentResume.id === id && syncedIdRef.current !== id) {
+        if (
+            currentResume &&
+            currentResume.id === id &&
+            freshLoadedId === id &&
+            syncedIdRef.current !== id
+        ) {
             syncedIdRef.current = id;
 
             const createdAt = new Date(currentResume.createdAt);
@@ -340,7 +357,7 @@ const EditorPageContent: React.FC = () => {
                 });
             }
         }
-    }, [currentResume, id, dispatch]);
+    }, [currentResume, id, freshLoadedId, dispatch]);
 
     useEffect(() => {
         if (currentResume && currentResume.id === id && !isEditingTitle) {
