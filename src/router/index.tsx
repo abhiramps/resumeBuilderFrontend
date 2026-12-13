@@ -3,7 +3,7 @@
  * Defines all application routes
  */
 
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { createBrowserRouter, Navigate, useLocation } from "react-router-dom";
 import {
   LandingPage,
@@ -25,6 +25,38 @@ import {
 } from "../pages";
 import { useAuth } from "../contexts/AuthContext";
 import { ResumeProvider } from "../contexts/ResumeContext";
+
+// Lazy-loaded Admin CMS chunks (never bundled into regular user pages)
+const AdminLayout = lazy(() => import("../components/Admin/AdminLayout"));
+const AdminDashboardPage = lazy(() => import("../pages/admin/AdminDashboardPage"));
+const AdminTemplatesPage = lazy(() => import("../pages/admin/AdminTemplatesPage"));
+const AdminTemplateEditorPage = lazy(() => import("../pages/admin/AdminTemplateEditorPage"));
+
+const AdminSuspenseFallback = () => (
+  <div className="min-h-screen flex items-center justify-center bg-slate-50">
+    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+  </div>
+);
+
+// Admin Route Guard
+const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <AdminSuspenseFallback />;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  const isAdmin = user?.role === "admin" || user?.role === "super_admin";
+  if (!isAdmin) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <Suspense fallback={<AdminSuspenseFallback />}>{children}</Suspense>;
+};
 
 // Protected Route Component
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({
@@ -167,6 +199,32 @@ export const router = createBrowserRouter([
         <VersionsPage />
       </ProtectedRoute>
     ),
+  },
+  {
+    path: "/admin",
+    element: (
+      <AdminRoute>
+        <AdminLayout />
+      </AdminRoute>
+    ),
+    children: [
+      {
+        index: true,
+        element: <AdminDashboardPage />,
+      },
+      {
+        path: "templates",
+        element: <AdminTemplatesPage />,
+      },
+      {
+        path: "templates/new",
+        element: <AdminTemplateEditorPage />,
+      },
+      {
+        path: "templates/:id",
+        element: <AdminTemplateEditorPage />,
+      },
+    ],
   },
   {
     path: "*",

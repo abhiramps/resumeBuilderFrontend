@@ -70,6 +70,17 @@ export const API_CONFIG = {
     CONFIG: {
       PUBLIC: '/config/public',
     },
+
+    // Admin CMS
+    ADMIN: {
+      ANALYTICS_OVERVIEW: '/admin/analytics/overview',
+      ANALYTICS_TIMESERIES: '/admin/analytics/timeseries',
+      ANALYTICS_TEMPLATES: '/admin/analytics/templates',
+      TEMPLATES: '/admin/templates',
+      TEMPLATE_DETAIL: (id: string) => `/admin/templates/${id}`,
+      TEMPLATE_STATUS: (id: string) => `/admin/templates/${id}/status`,
+      TEMPLATE_DUPLICATE: (id: string) => `/admin/templates/${id}/duplicate`,
+    },
   },
 } as const;
 
