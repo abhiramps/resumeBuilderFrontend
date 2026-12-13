@@ -15,12 +15,14 @@ export { MinimalTemplate } from "./MinimalTemplate";
 export { ProfessionalTemplate } from "./ProfessionalTemplate";
 export { ProfessionalSample1Template } from "./ProfessionalSample1Template";
 export { AcademicTemplate } from "./AcademicTemplate";
+export { DynamicTemplateRenderer } from "./DynamicTemplateRenderer";
+export type { DynamicTemplateRendererProps } from "./DynamicTemplateRenderer";
 export { TemplateThumbnail } from "./TemplateThumbnail";
 
 
 // Template configurations and types
-export { TEMPLATE_CONFIGS } from "../../types/template.types";
-export type { TemplateConfig } from "../../types/template.types";
+export { TEMPLATE_CONFIGS, FALLBACK_API_TEMPLATES } from "../../types/template.types";
+export type { TemplateConfig, TemplateBlueprint, ApiResumeTemplate } from "../../types/template.types";
 
 // Re-export template helpers for convenience
 export { templateHelpers } from "../../utils/templateHelpers";

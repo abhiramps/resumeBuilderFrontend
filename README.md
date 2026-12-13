@@ -6,7 +6,9 @@ ATS-friendly resume builder web application built with React 18, TypeScript, Vit
 
 - **Real-time Preview & Inline Editing**: Live WYSIWYG resume preview with direct canvas editing
 - **ATS Compliance**: Built-in live ATS validation (`atsValidator`) and ATS-safe typography
-- **Multiple Templates**: Classic, Modern, Minimal, Professional, Professional Sample 1, and Academic templates
+- **Backend-Driven Templates & Dynamic Renderer**: Templates load from `GET /templates` (`useTemplates`), supporting both legacy built-in templates and CMS-created schema templates via `DynamicTemplateRenderer`
+- **Lazy-Loaded CMS / Admin Panel (`/admin`)**: Role-gated admin portal with Recharts analytics dashboard, live Visual Template Studio, user/resume management, settings, plans (Stripe/Razorpay prep), and audit logs
+- **Global System Banner (`SystemBanner`)**: Consumes `GET /config/public` for CMS-controlled announcements and maintenance mode (bypassed for admins)
 - **Server-Side & Print PDF Export**: High-fidelity PDF generation via backend Puppeteer Lambda (`POST /resumes/export`) with `react-to-print` support
 - **Version History & Public Sharing**: Snapshot versions, compare/restore revisions, and generate public share links
 - **Section Management**: Drag-and-drop section reordering (`@dnd-kit`), enable/disable sections, and custom sections
@@ -27,7 +29,8 @@ ATS-friendly resume builder web application built with React 18, TypeScript, Vit
 resumeBuilderFrontend/
 ├── src/
 │   ├── components/
-│   │   ├── common/          # SEO & shared helpers
+│   │   ├── Admin/           # AdminLayout sidebar & CMS shell (lazy-loaded)
+│   │   ├── common/          # SEO, SystemBanner & shared helpers
 │   │   ├── Editor/          # Section editors, sidebar, ATS score panel, drag-and-drop
 │   │   ├── Layout/          # Layout controls, template customization, data management
 │   │   ├── Preview/         # Resume preview container & inline editing
@@ -39,9 +42,9 @@ resumeBuilderFrontend/
 │   ├── contexts/            # Auth, Resume, ResumeBackend, CanvasEdit, PDFExport contexts
 │   ├── hooks/               # Custom hooks (auto-save, PDF export, undo/redo, React Query)
 │   ├── lib/                 # QueryClient, QueryProvider, Supabase client
-│   ├── pages/               # Route pages (Landing, Dashboard, Editor, Share, Versions, Auth)
-│   ├── router/              # React Router v7 configuration
-│   ├── services/            # Axios API services (auth, resume, sharing, version)
+│   ├── pages/               # Route pages (Landing, Dashboard, Editor, Share, Versions, Auth, admin/*)
+│   ├── router/              # React Router v7 configuration (incl. AdminRoute & lazy /admin/*)
+│   ├── services/            # Axios API services (auth, resume, sharing, version, template, admin)
 │   ├── types/               # TypeScript interfaces & reducer actions
 │   └── utils/               # Axios client, ATS validator, converters, storage helpers
 ├── scripts/                 # SEO prerender script (prerender-seo.mjs)

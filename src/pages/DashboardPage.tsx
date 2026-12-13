@@ -12,7 +12,7 @@ import { Input } from '../components/UI/Input';
 import { ImportExportModal } from '../components/UI/ImportExportModal';
 import { EmailVerificationBanner } from '../components/UI/EmailVerificationBanner';
 import { SkeletonCardGrid } from '../components/UI/SkeletonCard';
-import { Plus, Search, FileText, Copy, Trash2, Share2, MoreVertical, Download, Upload, CheckSquare, User, LogOut, Lock } from 'lucide-react';
+import { Plus, Search, FileText, Copy, Trash2, Share2, MoreVertical, Download, Upload, CheckSquare, User, LogOut, Lock, ShieldCheck } from 'lucide-react';
 import { defaultSections } from '../constants/defaultResume';
 import type { ResumeResponse, ResumeContent } from '../types/api.types';
 import { TemplateThumbnail } from '../components/Templates/TemplateThumbnail';
@@ -212,6 +212,17 @@ export const DashboardPage: React.FC = () => {
                             <p className="text-xs sm:text-sm text-gray-600 truncate">Welcome back, {user?.fullName || user?.email}</p>
                         </div>
                         <div className="flex items-center gap-2">
+                            {(user?.role === 'admin' || user?.role === 'super_admin') && (
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => navigate('/admin')}
+                                    className="p-2 sm:px-4 sm:py-2 text-blue-700 border-blue-200 bg-blue-50 hover:bg-blue-100"
+                                    title="Admin CMS"
+                                >
+                                    <ShieldCheck className="w-5 h-5 sm:mr-2" />
+                                    <span className="hidden sm:inline">Admin CMS</span>
+                                </Button>
+                            )}
                             <Button
                                 variant="secondary"
                                 onClick={() => navigate('/profile')}
@@ -518,10 +529,9 @@ const ResumeCard: React.FC<ResumeCardProps> = ({
     isSelected,
     onToggleSelect,
 }) => {
-    // Helper to safely get template type
+    // Helper to safely get template type (supports any backend-defined template slug)
     const getTemplateType = (id: string): TemplateType => {
-        const validTypes: TemplateType[] = ['classic', 'modern', 'minimal', 'professional', 'academic'];
-        return validTypes.includes(id as TemplateType) ? (id as TemplateType) : 'professional';
+        return id && id.trim() ? id : 'professional';
     };
 
     return (

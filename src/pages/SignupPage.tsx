@@ -10,9 +10,12 @@ import { Button } from "../components/UI/Button";
 import { Input } from "../components/UI/Input";
 import { EmailVerificationBanner } from "../components/UI/EmailVerificationBanner";
 import { SEO } from "../components/common/SEO";
+import { usePublicConfig } from "../hooks/useTemplates";
 
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
+  const { data: publicConfig } = usePublicConfig();
+  const signupsPaused = publicConfig?.settings?.allow_signups === false;
   const {
     signup,
     loginWithOAuth,
@@ -153,6 +156,12 @@ export const SignupPage: React.FC = () => {
 
         {/* Form */}
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+          {signupsPaused && (
+            <div className="rounded-md bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900">
+              New account registrations are temporarily paused. Please check back later.
+            </div>
+          )}
+
           {/* Error Message */}
           {error && (
             <div className="rounded-md bg-red-50 p-4">
@@ -180,7 +189,7 @@ export const SignupPage: React.FC = () => {
                 onChange={handleChange("fullName")}
                 placeholder="John Doe"
                 className="mt-1"
-                disabled={isLoading}
+                disabled={isLoading || signupsPaused}
               />
               {validationErrors.fullName && (
                 <p className="mt-1 text-sm text-red-600">
@@ -204,7 +213,7 @@ export const SignupPage: React.FC = () => {
                 onChange={handleChange("email")}
                 placeholder="you@example.com"
                 className="mt-1"
-                disabled={isLoading}
+                disabled={isLoading || signupsPaused}
               />
               {validationErrors.email && (
                 <p className="mt-1 text-sm text-red-600">
@@ -228,7 +237,7 @@ export const SignupPage: React.FC = () => {
                 onChange={handleChange("password")}
                 placeholder="••••••••"
                 className="mt-1"
-                disabled={isLoading}
+                disabled={isLoading || signupsPaused}
               />
               {validationErrors.password && (
                 <p className="mt-1 text-sm text-red-600">
@@ -255,7 +264,7 @@ export const SignupPage: React.FC = () => {
                 onChange={handleChange("confirmPassword")}
                 placeholder="••••••••"
                 className="mt-1"
-                disabled={isLoading}
+                disabled={isLoading || signupsPaused}
               />
               {validationErrors.confirmPassword && (
                 <p className="mt-1 text-sm text-red-600">

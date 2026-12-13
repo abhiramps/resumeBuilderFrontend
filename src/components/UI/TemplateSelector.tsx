@@ -1,8 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { TemplateType } from "../../types/resume.types";
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, Crown, Lock, X } from "lucide-react";
 import { TemplateThumbnail } from "../Templates/TemplateThumbnail";
+import { useTemplates, usePublicConfig } from "../../hooks/useTemplates";
+import { useAuth } from "../../contexts/AuthContext";
 
 interface TemplateSelectorProps {
   currentTemplate: TemplateType;
@@ -15,97 +17,6 @@ interface TemplateSelectorProps {
   hideTrigger?: boolean;
 }
 
-interface TemplateInfo {
-  id: TemplateType;
-  name: string;
-  description: string;
-  atsScore: number;
-  bestFor: string;
-  features: string[];
-}
-
-const TEMPLATE_INFO: Record<TemplateType, TemplateInfo> = {
-  classic: {
-    id: "classic",
-    name: "Classic",
-    description: "Traditional chronological format with clean typography",
-    atsScore: 95,
-    bestFor: "Traditional industries, conservative companies, senior roles",
-    features: [
-      "Times New Roman font",
-      "Centered header",
-      "Traditional bullets",
-      "Single column",
-    ],
-  },
-  modern: {
-    id: "modern",
-    name: "Modern",
-    description: "Clean, contemporary design with visual accents",
-    atsScore: 92,
-    bestFor: "Tech companies, startups, creative roles, modern industries",
-    features: [
-      "Sans-serif font",
-      "Accent colors",
-      "Grid skills layout",
-      "Contemporary style",
-    ],
-  },
-  minimal: {
-    id: "minimal",
-    name: "Minimal",
-    description: "Ultra-clean, space-efficient design",
-    atsScore: 100,
-    bestFor: "Experienced candidates, single-page resumes, maximum content",
-    features: [
-      "Maximum density",
-      "Black & white",
-      "Minimal spacing",
-      "Space-optimized",
-    ],
-  },
-  professional: {
-    id: "professional",
-    name: "Professional",
-    description:
-      "Professional template based on successful backend engineer resume",
-    atsScore: 95,
-    bestFor: "Backend engineers, technical roles, professional presentation",
-    features: [
-      "Centered header",
-      "Category skills",
-      "Professional colors",
-      "Single-page optimized",
-    ],
-  },
-  academic: {
-    id: "academic",
-    name: "Academic",
-    description: "LaTeX-inspired academic resume for research and FAANG positions",
-    atsScore: 98,
-    bestFor: "Academic positions, research roles, FAANG applications, graduate students",
-    features: [
-      "LaTeX-style layout",
-      "Serif typography",
-      "Centered header",
-      "Traditional formatting",
-    ],
-  },
-  "professional-sample-1": {
-    id: "professional-sample-1",
-    name: "Professional Sample 1",
-    description: "ATS-optimized professional template with standard bullets",
-    atsScore: 100,
-    bestFor: "Backend engineers, technical roles, ATS-heavy applications",
-    features: [
-      "Standard hyphens",
-      "Enhanced Cert IDs",
-      "Centered header",
-      "Maximum ATS parsing",
-    ],
-  },
-};
-
 export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
   currentTemplate,
   onTemplateChange,
@@ -113,7 +24,20 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
   onClose,
   hideTrigger = false,
 }) => {
+  const { templates } = useTemplates();
+  const { data: publicConfig } = usePublicConfig();
+  const { user } = useAuth();
   const [internalIsOpen, setInternalIsOpen] = useState(false);
+
+  const premiumGatingEnabled = publicConfig?.settings?.enable_premium_templates === true;
+  const userTier = (user as any)?.subscriptionTier || "free";
+  const isAdmin = user?.role === "admin" || user?.role === "super_admin";
+  const isTemplateLocked = (requiredTier?: string) =>
+    premiumGatingEnabled &&
+    !isAdmin &&
+    Boolean(requiredTier) &&
+    requiredTier !== "free" &&
+    userTier === "free";
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateType | null>(
     null
   );
@@ -141,7 +65,15 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
-  const currentInfo = TEMPLATE_INFO[currentTemplate] || TEMPLATE_INFO.modern;
+  const currentInfo = useMemo(
+    () => templates.find((t) => t.slug === currentTemplate) || templates[0],
+    [templates, currentTemplate]
+  );
+
+  const selectedInfo = useMemo(
+    () => (selectedTemplate ? templates.find((t) => t.slug === selectedTemplate) : null),
+    [templates, selectedTemplate]
+  );
 
   const handleTemplateSelect = (template: TemplateType) => {
     if (template === currentTemplate) {
@@ -249,22 +181,34 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                   {/* Templates Grid */}
                   <div className="p-3 sm:p-6 overflow-y-auto flex-1 bg-gray-50/50">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                      {Object.values(TEMPLATE_INFO).map((template) => {
-                        const isSelected = selectedTemplate === template.id;
-                        const isCurrent = currentTemplate === template.id;
+                      {templates.map((template) => {
+                        const isSelected = selectedTemplate === template.slug;
+                        const isCurrent = currentTemplate === template.slug;
+                        const locked = isTemplateLocked(template.requiredTier);
 
                         return (
                           <div
                             key={template.id}
-                            onClick={() => handleTemplateSelect(template.id)}
-                            className={`relative border rounded-xl p-2 sm:p-3 cursor-pointer transition-all duration-200 group hover:shadow-md ${
-                              isSelected
-                                ? "border-blue-500 bg-blue-50/50 ring-1 ring-blue-500"
+                            onClick={() => !locked && handleTemplateSelect(template.slug)}
+                            title={locked ? `Requires ${template.requiredTier} plan` : undefined}
+                            className={`relative border rounded-xl p-2 sm:p-3 transition-all duration-200 group ${
+                              locked
+                                ? "border-gray-200 bg-gray-50/80 opacity-75 cursor-not-allowed"
+                                : isSelected
+                                ? "border-blue-500 bg-blue-50/50 ring-1 ring-blue-500 cursor-pointer hover:shadow-md"
                                 : isCurrent
-                                ? "border-green-500 bg-green-50/50 ring-1 ring-green-500"
-                                : "border-gray-200 bg-white hover:border-blue-300 hover:bg-gray-50"
+                                ? "border-green-500 bg-green-50/50 ring-1 ring-green-500 cursor-pointer hover:shadow-md"
+                                : "border-gray-200 bg-white hover:border-blue-300 hover:bg-gray-50 cursor-pointer hover:shadow-md"
                             }`}
                           >
+                            {/* Pro Tier Badge */}
+                            {template.requiredTier && template.requiredTier !== "free" && (
+                              <div className="absolute top-1 left-1 sm:top-2 sm:left-2 px-1.5 py-0.5 bg-amber-500 text-white text-[8px] sm:text-[10px] uppercase tracking-wider font-bold rounded shadow-sm z-10 flex items-center gap-0.5">
+                                {locked ? <Lock className="h-2.5 w-2.5" /> : <Crown className="h-2.5 w-2.5" />}
+                                <span>{template.requiredTier}</span>
+                              </div>
+                            )}
+
                             {/* Current Badge */}
                             {isCurrent && (
                               <div className="absolute top-1 right-1 sm:top-2 sm:right-2 px-1 sm:px-1.5 py-0.5 bg-green-500 text-white text-[8px] sm:text-[10px] uppercase tracking-wider font-bold rounded shadow-sm z-10">
@@ -283,7 +227,9 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                             {/* Template Preview */}
                             <div className="h-24 sm:h-32 rounded-lg mb-2 sm:mb-3 overflow-hidden border border-gray-200 bg-white shadow-sm relative group-hover:shadow-inner transition-shadow">
                               <TemplateThumbnail
-                                templateType={template.id}
+                                templateType={template.slug}
+                                previewUrl={template.previewUrl}
+                                accentColor={template.config?.colors?.primary}
                                 className="w-full h-full transform transition-transform duration-500 group-hover:scale-105"
                               />
                             </div>
@@ -352,12 +298,12 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                   {/* Footer */}
                   <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200 bg-gray-50 flex-shrink-0">
                     <div className="text-sm text-gray-600">
-                      {selectedTemplate &&
+                      {selectedInfo &&
                         selectedTemplate !== currentTemplate ? (
                         <span>
                           Switching to{" "}
                           <strong>
-                            {TEMPLATE_INFO[selectedTemplate].name}
+                            {selectedInfo.name}
                           </strong>{" "}
                           template
                         </span>

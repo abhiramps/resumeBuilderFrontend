@@ -140,7 +140,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const response = await authService.signIn({ email, password });
 
       if (response.user) {
-        setUser(response.user);
+        const loggedInUser = response.user as User;
+        setUser((prev) => {
+          // Preserve hydrated DB role if onAuthStateChange already synced /auth/session
+          if (
+            prev &&
+            prev.id === loggedInUser.id &&
+            (prev.role === 'admin' || prev.role === 'super_admin')
+          ) {
+            return { ...loggedInUser, role: prev.role };
+          }
+          return loggedInUser;
+        });
       }
     } catch (err: any) {
       const errorMessage =

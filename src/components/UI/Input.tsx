@@ -56,6 +56,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const generatedId = useId();
     const inputId = id || `input-${generatedId}`;
     const hasError = !!error;
+    const normalizedProps =
+      "value" in props && props.type !== "file"
+        ? { ...props, value: props.value ?? "" }
+        : props;
 
     return (
       <div className={`space-y-1 ${containerClassName}`}>
@@ -103,7 +107,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
                   ? `${inputId}-helper`
                   : undefined
             }
-            {...props}
+            {...normalizedProps}
           />
 
           {rightIcon && (

@@ -59,6 +59,41 @@ export const API_CONFIG = {
       // Import
       IMPORT: '/resumes/import',
     },
+
+    // Templates (Public)
+    TEMPLATES: {
+      LIST: '/templates',
+      GET: (slug: string) => `/templates/${slug}`,
+    },
+
+    // Public App Config
+    CONFIG: {
+      PUBLIC: '/config/public',
+    },
+
+    // Admin CMS
+    ADMIN: {
+      ANALYTICS_OVERVIEW: '/admin/analytics/overview',
+      ANALYTICS_TIMESERIES: '/admin/analytics/timeseries',
+      ANALYTICS_TEMPLATES: '/admin/analytics/templates',
+      TEMPLATES: '/admin/templates',
+      TEMPLATE_DETAIL: (id: string) => `/admin/templates/${id}`,
+      TEMPLATE_STATUS: (id: string) => `/admin/templates/${id}/status`,
+      TEMPLATE_DUPLICATE: (id: string) => `/admin/templates/${id}/duplicate`,
+      USERS: '/admin/users',
+      USER_DETAIL: (id: string) => `/admin/users/${id}`,
+      USER_SUSPEND: (id: string) => `/admin/users/${id}/suspend`,
+      USER_REACTIVATE: (id: string) => `/admin/users/${id}/reactivate`,
+      RESUMES: '/admin/resumes',
+      RESUME_DETAIL: (id: string) => `/admin/resumes/${id}`,
+      RESUME_RESTORE: (id: string) => `/admin/resumes/${id}/restore`,
+      AUDIT_LOGS: '/admin/audit-logs',
+      SETTINGS: '/admin/settings',
+      SETTINGS_BULK: '/admin/settings/bulk',
+      SETTING_DETAIL: (key: string) => `/admin/settings/${key}`,
+      PLANS: '/admin/plans',
+      PLAN_DETAIL: (id: string) => `/admin/plans/${id}`,
+    },
   },
 } as const;
 
