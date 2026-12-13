@@ -31,6 +31,11 @@ const AdminLayout = lazy(() => import("../components/Admin/AdminLayout"));
 const AdminDashboardPage = lazy(() => import("../pages/admin/AdminDashboardPage"));
 const AdminTemplatesPage = lazy(() => import("../pages/admin/AdminTemplatesPage"));
 const AdminTemplateEditorPage = lazy(() => import("../pages/admin/AdminTemplateEditorPage"));
+const AdminUsersPage = lazy(() => import("../pages/admin/AdminUsersPage"));
+const AdminUserDetailPage = lazy(() => import("../pages/admin/AdminUserDetailPage"));
+const AdminResumesPage = lazy(() => import("../pages/admin/AdminResumesPage"));
+const AdminResumeDetailPage = lazy(() => import("../pages/admin/AdminResumeDetailPage"));
+const AdminAuditLogsPage = lazy(() => import("../pages/admin/AdminAuditLogsPage"));
 
 const AdminSuspenseFallback = () => (
   <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -223,6 +228,26 @@ export const router = createBrowserRouter([
       {
         path: "templates/:id",
         element: <AdminTemplateEditorPage />,
+      },
+      {
+        path: "users",
+        element: <AdminUsersPage />,
+      },
+      {
+        path: "users/:id",
+        element: <AdminUserDetailPage />,
+      },
+      {
+        path: "resumes",
+        element: <AdminResumesPage />,
+      },
+      {
+        path: "resumes/:id",
+        element: <AdminResumeDetailPage />,
+      },
+      {
+        path: "audit-logs",
+        element: <AdminAuditLogsPage />,
       },
     ],
   },

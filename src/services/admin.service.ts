@@ -79,6 +79,107 @@ export interface AnalyticsTemplateUsage {
   viewCount: number;
 }
 
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface AdminUserSummary {
+  id: string;
+  email: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+  role: 'user' | 'admin' | 'super_admin';
+  subscriptionTier: string;
+  subscriptionStatus: string;
+  subscriptionExpiresAt: string | null;
+  resumeCount: number;
+  exportCount: number;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  _count?: { resumes: number };
+}
+
+export interface AdminUserDetail extends AdminUserSummary {
+  resumes: Array<{
+    id: string;
+    title: string;
+    templateId: string;
+    status: string;
+    isPublic: boolean;
+    publicSlug: string | null;
+    viewCount: number;
+    exportCount: number;
+    version: number;
+    updatedAt: string;
+    createdAt: string;
+  }>;
+  subscriptions: Array<{
+    id: string;
+    planId: string;
+    status: string;
+    provider: string;
+    billingCycle: string | null;
+    currentPeriodEnd: string;
+  }>;
+  payments: Array<{
+    id: string;
+    amount: number;
+    currency: string;
+    status: string;
+    provider: string;
+    paidAt: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface AdminResumeSummary {
+  id: string;
+  userId: string;
+  title: string;
+  description: string | null;
+  templateId: string;
+  status: string;
+  isPublic: boolean;
+  publicSlug: string | null;
+  viewCount: number;
+  exportCount: number;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  user: { id: string; email: string; fullName: string | null };
+  _count?: { versions: number };
+}
+
+export interface AdminResumeDetail extends AdminResumeSummary {
+  content: Record<string, any>;
+  versions: Array<{
+    id: string;
+    versionNumber: number;
+    versionName: string | null;
+    changesSummary: string | null;
+    createdBy: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface AdminAuditLogItem {
+  id: string;
+  adminId: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  beforeData: unknown;
+  afterData: unknown;
+  ipAddress: string | null;
+  createdAt: string;
+  admin: { id: string; email: string; fullName: string | null; role: string };
+}
+
 class AdminService {
   // Analytics
   async getAnalyticsOverview(): Promise<AnalyticsOverview> {
@@ -160,6 +261,118 @@ class AdminService {
     message: string;
   }> {
     const res = await apiClient.delete(API_CONFIG.ENDPOINTS.ADMIN.TEMPLATE_DETAIL(id));
+    return res.data;
+  }
+
+  // Users Management
+  async listUsers(params: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    role?: string;
+    tier?: string;
+    isActive?: string;
+  }): Promise<{ users: AdminUserSummary[]; pagination: PaginationMeta }> {
+    const res = await apiClient.get(API_CONFIG.ENDPOINTS.ADMIN.USERS, { params });
+    return res.data;
+  }
+
+  async getUser(id: string): Promise<AdminUserDetail> {
+    const res = await apiClient.get<{ user: AdminUserDetail }>(
+      API_CONFIG.ENDPOINTS.ADMIN.USER_DETAIL(id)
+    );
+    return res.data.user;
+  }
+
+  async updateUser(
+    id: string,
+    payload: Partial<{
+      fullName: string;
+      role: 'user' | 'admin' | 'super_admin';
+      subscriptionTier: string;
+      subscriptionStatus: string;
+      isActive: boolean;
+    }>
+  ): Promise<AdminUserSummary> {
+    const res = await apiClient.patch<{ user: AdminUserSummary }>(
+      API_CONFIG.ENDPOINTS.ADMIN.USER_DETAIL(id),
+      payload
+    );
+    return res.data.user;
+  }
+
+  async suspendUser(id: string): Promise<AdminUserSummary> {
+    const res = await apiClient.post<{ user: AdminUserSummary }>(
+      API_CONFIG.ENDPOINTS.ADMIN.USER_SUSPEND(id)
+    );
+    return res.data.user;
+  }
+
+  async reactivateUser(id: string): Promise<AdminUserSummary> {
+    const res = await apiClient.post<{ user: AdminUserSummary }>(
+      API_CONFIG.ENDPOINTS.ADMIN.USER_REACTIVATE(id)
+    );
+    return res.data.user;
+  }
+
+  // Resumes Management
+  async listResumes(params: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    templateId?: string;
+    status?: string;
+    isPublic?: string;
+    includeDeleted?: boolean;
+  }): Promise<{ resumes: AdminResumeSummary[]; pagination: PaginationMeta }> {
+    const res = await apiClient.get(API_CONFIG.ENDPOINTS.ADMIN.RESUMES, { params });
+    return res.data;
+  }
+
+  async getResume(id: string): Promise<AdminResumeDetail> {
+    const res = await apiClient.get<{ resume: AdminResumeDetail }>(
+      API_CONFIG.ENDPOINTS.ADMIN.RESUME_DETAIL(id)
+    );
+    return res.data.resume;
+  }
+
+  async updateResume(
+    id: string,
+    payload: Partial<{
+      title: string;
+      description: string | null;
+      templateId: string;
+      status: 'draft' | 'published';
+      isPublic: boolean;
+      content: Record<string, unknown>;
+      changesSummary: string;
+    }>
+  ): Promise<AdminResumeDetail> {
+    const res = await apiClient.put<{ resume: AdminResumeDetail }>(
+      API_CONFIG.ENDPOINTS.ADMIN.RESUME_DETAIL(id),
+      payload
+    );
+    return res.data.resume;
+  }
+
+  async deleteResume(id: string): Promise<{ message: string }> {
+    const res = await apiClient.delete(API_CONFIG.ENDPOINTS.ADMIN.RESUME_DETAIL(id));
+    return res.data;
+  }
+
+  async restoreResume(id: string): Promise<{ message: string }> {
+    const res = await apiClient.post(API_CONFIG.ENDPOINTS.ADMIN.RESUME_RESTORE(id));
+    return res.data;
+  }
+
+  // Audit Logs
+  async listAuditLogs(params: {
+    page?: number;
+    limit?: number;
+    entityType?: string;
+    action?: string;
+  }): Promise<{ logs: AdminAuditLogItem[]; pagination: PaginationMeta }> {
+    const res = await apiClient.get(API_CONFIG.ENDPOINTS.ADMIN.AUDIT_LOGS, { params });
     return res.data;
   }
 }
