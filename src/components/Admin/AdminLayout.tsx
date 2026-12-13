@@ -29,8 +29,8 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Templates CMS', to: '/admin/templates', icon: LayoutTemplate },
   { label: 'Users', to: '/admin/users', icon: Users },
   { label: 'Resumes', to: '/admin/resumes', icon: FileText },
-  { label: 'Plans & Billing', to: '/admin/plans', icon: CreditCard, comingSoon: 'Phase 4' },
-  { label: 'Settings', to: '/admin/settings', icon: Settings, comingSoon: 'Phase 4' },
+  { label: 'Plans & Billing', to: '/admin/plans', icon: CreditCard },
+  { label: 'Settings', to: '/admin/settings', icon: Settings },
   { label: 'Audit Logs', to: '/admin/audit-logs', icon: ClipboardList },
 ];
 

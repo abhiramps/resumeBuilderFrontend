@@ -180,6 +180,38 @@ export interface AdminAuditLogItem {
   admin: { id: string; email: string; fullName: string | null; role: string };
 }
 
+export interface AdminSystemSetting {
+  key: string;
+  value: any;
+  category: string;
+  label: string;
+  description: string | null;
+  isPublic: boolean;
+  updatedBy: string | null;
+  updatedAt: string;
+}
+
+export interface AdminSubscriptionPlan {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  priceMonthly: number;
+  priceYearly: number;
+  currency: string;
+  features: string[];
+  limits: Record<string, any>;
+  providerIds: {
+    stripeMonthly?: string | null;
+    stripeYearly?: string | null;
+    razorpayMonthly?: string | null;
+    razorpayYearly?: string | null;
+    [key: string]: string | null | undefined;
+  };
+  isActive: boolean;
+  sortOrder: number;
+}
+
 class AdminService {
   // Analytics
   async getAnalyticsOverview(): Promise<AnalyticsOverview> {
@@ -374,6 +406,53 @@ class AdminService {
   }): Promise<{ logs: AdminAuditLogItem[]; pagination: PaginationMeta }> {
     const res = await apiClient.get(API_CONFIG.ENDPOINTS.ADMIN.AUDIT_LOGS, { params });
     return res.data;
+  }
+
+  // Settings & Configuration
+  async listSettings(): Promise<AdminSystemSetting[]> {
+    const res = await apiClient.get<{ settings: AdminSystemSetting[] }>(
+      API_CONFIG.ENDPOINTS.ADMIN.SETTINGS
+    );
+    return res.data.settings || [];
+  }
+
+  async bulkUpdateSettings(
+    settings: Array<{ key: string; value: unknown }>
+  ): Promise<AdminSystemSetting[]> {
+    const res = await apiClient.put<{ settings: AdminSystemSetting[] }>(
+      API_CONFIG.ENDPOINTS.ADMIN.SETTINGS_BULK,
+      { settings }
+    );
+    return res.data.settings || [];
+  }
+
+  // Subscription Plans
+  async listPlans(): Promise<AdminSubscriptionPlan[]> {
+    const res = await apiClient.get<{ plans: AdminSubscriptionPlan[] }>(
+      API_CONFIG.ENDPOINTS.ADMIN.PLANS
+    );
+    return res.data.plans || [];
+  }
+
+  async createPlan(
+    payload: Omit<AdminSubscriptionPlan, 'id'>
+  ): Promise<AdminSubscriptionPlan> {
+    const res = await apiClient.post<{ plan: AdminSubscriptionPlan }>(
+      API_CONFIG.ENDPOINTS.ADMIN.PLANS,
+      payload
+    );
+    return res.data.plan;
+  }
+
+  async updatePlan(
+    id: string,
+    payload: Partial<Omit<AdminSubscriptionPlan, 'id' | 'slug'>>
+  ): Promise<AdminSubscriptionPlan> {
+    const res = await apiClient.put<{ plan: AdminSubscriptionPlan }>(
+      API_CONFIG.ENDPOINTS.ADMIN.PLAN_DETAIL(id),
+      payload
+    );
+    return res.data.plan;
   }
 }
 

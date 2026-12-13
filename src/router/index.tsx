@@ -36,6 +36,8 @@ const AdminUserDetailPage = lazy(() => import("../pages/admin/AdminUserDetailPag
 const AdminResumesPage = lazy(() => import("../pages/admin/AdminResumesPage"));
 const AdminResumeDetailPage = lazy(() => import("../pages/admin/AdminResumeDetailPage"));
 const AdminAuditLogsPage = lazy(() => import("../pages/admin/AdminAuditLogsPage"));
+const AdminSettingsPage = lazy(() => import("../pages/admin/AdminSettingsPage"));
+const AdminPlansPage = lazy(() => import("../pages/admin/AdminPlansPage"));
 
 const AdminSuspenseFallback = () => (
   <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -248,6 +250,14 @@ export const router = createBrowserRouter([
       {
         path: "audit-logs",
         element: <AdminAuditLogsPage />,
+      },
+      {
+        path: "settings",
+        element: <AdminSettingsPage />,
+      },
+      {
+        path: "plans",
+        element: <AdminPlansPage />,
       },
     ],
   },

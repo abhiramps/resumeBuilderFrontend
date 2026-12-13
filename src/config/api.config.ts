@@ -88,6 +88,11 @@ export const API_CONFIG = {
       RESUME_DETAIL: (id: string) => `/admin/resumes/${id}`,
       RESUME_RESTORE: (id: string) => `/admin/resumes/${id}/restore`,
       AUDIT_LOGS: '/admin/audit-logs',
+      SETTINGS: '/admin/settings',
+      SETTINGS_BULK: '/admin/settings/bulk',
+      SETTING_DETAIL: (key: string) => `/admin/settings/${key}`,
+      PLANS: '/admin/plans',
+      PLAN_DETAIL: (id: string) => `/admin/plans/${id}`,
     },
   },
 } as const;
