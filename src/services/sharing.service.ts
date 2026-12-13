@@ -18,11 +18,21 @@ export const sharingService = {
    * Share a resume (make it public)
    */
   async share(resumeId: string): Promise<ShareResumeResponse> {
-    const response = await apiClient.post<ApiResponse<ShareResumeResponse>>(
+    const response = await apiClient.post<ApiResponse<any>>(
       API_CONFIG.ENDPOINTS.RESUMES.SHARE(resumeId)
     );
+    const raw = response.data.data || {};
+    const publicSlug = raw.publicSlug || raw.slug || '';
+    const publicUrl =
+      raw.publicUrl ||
+      raw.url ||
+      (publicSlug ? `${window.location.origin}/public/${publicSlug}` : '');
 
-    return response.data.data;
+    return {
+      publicSlug,
+      publicUrl,
+      isPublic: raw.isPublic ?? true,
+    };
   },
 
   /**
