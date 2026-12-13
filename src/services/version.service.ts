@@ -83,7 +83,7 @@ export const versionService = {
         version2: string
     ): Promise<CompareVersionsResult> {
         const response = await apiClient.get<ApiResponse<CompareVersionsResult>>(
-            `${API_CONFIG.ENDPOINTS.RESUMES.VERSIONS(resumeId)}/compare`,
+            API_CONFIG.ENDPOINTS.RESUMES.COMPARE_VERSIONS(resumeId),
             {
                 params: { version1, version2 },
             }

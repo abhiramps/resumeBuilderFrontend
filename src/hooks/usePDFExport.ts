@@ -69,7 +69,6 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
       try {
         if (sheet.cssRules) {
           const rules = Array.from(sheet.cssRules);
-          console.log(`Extracting ${rules.length} rules from sheet`);
           rules.forEach((rule) => {
             cssString += rule.cssText;
           });
