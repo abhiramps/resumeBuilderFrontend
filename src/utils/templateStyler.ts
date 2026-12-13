@@ -50,7 +50,10 @@ export interface ComputedStyles {
  * Get template configuration
  */
 export const getTemplateConfig = (templateType: TemplateType): TemplateConfig => {
-  return TEMPLATE_CONFIGS[templateType];
+  return (
+    (TEMPLATE_CONFIGS as Record<string, TemplateConfig>)[templateType] ||
+    TEMPLATE_CONFIGS.professional
+  );
 };
 
 /**
@@ -121,7 +124,7 @@ export const mergeTemplateStyles = (
  * Get default font family for template
  */
 export const getFontFamilyForTemplate = (templateType: TemplateType): string => {
-  const fontMap: Record<TemplateType, string> = {
+  const fontMap: Record<string, string> = {
     classic: 'Times New Roman, serif',
     modern: 'Arial, Helvetica, sans-serif',
     minimal: 'Arial, Helvetica, sans-serif',
@@ -130,7 +133,7 @@ export const getFontFamilyForTemplate = (templateType: TemplateType): string => 
     academic: 'Times New Roman, serif',
   };
 
-  return fontMap[templateType];
+  return fontMap[templateType] || 'Arial, Helvetica, sans-serif';
 };
 
 /**
@@ -141,7 +144,7 @@ export const applyFontSizeAdjustments = (
   templateType: TemplateType,
   baseFontSize: number
 ): number => {
-  const adjustments: Record<TemplateType, number> = {
+  const adjustments: Record<string, number> = {
     classic: 1.0,
     modern: 1.0,
     minimal: 0.95, // Slightly smaller for space efficiency
@@ -150,7 +153,7 @@ export const applyFontSizeAdjustments = (
     academic: 0.95,
   };
 
-  return baseFontSize * adjustments[templateType];
+  return baseFontSize * (adjustments[templateType] ?? 1.0);
 };
 
 /**
@@ -217,7 +220,7 @@ export const isAccessibleColorCombination = (
  * Get template-specific spacing multiplier
  */
 export const getSpacingMultiplier = (templateType: TemplateType): number => {
-  const multipliers: Record<TemplateType, number> = {
+  const multipliers: Record<string, number> = {
     classic: 1.0,
     modern: 1.1, // Slightly more spacious
     minimal: 0.8, // More compact
@@ -226,7 +229,7 @@ export const getSpacingMultiplier = (templateType: TemplateType): number => {
     academic: 0.9,
   };
 
-  return multipliers[templateType];
+  return multipliers[templateType] ?? 1.0;
 };
 
 /**
@@ -270,7 +273,7 @@ export const exportComputedStyles = (styles: ComputedStyles): string => {
 /**
  * Template style presets for quick application
  */
-export const TEMPLATE_PRESETS: Record<TemplateType, Partial<LayoutSettings>> = {
+export const TEMPLATE_PRESETS: Record<string, Partial<LayoutSettings>> = {
   classic: {
     fontFamily: 'Times New Roman, serif',
     fontSize: {
@@ -368,9 +371,10 @@ export const TEMPLATE_PRESETS: Record<TemplateType, Partial<LayoutSettings>> = {
  */
 export const applyTemplatePreset = (
   templateType: TemplateType,
-  currentLayout: LayoutSettings
+  currentLayout: LayoutSettings,
+  overridePreset?: Partial<LayoutSettings>
 ): LayoutSettings => {
-  const preset = TEMPLATE_PRESETS[templateType];
+  const preset = overridePreset || TEMPLATE_PRESETS[templateType] || TEMPLATE_PRESETS.professional;
 
   return {
     ...currentLayout,

@@ -7,7 +7,10 @@ import {
   ProfessionalTemplate,
   ProfessionalSample1Template,
   AcademicTemplate,
+  DynamicTemplateRenderer,
 } from "../Templates";
+import { useTemplateBySlug } from "../../hooks/useTemplates";
+import type { TemplateBlueprint } from "../../types/template.types";
 
 /**
  * Resume Preview Component Props
@@ -21,6 +24,8 @@ export interface ResumePreviewProps {
   printMode?: boolean;
   /** Whether to hide the header */
   hideHeader?: boolean;
+  /** Optional explicit blueprint override (used by Admin Template Studio live preview) */
+  blueprintOverride?: TemplateBlueprint;
 }
 
 /**
@@ -38,7 +43,14 @@ export interface ResumePreviewProps {
  */
 const ResumePreviewComponent = forwardRef<HTMLDivElement, ResumePreviewProps>(
   (props, ref) => {
-    const { resume, className = "", printMode = false, hideHeader = false } = props;
+    const {
+      resume,
+      className = "",
+      printMode = false,
+      hideHeader = false,
+      blueprintOverride,
+    } = props;
+    const { template: apiTemplate } = useTemplateBySlug(resume?.template);
 
     // Safety check: ensure resume has required properties
     if (!resume || !resume.layout) {
@@ -58,6 +70,29 @@ const ResumePreviewComponent = forwardRef<HTMLDivElement, ResumePreviewProps>(
       hideHeader,
     };
 
+    // Explicit blueprint override (e.g. live preview in CMS)
+    if (blueprintOverride) {
+      return (
+        <DynamicTemplateRenderer
+          ref={ref}
+          {...templateProps}
+          blueprint={blueprintOverride}
+        />
+      );
+    }
+
+    // Schema-driven template loaded from backend API
+    if (apiTemplate?.engineType === "schema" && apiTemplate.config) {
+      return (
+        <DynamicTemplateRenderer
+          ref={ref}
+          {...templateProps}
+          blueprint={apiTemplate.config}
+        />
+      );
+    }
+
+    // Built-in legacy React templates
     switch (resume.template) {
       case "classic":
         return <ClassicTemplate ref={ref} {...templateProps} />;

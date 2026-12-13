@@ -7,10 +7,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on port **3000**, auto-opens browser. Proxies `/api` → `http://localhost:3001` (backend). |
-| `npm run build` | `tsc && vite build` — type errors fail the build. Output to `dist/`. |
+| `npm run build` | `tsc && vite build && node scripts/prerender-seo.mjs` — type errors fail the build. Output to `dist/`. |
 | `npm run preview` | Serve the production build. |
-| `npm run lint` | `tsc --noEmit` only. There is **no ESLint config**. |
-| `node verify-setup.js` | Sanity-checks `.env`, required files, and dependencies for backend integration. |
+| `npm run lint` / `npm run typecheck` | `tsc --noEmit` (no ESLint config). |
+| `npm run format` / `npm run format:check` | Prettier formatting across `src/**/*.{ts,tsx}` (`.prettierrc`). |
 
 **Tests:** Test files exist (`src/**/__tests__/*.test.{ts,tsx}`, written with Jest + RTL syntax) but **no test runner is configured** — there is no `test` npm script and no `jest`/`vitest` in dependencies. `tsconfig.json` explicitly excludes `**/__tests__/**` from type checking, so `npm run lint` will not surface errors in test files. If you need to run tests, you must add a runner first; do not assume `npm test` works.
 
@@ -26,7 +26,7 @@ Frontend deploys to **Cloudflare Workers Static Assets** via `wrangler.jsonc` (`
 - **Dev (`dev` branch):** Worker `resumebuilderfrontend-dev` (`npx wrangler deploy --env dev`) → `https://dev.resumebuildr.org` → `https://dev-api.resumebuildr.org`
 - All `VITE_*` vars must be configured as **Build variables** in Cloudflare Workers (not just Runtime variables) so Vite inlines them into the bundle.
 
-Path alias: `@/*` → `src/*` (declared in `tsconfig.json`; not currently re-declared in `vite.config.ts`, so Vite resolves it via the bundler `moduleResolution`).
+Path alias: `@/*` → `src/*` (configured in both `tsconfig.json` and `vite.config.ts`). Vite env vars are typed in `src/vite-env.d.ts`.
 
 ## Architecture
 
@@ -39,7 +39,7 @@ This is the single most important thing to understand before editing state code.
 
 The two shapes are bridged by `src/utils/resumeConverter.ts` (`backendToFrontendResume` / `frontendToBackendResume`). When loading a resume from the API, convert before dispatching into `ResumeContext`; when persisting to the backend, convert in the other direction. **Editing the section list directly on the backend shape (or vice versa) will break things.**
 
-`@tanstack/react-query` (`src/lib/queryClient.ts`, hooks like `useResumes`, `useVersions`, `useSharing`) is the preferred fetch path for list/detail/version data — it caches under the keys in `QUERY_KEYS`. `ResumeBackendContext` predates some of those hooks; prefer the React Query hooks for new work and keep cache keys in sync.
+`@tanstack/react-query` (`src/lib/queryClient.ts`, hooks like `useResume`, `useVersions`, `useSharing`) is the preferred fetch path for list/detail/version data — it caches under the keys in `QUERY_KEYS`. `ResumeBackendContext` predates some of those hooks; prefer the React Query hooks for new work and keep cache keys in sync.
 
 ### Provider order (`src/main.tsx`)
 

@@ -1,11 +1,16 @@
 node_modules
 dist/
+.wrangler/
 
 # Environment variables
 .env
 .env.local
 .env.dev
 .env.production
+!.env.example
+
+# Debug artifacts
+.playwright-mcp/
 
 # IDE
 .vscode/

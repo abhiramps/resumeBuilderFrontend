@@ -10,7 +10,7 @@ import type { ResumeResponse } from '../types/api.types';
  * Convert backend resume response to frontend Resume format
  */
 export const backendToFrontendResume = (backendResume: ResumeResponse | BackendResume): Resume => {
-    const content = backendResume.content;
+    const content: any = backendResume.content || {};
 
     // Convert content to sections
     const sections: ResumeSection[] = [];
@@ -55,7 +55,7 @@ export const backendToFrontendResume = (backendResume: ResumeResponse | BackendR
     // Skills section
     if (content.skills && content.skills.length > 0) {
         // Convert SkillItem to Skill by ensuring category and level are valid types
-        const skills = content.skills.map(skill => ({
+        const skills = content.skills.map((skill: any) => ({
             id: skill.id,
             name: skill.name,
             category: (skill.category as any) || 'other',
@@ -95,9 +95,21 @@ export const backendToFrontendResume = (backendResume: ResumeResponse | BackendR
         });
     }
 
+    // Additional info section
+    if (content.additionalInfo && content.additionalInfo.length > 0) {
+        sections.push({
+            id: 'additional-info',
+            type: 'additional-info',
+            title: 'Additional Information',
+            enabled: true,
+            order: order++,
+            content: { additionalInfo: content.additionalInfo },
+        });
+    }
+
     // Custom sections
     if (content.customSections && content.customSections.length > 0) {
-        content.customSections.forEach((customSection) => {
+        content.customSections.forEach((customSection: any) => {
             sections.push({
                 id: customSection.id,
                 type: 'custom',
@@ -108,6 +120,8 @@ export const backendToFrontendResume = (backendResume: ResumeResponse | BackendR
             });
         });
     }
+
+    const storedLayout = content.layout || {};
 
     return {
         id: backendResume.id,
@@ -120,23 +134,28 @@ export const backendToFrontendResume = (backendResume: ResumeResponse | BackendR
         },
         sections,
         layout: {
-            pageMargins: { top: 20, right: 20, bottom: 20, left: 20 },
-            sectionSpacing: 16,
-            lineHeight: 1.5,
-            fontSize: {
-                name: 24,
-                title: 14,
-                sectionHeader: 16,
-                body: 11,
+            pageMargins: {
+                top: storedLayout.pageMargins?.top ?? 0.5,
+                right: storedLayout.pageMargins?.right ?? 0.5,
+                bottom: storedLayout.pageMargins?.bottom ?? 0.5,
+                left: storedLayout.pageMargins?.left ?? 0.5,
             },
-            fontFamily: 'Inter, system-ui, sans-serif',
+            sectionSpacing: storedLayout.sectionSpacing ?? 16,
+            lineHeight: storedLayout.lineHeight ?? 1.35,
+            fontSize: {
+                name: storedLayout.fontSize?.name ?? 22,
+                title: storedLayout.fontSize?.title ?? 12,
+                sectionHeader: storedLayout.fontSize?.sectionHeader ?? 12,
+                body: storedLayout.fontSize?.body ?? 10,
+            },
+            fontFamily: storedLayout.fontFamily || 'Arial, Helvetica, sans-serif',
             colors: {
-                primary: '#2563eb',
-                secondary: '#64748b',
-                text: '#1e293b',
+                primary: storedLayout.colors?.primary || '#2c3e50',
+                secondary: storedLayout.colors?.secondary || '#555555',
+                text: storedLayout.colors?.text || '#333333',
             },
         },
-        template: backendResume.templateId as any || 'classic',
+        template: (backendResume.templateId as any) || 'professional',
         createdAt: backendResume.createdAt,
         updatedAt: backendResume.updatedAt,
     };

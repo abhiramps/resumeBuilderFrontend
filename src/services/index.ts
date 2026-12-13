@@ -4,10 +4,10 @@
  */
 
 export { authService } from './auth.service';
-export { userService } from './user.service';
 export { resumeService } from './resume.service';
 export { versionService } from './version.service';
 export { sharingService } from './sharing.service';
+export { templateService } from './template.service';
 
 // Re-export types for convenience
 export type {

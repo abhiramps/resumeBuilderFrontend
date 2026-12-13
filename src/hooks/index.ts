@@ -1,26 +1,10 @@
 /**
  * Hooks Export Index
- * 
+ *
  * Centralized exports for all custom hooks
  */
 
 export { useAutoSave } from './useAutoSave';
-export { useDebounce } from './useDebounce';
-export { useTemplate } from './useTemplate';
-export {
-  useTemplateStyles,
-  useTemplateStylesFor,
-  useTemplateFont,
-  useTemplateColors,
-  useTemplateFontSizes,
-  useTemplateSpacing,
-} from './useTemplateStyles';
-export {
-  useATSValidation,
-  useATSScore,
-  useATSIssues,
-  useATSCompliance,
-} from './useATSValidation';
 export { usePDFExport } from './usePDFExport';
 export type { PDFExportOptions, UsePDFExportReturn } from './usePDFExport';
 
@@ -37,7 +21,6 @@ export {
   useImportResume,
   RESUME_KEYS,
 } from './useResume';
-export { useResumes, useSearchResumes, useResumesByStatus } from './useResumes';
 
 // Version management hooks
 export {
@@ -58,9 +41,8 @@ export {
   useUpdateShareSettings,
 } from './useSharing';
 
-// Auth and user hooks (single source of truth via AuthContext)
+// Auth hook (single source of truth via AuthContext)
 export { useAuth } from '../contexts/AuthContext';
-export { useUserProfile, useUpdateProfile, useDeleteAccount } from './useUser';
 
 // Import/Export hooks
 export { useImportExport } from './useImportExport';

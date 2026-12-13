@@ -101,15 +101,6 @@ export const authService = {
      * Get current session
      */
     async getSession(): Promise<SessionResponse> {
-        // Ensure local supabase client is synced if we have a token but no session
-        const token = getAuthToken();
-        if (token) {
-             const { data: { session } } = await supabase.auth.getSession();
-             if (!session) {
-                 // Try to recover session or it might be expired
-             }
-        }
-
         const response = await apiClient.get<SessionResponse>(
             API_CONFIG.ENDPOINTS.AUTH.SESSION
         );
@@ -127,8 +118,7 @@ export const authService = {
      */
     async signInWithOAuth(provider: 'google' | 'github'): Promise<OAuthResponse> {
         const redirectUrl = `${window.location.origin}/auth/callback`;
-        // console.log("redirectUrl", redirectUrl);
-        
+
         const { data, error } = await supabase.auth.signInWithOAuth({
             provider,
             options: {
@@ -136,9 +126,6 @@ export const authService = {
                 skipBrowserRedirect: true,
             },
         });
-        // console.log("data", data);
-        // console.log("error", error);
-
 
         if (error) throw error;
         return { url: data.url };
@@ -163,22 +150,26 @@ export const authService = {
         // 1. Set local tokens
         setAuthToken(session.access_token);
         localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, session.refresh_token);
-        // We initially set the supabase user, but we'll overwrite with backend user if possible
         const supabaseUser = session.user;
-        // Don't JSON.stringify if user is just { id: ... } ? No, supabaseUser is full object from session.
-        // session.user is from Supabase types.
-        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(supabaseUser));
 
-        // 2. Sync with Backend (ensure user exists in DB)
+        // Only seed localStorage with raw supabaseUser if we don't already have a hydrated user for this ID
+        const existingStored = this.getStoredUser();
+        if (!existingStored || existingStored.id !== supabaseUser?.id) {
+            localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(supabaseUser));
+        }
+
+        // 2. Sync with Backend (ensure user exists in DB and fetch role/profile)
         try {
-            // We call the session endpoint which should upsert the user
-            // console.log('Frontend: Attempting to sync with backend...');
             const response = await apiClient.get<SessionResponse>(API_CONFIG.ENDPOINTS.AUTH.SESSION);
-            // console.log('Frontend: Backend sync successful', response.data);
-            
-            // Return combined data
+            const hydratedUser = response.data.user || supabaseUser;
+
+            // Always persist the hydrated backend user (includes DB role) to localStorage
+            if (hydratedUser) {
+                localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(hydratedUser));
+            }
+
             return {
-                user: response.data.user || supabaseUser,
+                user: hydratedUser,
                 session: session,
             };
         } catch (err) {
