@@ -235,7 +235,7 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 label="Full Name"
-                value={personalInfo.fullName}
+                value={personalInfo.fullName || ""}
                 onChange={(e) => handleInputChange("fullName", e.target.value)}
                 error={errors.fullName}
                 required
@@ -244,7 +244,7 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
 
               <Input
                 label="Professional Title"
-                value={personalInfo.title}
+                value={personalInfo.title || ""}
                 onChange={(e) => handleInputChange("title", e.target.value)}
                 error={errors.title}
                 required
@@ -256,7 +256,7 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
               <Input
                 label="Email Address"
                 type="email"
-                value={personalInfo.email}
+                value={personalInfo.email || ""}
                 onChange={(e) => handleInputChange("email", e.target.value)}
                 error={errors.email}
                 required
@@ -266,7 +266,7 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
               <Input
                 label="Phone Number"
                 type="tel"
-                value={personalInfo.phone}
+                value={personalInfo.phone || ""}
                 onChange={(e) => handleInputChange("phone", e.target.value)}
                 error={errors.phone}
                 required
@@ -276,7 +276,7 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
 
             <Input
               label="Location"
-              value={personalInfo.location}
+              value={personalInfo.location || ""}
               onChange={(e) => handleInputChange("location", e.target.value)}
               error={errors.location}
               required

@@ -129,7 +129,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
                     ? `${textareaId}-count`
                     : undefined
             }
-            value={value}
+            value={props.onChange ? (value ?? "") : value}
             {...props}
           />
         </div>
