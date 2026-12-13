@@ -640,6 +640,23 @@ export const AdminTemplateEditorPage: React.FC = () => {
 
             {activeTab === 'design' && (
               <>
+                {engineType === 'builtin' && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-3">
+                    <span>
+                      This template currently uses the legacy <strong>Built-in</strong> React
+                      component. Switch to <strong>Schema</strong> engine for visual design changes
+                      to apply in the user editor.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEngineType('schema')}
+                      className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded text-[11px] flex-shrink-0"
+                    >
+                      Switch to Schema
+                    </button>
+                  </div>
+                )}
+
                 {/* Layout */}
                 <div className="space-y-3 pb-4 border-b border-slate-100">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
@@ -768,19 +785,37 @@ export const AdminTemplateEditorPage: React.FC = () => {
                       </select>
                     </div>
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={blueprint.header.showBottomBorder}
-                      onChange={(e) =>
-                        updateBlueprint((p) => ({
-                          ...p,
-                          header: { ...p.header, showBottomBorder: e.target.checked },
-                        }))
-                      }
-                    />
-                    Show header bottom border
-                  </label>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={blueprint.header.showBottomBorder}
+                        onChange={(e) =>
+                          updateBlueprint((p) => ({
+                            ...p,
+                            header: { ...p.header, showBottomBorder: e.target.checked },
+                          }))
+                        }
+                      />
+                      Show header bottom border
+                    </label>
+                    {blueprint.header.style === 'modern-banner' && (
+                      <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                        <span>Banner BG</span>
+                        <input
+                          type="color"
+                          value={blueprint.header.backgroundColor || blueprint.colors.primary}
+                          onChange={(e) =>
+                            updateBlueprint((p) => ({
+                              ...p,
+                              header: { ...p.header, backgroundColor: e.target.value },
+                            }))
+                          }
+                          className="w-6 h-6 rounded border border-slate-200 cursor-pointer"
+                        />
+                      </label>
+                    )}
+                  </div>
                 </div>
 
                 {/* Typography */}

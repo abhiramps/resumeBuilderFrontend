@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search, ChevronLeft, ChevronRight, Shield, UserCheck, UserX } from 'lucide-react';
@@ -7,17 +7,23 @@ import { adminService } from '../../services/admin.service';
 export const AdminUsersPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [role, setRole] = useState('');
   const [tier, setTier] = useState('');
   const [status, setStatus] = useState('');
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const usersQuery = useQuery({
-    queryKey: ['admin', 'users', { page, search, role, tier, status }],
+    queryKey: ['admin', 'users', { page, search: debouncedSearch, role, tier, status }],
     queryFn: () =>
       adminService.listUsers({
         page,
         limit: 20,
-        search: search.trim() || undefined,
+        search: debouncedSearch || undefined,
         role: role || undefined,
         tier: tier || undefined,
         isActive: status || undefined,

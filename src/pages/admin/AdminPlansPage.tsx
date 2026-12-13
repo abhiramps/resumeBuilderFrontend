@@ -269,6 +269,90 @@ export const AdminPlansPage: React.FC = () => {
                 </div>
               </div>
 
+              <div className="pt-2 border-t border-slate-100 space-y-3">
+                <h4 className="text-xs font-bold uppercase text-slate-400">
+                  Features & Usage Limits
+                </h4>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Feature Bullets (one per line)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={(editingPlan.features || []).join('\n')}
+                    onChange={(e) =>
+                      setEditingPlan({
+                        ...editingPlan,
+                        features: e.target.value
+                          .split('\n')
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                    placeholder="Unlimited resumes&#10;All Pro templates&#10;Priority PDF export"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Max Resumes (-1 = unlimited)
+                    </label>
+                    <input
+                      type="number"
+                      min={-1}
+                      value={editingPlan.limits?.maxResumes ?? 5}
+                      onChange={(e) =>
+                        setEditingPlan({
+                          ...editingPlan,
+                          limits: {
+                            ...editingPlan.limits,
+                            maxResumes: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Max Exports / Month (-1 = unlimited)
+                    </label>
+                    <input
+                      type="number"
+                      min={-1}
+                      value={editingPlan.limits?.maxExportsPerMonth ?? 10}
+                      onChange={(e) =>
+                        setEditingPlan({
+                          ...editingPlan,
+                          limits: {
+                            ...editingPlan.limits,
+                            maxExportsPerMonth: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingPlan.limits?.premiumTemplates)}
+                    onChange={(e) =>
+                      setEditingPlan({
+                        ...editingPlan,
+                        limits: {
+                          ...editingPlan.limits,
+                          premiumTemplates: e.target.checked,
+                        },
+                      })
+                    }
+                  />
+                  Unlock Pro / Premium Templates
+                </label>
+              </div>
+
               <div className="pt-2 border-t border-slate-100">
                 <h4 className="text-xs font-bold uppercase text-slate-400 mb-2">
                   Stripe & Razorpay Provider IDs

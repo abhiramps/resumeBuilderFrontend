@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search, ChevronLeft, ChevronRight, Globe } from 'lucide-react';
@@ -7,16 +7,22 @@ import { adminService } from '../../services/admin.service';
 export const AdminResumesPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [status, setStatus] = useState('');
   const [includeDeleted, setIncludeDeleted] = useState(false);
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const resumesQuery = useQuery({
-    queryKey: ['admin', 'resumes', { page, search, status, includeDeleted }],
+    queryKey: ['admin', 'resumes', { page, search: debouncedSearch, status, includeDeleted }],
     queryFn: () =>
       adminService.listResumes({
         page,
         limit: 20,
-        search: search.trim() || undefined,
+        search: debouncedSearch || undefined,
         status: status || undefined,
         includeDeleted,
       }),

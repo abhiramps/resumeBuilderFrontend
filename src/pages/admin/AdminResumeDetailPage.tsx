@@ -194,6 +194,9 @@ export const AdminResumeDetailPage: React.FC = () => {
                 onChange={(e) => setTemplateId(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
               >
+                {!templates.some((t) => t.slug === templateId) && templateId && (
+                  <option value={templateId}>{templateId} (archived / inactive)</option>
+                )}
                 {templates.map((t) => (
                   <option key={t.slug} value={t.slug}>
                     {t.name}
@@ -235,6 +238,36 @@ export const AdminResumeDetailPage: React.FC = () => {
             />
             {jsonError && <p className="text-xs text-rose-600 mt-1">{jsonError}</p>}
           </div>
+
+          {/* Automatic Backup & Version History */}
+          {r.versions && r.versions.length > 0 && (
+            <div className="pt-4 border-t border-slate-100">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                Recent Versions & Admin Backups ({r.versions.length})
+              </h3>
+              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                {r.versions.map((v) => (
+                  <div
+                    key={v.id}
+                    className="flex items-center justify-between text-xs p-2 rounded bg-slate-50 border border-slate-100"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-semibold text-slate-800">
+                        v{v.versionNumber}
+                        {v.versionName ? ` — ${v.versionName}` : ''}
+                      </span>
+                      {v.changesSummary && (
+                        <p className="text-[11px] text-slate-500 truncate">{v.changesSummary}</p>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-slate-400 flex-shrink-0 ml-2">
+                      {new Date(v.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Live Preview */}

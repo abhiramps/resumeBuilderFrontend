@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { TemplateType } from "../../types/resume.types";
-import { Check, ChevronDown, Crown, X } from "lucide-react";
+import { Check, ChevronDown, Crown, Lock, X } from "lucide-react";
 import { TemplateThumbnail } from "../Templates/TemplateThumbnail";
-import { useTemplates } from "../../hooks/useTemplates";
+import { useTemplates, usePublicConfig } from "../../hooks/useTemplates";
+import { useAuth } from "../../contexts/AuthContext";
 
 interface TemplateSelectorProps {
   currentTemplate: TemplateType;
@@ -24,7 +25,19 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
   hideTrigger = false,
 }) => {
   const { templates } = useTemplates();
+  const { data: publicConfig } = usePublicConfig();
+  const { user } = useAuth();
   const [internalIsOpen, setInternalIsOpen] = useState(false);
+
+  const premiumGatingEnabled = publicConfig?.settings?.enable_premium_templates === true;
+  const userTier = (user as any)?.subscriptionTier || "free";
+  const isAdmin = user?.role === "admin" || user?.role === "super_admin";
+  const isTemplateLocked = (requiredTier?: string) =>
+    premiumGatingEnabled &&
+    !isAdmin &&
+    Boolean(requiredTier) &&
+    requiredTier !== "free" &&
+    userTier === "free";
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateType | null>(
     null
   );
@@ -171,23 +184,27 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                       {templates.map((template) => {
                         const isSelected = selectedTemplate === template.slug;
                         const isCurrent = currentTemplate === template.slug;
+                        const locked = isTemplateLocked(template.requiredTier);
 
                         return (
                           <div
                             key={template.id}
-                            onClick={() => handleTemplateSelect(template.slug)}
-                            className={`relative border rounded-xl p-2 sm:p-3 cursor-pointer transition-all duration-200 group hover:shadow-md ${
-                              isSelected
-                                ? "border-blue-500 bg-blue-50/50 ring-1 ring-blue-500"
+                            onClick={() => !locked && handleTemplateSelect(template.slug)}
+                            title={locked ? `Requires ${template.requiredTier} plan` : undefined}
+                            className={`relative border rounded-xl p-2 sm:p-3 transition-all duration-200 group ${
+                              locked
+                                ? "border-gray-200 bg-gray-50/80 opacity-75 cursor-not-allowed"
+                                : isSelected
+                                ? "border-blue-500 bg-blue-50/50 ring-1 ring-blue-500 cursor-pointer hover:shadow-md"
                                 : isCurrent
-                                ? "border-green-500 bg-green-50/50 ring-1 ring-green-500"
-                                : "border-gray-200 bg-white hover:border-blue-300 hover:bg-gray-50"
+                                ? "border-green-500 bg-green-50/50 ring-1 ring-green-500 cursor-pointer hover:shadow-md"
+                                : "border-gray-200 bg-white hover:border-blue-300 hover:bg-gray-50 cursor-pointer hover:shadow-md"
                             }`}
                           >
                             {/* Pro Tier Badge */}
                             {template.requiredTier && template.requiredTier !== "free" && (
                               <div className="absolute top-1 left-1 sm:top-2 sm:left-2 px-1.5 py-0.5 bg-amber-500 text-white text-[8px] sm:text-[10px] uppercase tracking-wider font-bold rounded shadow-sm z-10 flex items-center gap-0.5">
-                                <Crown className="h-2.5 w-2.5" />
+                                {locked ? <Lock className="h-2.5 w-2.5" /> : <Crown className="h-2.5 w-2.5" />}
                                 <span>{template.requiredTier}</span>
                               </div>
                             )}
