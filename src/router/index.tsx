@@ -38,6 +38,7 @@ const AdminResumeDetailPage = lazy(() => import("../pages/admin/AdminResumeDetai
 const AdminAuditLogsPage = lazy(() => import("../pages/admin/AdminAuditLogsPage"));
 const AdminSettingsPage = lazy(() => import("../pages/admin/AdminSettingsPage"));
 const AdminPlansPage = lazy(() => import("../pages/admin/AdminPlansPage"));
+const PublicResumePage = lazy(() => import("../pages/PublicResumePage"));
 
 const AdminSuspenseFallback = () => (
   <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -197,6 +198,14 @@ export const router = createBrowserRouter([
       <ProtectedRoute>
         <SharePage />
       </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/public/:slug",
+    element: (
+      <Suspense fallback={<AdminSuspenseFallback />}>
+        <PublicResumePage />
+      </Suspense>
     ),
   },
   {

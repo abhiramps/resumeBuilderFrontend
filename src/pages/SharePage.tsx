@@ -8,7 +8,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSharing } from '../hooks/useSharing';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
-import { ArrowLeft, Copy, Check, Globe, Lock, Eye, Calendar } from 'lucide-react';
+import { ArrowLeft, Copy, Check, Globe, Lock, Eye, Calendar, ExternalLink } from 'lucide-react';
 import { SEO } from '../components/common/SEO';
 
 export const SharePage: React.FC = () => {
@@ -54,9 +54,9 @@ export const SharePage: React.FC = () => {
     };
 
     const handleCopyLink = async () => {
-        if (shareLink && 'publicUrl' in shareLink) {
+        if (shareLink?.publicUrl) {
             try {
-                await navigator.clipboard.writeText((shareLink as any).publicUrl);
+                await navigator.clipboard.writeText(shareLink.publicUrl);
                 setCopied(true);
                 setTimeout(() => setCopied(false), 2000);
             } catch (err) {
@@ -141,28 +141,39 @@ export const SharePage: React.FC = () => {
                                 Anyone with this link can view your resume
                             </p>
 
-                            <div className="flex gap-2">
+                            <div className="flex flex-col sm:flex-row gap-2">
                                 <Input
-                                    value={shareLink && 'publicUrl' in shareLink ? (shareLink as any).publicUrl : ''}
+                                    value={shareLink.publicUrl}
                                     readOnly
-                                    className="flex-1"
+                                    containerClassName="flex-1"
                                 />
-                                <Button
-                                    variant={copied ? 'primary' : 'secondary'}
-                                    onClick={handleCopyLink}
-                                >
-                                    {copied ? (
-                                        <>
-                                            <Check className="w-5 h-5 mr-2" />
-                                            Copied
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Copy className="w-5 h-5 mr-2" />
-                                            Copy
-                                        </>
-                                    )}
-                                </Button>
+                                <div className="flex gap-2">
+                                    <Button
+                                        variant={copied ? 'primary' : 'secondary'}
+                                        onClick={handleCopyLink}
+                                    >
+                                        {copied ? (
+                                            <>
+                                                <Check className="w-5 h-5 mr-2" />
+                                                Copied
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Copy className="w-5 h-5 mr-2" />
+                                                Copy
+                                            </>
+                                        )}
+                                    </Button>
+                                    <a
+                                        href={shareLink.publicUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                                    >
+                                        <ExternalLink className="w-4 h-4 mr-1.5" />
+                                        Open
+                                    </a>
+                                </div>
                             </div>
 
                             <div className="mt-4 pt-4 border-t border-gray-200">
