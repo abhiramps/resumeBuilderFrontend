@@ -185,7 +185,9 @@ export interface LayoutSettings {
   };
 }
 
-export type TemplateType = "classic" | "modern" | "minimal" | "professional" | "academic" | "professional-sample-1";
+export type BuiltinTemplateType = "classic" | "modern" | "minimal" | "professional" | "academic" | "professional-sample-1";
+
+export type TemplateType = BuiltinTemplateType | (string & {});
 
 /**
  * Main resume data structure containing all sections and settings

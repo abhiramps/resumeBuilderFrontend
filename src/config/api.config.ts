@@ -59,6 +59,17 @@ export const API_CONFIG = {
       // Import
       IMPORT: '/resumes/import',
     },
+
+    // Templates (Public)
+    TEMPLATES: {
+      LIST: '/templates',
+      GET: (slug: string) => `/templates/${slug}`,
+    },
+
+    // Public App Config
+    CONFIG: {
+      PUBLIC: '/config/public',
+    },
   },
 } as const;
 

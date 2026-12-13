@@ -518,10 +518,9 @@ const ResumeCard: React.FC<ResumeCardProps> = ({
     isSelected,
     onToggleSelect,
 }) => {
-    // Helper to safely get template type
+    // Helper to safely get template type (supports any backend-defined template slug)
     const getTemplateType = (id: string): TemplateType => {
-        const validTypes: TemplateType[] = ['classic', 'modern', 'minimal', 'professional', 'academic'];
-        return validTypes.includes(id as TemplateType) ? (id as TemplateType) : 'professional';
+        return id && id.trim() ? id : 'professional';
     };
 
     return (

@@ -3,20 +3,37 @@ import { TemplateType } from "../../types/resume.types";
 
 interface TemplateThumbnailProps {
   templateType: TemplateType;
+  previewUrl?: string | null;
+  accentColor?: string;
   className?: string;
 }
 
 /**
  * Template Thumbnail Component
  *
- * Displays SVG-based thumbnail previews for each template.
- * Optimized for performance with inline SVG.
+ * Displays custom preview image if provided, SVG-based thumbnail previews for
+ * built-in templates, or a dynamic color-accented thumbnail for CMS schema templates.
  */
 export const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
   templateType,
+  previewUrl,
+  accentColor = "#2563eb",
   className = "",
 }) => {
-  const thumbnails = {
+  if (previewUrl) {
+    return (
+      <div className={`template-thumbnail ${className}`}>
+        <img
+          src={previewUrl}
+          alt={`${templateType} template preview`}
+          className="w-full h-full object-cover object-top"
+          loading="lazy"
+        />
+      </div>
+    );
+  }
+
+  const thumbnails: Record<string, React.ReactNode> = {
     classic: <ClassicThumbnail />,
     modern: <ModernThumbnail />,
     minimal: <MinimalThumbnail />,
@@ -27,10 +44,30 @@ export const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({
 
   return (
     <div className={`template-thumbnail ${className}`}>
-      {thumbnails[templateType]}
+      {thumbnails[templateType] || <DynamicThumbnail accentColor={accentColor} />}
     </div>
   );
 };
+
+const DynamicThumbnail: React.FC<{ accentColor: string }> = ({ accentColor }) => (
+  <svg viewBox="0 0 200 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect width="200" height="260" fill="white" />
+    <rect x="0" y="0" width="200" height="44" fill={accentColor} fillOpacity="0.12" />
+    <rect x="20" y="14" width="90" height="8" rx="2" fill={accentColor} />
+    <rect x="20" y="27" width="60" height="4" rx="1" fill="#64748b" />
+    <rect x="20" y="58" width="50" height="5" rx="1" fill={accentColor} />
+    <rect x="20" y="68" width="160" height="3" rx="1" fill="#cbd5e1" />
+    <rect x="20" y="75" width="145" height="3" rx="1" fill="#cbd5e1" />
+    <rect x="20" y="92" width="55" height="5" rx="1" fill={accentColor} />
+    <rect x="20" y="102" width="160" height="3" rx="1" fill="#94a3b8" />
+    <rect x="20" y="109" width="150" height="3" rx="1" fill="#cbd5e1" />
+    <rect x="20" y="116" width="135" height="3" rx="1" fill="#cbd5e1" />
+    <rect x="20" y="136" width="48" height="5" rx="1" fill={accentColor} />
+    <rect x="20" y="146" width="42" height="10" rx="3" fill={accentColor} fillOpacity="0.18" />
+    <rect x="68" y="146" width="50" height="10" rx="3" fill={accentColor} fillOpacity="0.18" />
+    <rect x="124" y="146" width="44" height="10" rx="3" fill={accentColor} fillOpacity="0.18" />
+  </svg>
+);
 
 /**
  * Classic Template Thumbnail
