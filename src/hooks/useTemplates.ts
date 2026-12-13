@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { queryClient } from '../lib/queryClient';
 import { templateService } from '../services/template.service';
 import {
   ApiResumeTemplate,
@@ -18,14 +19,17 @@ export const TEMPLATE_QUERY_KEYS = {
  * Fetch active resume templates from backend API with graceful built-in fallback
  */
 export function useTemplates(category?: string) {
-  const query = useQuery<ApiResumeTemplate[]>({
-    queryKey: TEMPLATE_QUERY_KEYS.list(category),
-    queryFn: () => templateService.listTemplates(category),
-    staleTime: 5 * 60 * 1000,
-    gcTime: 30 * 60 * 1000,
-    retry: 1,
-    placeholderData: FALLBACK_API_TEMPLATES,
-  });
+  const query = useQuery<ApiResumeTemplate[]>(
+    {
+      queryKey: TEMPLATE_QUERY_KEYS.list(category),
+      queryFn: () => templateService.listTemplates(category),
+      staleTime: 5 * 60 * 1000,
+      gcTime: 30 * 60 * 1000,
+      retry: 1,
+      placeholderData: FALLBACK_API_TEMPLATES,
+    },
+    queryClient
+  );
 
   const templates = useMemo(() => {
     if (query.data && query.data.length > 0) {
@@ -64,11 +68,14 @@ export function useTemplateBySlug(slug?: string | null) {
  * Fetch public system configuration & active subscription plans
  */
 export function usePublicConfig() {
-  return useQuery<PublicConfig>({
-    queryKey: TEMPLATE_QUERY_KEYS.publicConfig,
-    queryFn: () => templateService.getPublicConfig(),
-    staleTime: 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-    retry: 1,
-  });
+  return useQuery<PublicConfig>(
+    {
+      queryKey: TEMPLATE_QUERY_KEYS.publicConfig,
+      queryFn: () => templateService.getPublicConfig(),
+      staleTime: 60 * 1000,
+      gcTime: 10 * 60 * 1000,
+      retry: 1,
+    },
+    queryClient
+  );
 }

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Resume, ResumeSection, WorkExperience, Education, Project, Certification, AdditionalInfoItem } from '../types/resume.types';
 import { ResumePreview } from '../components/Preview/ResumePreview';
+import { QueryProvider } from '../lib/QueryProvider';
 
 // A4 Dimensions in MM
 const PAGE_HEIGHT_MM = 297;
@@ -61,11 +62,13 @@ export const useResumePagination = (
             // We render ALL sections in one big container to measure them
             flushSync(() => {
                 root.render(
-                    <ResumePreview
-                        resume={resume}
-                        printMode={true}
-                        className="measurement-preview"
-                    />
+                    <QueryProvider>
+                        <ResumePreview
+                            resume={resume}
+                            printMode={true}
+                            className="measurement-preview"
+                        />
+                    </QueryProvider>
                 );
             });
 
