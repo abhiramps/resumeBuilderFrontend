@@ -17,7 +17,6 @@ export const AdminResumeDetailPage: React.FC = () => {
   const [status, setStatus] = useState<'draft' | 'published'>('draft');
   const [isPublic, setIsPublic] = useState(false);
   const [contentJson, setContentJson] = useState('{}');
-  const [jsonError, setJsonError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -35,18 +34,17 @@ export const AdminResumeDetailPage: React.FC = () => {
       setStatus(resumeQuery.data.status === 'published' ? 'published' : 'draft');
       setIsPublic(resumeQuery.data.isPublic);
       setContentJson(JSON.stringify(resumeQuery.data.content || {}, null, 2));
-      setJsonError(null);
     }
   }, [resumeQuery.data]);
 
-  const parsedContent = useMemo(() => {
+  const { parsedContent, jsonError } = useMemo(() => {
     try {
-      const parsed = JSON.parse(contentJson);
-      setJsonError(null);
-      return parsed;
+      return { parsedContent: JSON.parse(contentJson), jsonError: null as string | null };
     } catch (err: any) {
-      setJsonError(err.message || 'Invalid JSON');
-      return resumeQuery.data?.content || {};
+      return {
+        parsedContent: resumeQuery.data?.content || {},
+        jsonError: err.message || 'Invalid JSON',
+      };
     }
   }, [contentJson, resumeQuery.data?.content]);
 
