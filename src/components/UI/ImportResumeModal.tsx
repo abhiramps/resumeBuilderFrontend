@@ -64,13 +64,24 @@ const SECTION_TYPE_OPTIONS: Array<{ value: MappingTarget; label: string }> = [
 
 const DEFAULT_TITLES: Record<ImportSectionType, string> = {
     summary: 'Professional Summary',
+    skills: 'Technical Skills',
     experience: 'Work Experience',
     projects: 'Projects',
-    skills: 'Technical Skills',
     education: 'Education',
     certifications: 'Certifications',
     'additional-info': 'Additional Information',
     custom: 'Custom Section',
+};
+
+const DEFAULT_SECTION_ORDER_PRIORITY: Record<ImportSectionType, number> = {
+    summary: 0,
+    skills: 1,
+    experience: 2,
+    projects: 3,
+    education: 4,
+    certifications: 5,
+    'additional-info': 6,
+    custom: 7,
 };
 
 const MATCH_REASON_LABELS: Record<SectionParseReport['matchReason'], string> = {
@@ -281,15 +292,15 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
         const consumedOriginalCanonical = new Set<string>();
         let orderIdx = 0;
 
-        const pushCanonicalOrder = (type: ImportSectionType, title: string) => {
+        const pushCanonicalOrder = (type: ImportSectionType) => {
             if (type === 'custom' || addedCanonical.has(type)) return;
             addedCanonical.add(type);
             sectionOrder.push({
                 id: type,
                 type,
-                title: title || DEFAULT_TITLES[type],
+                title: DEFAULT_TITLES[type],
                 enabled: true,
-                order: orderIdx++,
+                order: DEFAULT_SECTION_ORDER_PRIORITY[type],
             });
         };
 
@@ -306,13 +317,13 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                         (c) => c.id === report.sectionId || c.title === report.detectedHeading
                     );
                     if (cs) {
-                        customSections.push({ ...cs, order: orderIdx });
+                        customSections.push({ ...cs, order: DEFAULT_SECTION_ORDER_PRIORITY.custom + orderIdx });
                         sectionOrder.push({
                             id: cs.id,
                             type: 'custom',
                             title: cs.title,
                             enabled: true,
-                            order: orderIdx++,
+                            order: DEFAULT_SECTION_ORDER_PRIORITY.custom + orderIdx++,
                         });
                     }
                     continue;
@@ -325,43 +336,43 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                     case 'summary':
                         if (src.summary) {
                             summary = summary ? `${summary}\n\n${src.summary}` : src.summary;
-                            pushCanonicalOrder('summary', report.detectedHeading);
+                            pushCanonicalOrder('summary');
                         }
                         break;
                     case 'experience':
                         if (src.experience?.length) {
                             experience.push(...src.experience);
-                            pushCanonicalOrder('experience', report.detectedHeading);
+                            pushCanonicalOrder('experience');
                         }
                         break;
                     case 'education':
                         if (src.education?.length) {
                             education.push(...src.education);
-                            pushCanonicalOrder('education', report.detectedHeading);
+                            pushCanonicalOrder('education');
                         }
                         break;
                     case 'skills':
                         if (src.skills?.length) {
                             skills.push(...src.skills);
-                            pushCanonicalOrder('skills', report.detectedHeading);
+                            pushCanonicalOrder('skills');
                         }
                         break;
                     case 'projects':
                         if (src.projects?.length) {
                             projects.push(...src.projects);
-                            pushCanonicalOrder('projects', report.detectedHeading);
+                            pushCanonicalOrder('projects');
                         }
                         break;
                     case 'certifications':
                         if (src.certifications?.length) {
                             certifications.push(...src.certifications);
-                            pushCanonicalOrder('certifications', report.detectedHeading);
+                            pushCanonicalOrder('certifications');
                         }
                         break;
                     case 'additional-info':
                         if (src.additionalInfo?.length) {
                             additionalInfo.push(...src.additionalInfo);
-                            pushCanonicalOrder('additional-info', 'Additional Information');
+                            pushCanonicalOrder('additional-info');
                         }
                         break;
                 }
@@ -377,7 +388,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                         const joined = rawLines.join(' ');
                         if (joined) {
                             summary = summary ? `${summary}\n\n${joined}` : joined;
-                            pushCanonicalOrder('summary', 'Professional Summary');
+                            pushCanonicalOrder('summary');
                         }
                         break;
                     }
@@ -394,7 +405,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                                 level: 'intermediate',
                             });
                         }
-                        if (tokens.length > 0) pushCanonicalOrder('skills', 'Technical Skills');
+                        if (tokens.length > 0) pushCanonicalOrder('skills');
                         break;
                     }
                     case 'experience': {
@@ -408,7 +419,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                             description: rawLines[0] || '',
                             achievements: rawLines.slice(1),
                         });
-                        pushCanonicalOrder('experience', 'Work Experience');
+                        pushCanonicalOrder('experience');
                         break;
                     }
                     case 'projects': {
@@ -421,7 +432,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                             current: false,
                             achievements: rawLines.slice(1),
                         });
-                        pushCanonicalOrder('projects', 'Projects');
+                        pushCanonicalOrder('projects');
                         break;
                     }
                     case 'education': {
@@ -432,7 +443,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                             location: '',
                             startDate: '',
                         });
-                        pushCanonicalOrder('education', 'Education');
+                        pushCanonicalOrder('education');
                         break;
                     }
                     case 'certifications': {
@@ -444,7 +455,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                                 issueDate: '',
                             });
                         }
-                        if (rawLines.length > 0) pushCanonicalOrder('certifications', 'Certifications');
+                        if (rawLines.length > 0) pushCanonicalOrder('certifications');
                         break;
                     }
                     case 'additional-info': {
@@ -453,7 +464,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                             title: report.detectedHeading || 'Additional Information',
                             content: rawLines,
                         });
-                        pushCanonicalOrder('additional-info', 'Additional Information');
+                        pushCanonicalOrder('additional-info');
                         break;
                     }
                     case 'custom': {
@@ -462,14 +473,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                             id: newId,
                             title: report.detectedHeading || 'Custom Section',
                             content: report.rawText,
-                            order: orderIdx,
+                            order: DEFAULT_SECTION_ORDER_PRIORITY.custom + orderIdx,
                         });
                         sectionOrder.push({
                             id: newId,
                             type: 'custom',
                             title: report.detectedHeading || 'Custom Section',
                             enabled: true,
-                            order: orderIdx++,
+                            order: DEFAULT_SECTION_ORDER_PRIORITY.custom + orderIdx++,
                         });
                         break;
                     }
@@ -483,16 +494,26 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                 id: newId,
                 title: 'Additional Notes',
                 content: parsed.meta.unmappedLines.join('\n'),
-                order: orderIdx,
+                order: DEFAULT_SECTION_ORDER_PRIORITY.custom + orderIdx,
             });
             sectionOrder.push({
                 id: newId,
                 type: 'custom',
                 title: 'Additional Notes',
                 enabled: true,
-                order: orderIdx++,
+                order: DEFAULT_SECTION_ORDER_PRIORITY.custom + orderIdx++,
             });
         }
+
+        // Always enforce our app's canonical default section order (user can reorder later in Editor)
+        sectionOrder.sort((a, b) => a.order - b.order);
+        sectionOrder.forEach((sec, idx) => {
+            sec.order = idx;
+            if (sec.type === 'custom') {
+                const cs = customSections.find((c) => c.id === sec.id);
+                if (cs) cs.order = idx;
+            }
+        });
 
         return {
             personalInfo: cleanPersonalInfo,
@@ -1109,8 +1130,18 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                                                         <div className="min-w-0">
                                                             <div className="flex flex-wrap items-center gap-1.5">
                                                                 <span className="text-sm font-semibold text-gray-900 truncate">
-                                                                    {report.detectedHeading}
+                                                                    {mapped !== 'exclude' && mapped !== 'custom'
+                                                                        ? DEFAULT_TITLES[mapped]
+                                                                        : report.detectedHeading}
                                                                 </span>
+                                                                {mapped !== 'exclude' &&
+                                                                    mapped !== 'custom' &&
+                                                                    report.detectedHeading.toLowerCase() !==
+                                                                        DEFAULT_TITLES[mapped].toLowerCase() && (
+                                                                        <span className="text-[11px] text-gray-500">
+                                                                            (from &ldquo;{report.detectedHeading}&rdquo;)
+                                                                        </span>
+                                                                    )}
                                                                 <span
                                                                     className={`px-1.5 py-0.5 rounded text-[11px] font-medium border ${confidenceBadge(
                                                                         report.confidence
