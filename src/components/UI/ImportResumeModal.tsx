@@ -130,9 +130,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
 
     // Loading & Error state
     const [isParsing, setIsParsing] = useState(false);
+    const [isEnhancingAi, setIsEnhancingAi] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [isScannedPdfError, setIsScannedPdfError] = useState(false);
+
+    // Retain last source input so user can trigger on-demand "Enhance with AI" in Step 2
+    const [lastUploadedFile, setLastUploadedFile] = useState<File | null>(null);
+    const [lastPastedText, setLastPastedText] = useState<string | null>(null);
 
     // Parsed & Review editable state
     const [parsed, setParsed] = useState<ParseResumeResponse | null>(null);
@@ -156,9 +161,12 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
         setIsDragging(false);
         setPastedText('');
         setIsParsing(false);
+        setIsEnhancingAi(false);
         setIsSaving(false);
         setError(null);
         setIsScannedPdfError(false);
+        setLastUploadedFile(null);
+        setLastPastedText(null);
         setParsed(null);
         setResumeTitle('');
         setTemplateId('professional');
@@ -171,7 +179,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
     };
 
     const handleClose = () => {
-        if (isParsing || isSaving) return;
+        if (isParsing || isEnhancingAi || isSaving) return;
         resetState();
         onClose();
     };
@@ -224,6 +232,8 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
 
         try {
             setIsParsing(true);
+            setLastUploadedFile(file);
+            setLastPastedText(null);
             const result = await resumeService.parseResumeFile(file);
             initializeReviewState(result);
         } catch (err) {
@@ -245,6 +255,8 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
         }
         try {
             setIsParsing(true);
+            setLastUploadedFile(null);
+            setLastPastedText(pastedText);
             const result = await resumeService.parseResumeText(pastedText);
             initializeReviewState(result);
         } catch (err) {
@@ -252,6 +264,25 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
             setError(message);
         } finally {
             setIsParsing(false);
+        }
+    };
+
+    const handleEnhanceWithAi = async () => {
+        if (!lastUploadedFile && !lastPastedText) return;
+        setError(null);
+        try {
+            setIsEnhancingAi(true);
+            const result = lastUploadedFile
+                ? await resumeService.parseResumeFile(lastUploadedFile, { forceAi: true })
+                : await resumeService.parseResumeText(lastPastedText!, 'pasted-resume.txt', {
+                      forceAi: true,
+                  });
+            initializeReviewState(result);
+        } catch (err) {
+            const { message } = extractApiError(err);
+            setError(message);
+        } finally {
+            setIsEnhancingAi(false);
         }
     };
 
@@ -916,8 +947,16 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                                     {parsed.meta.overallConfidence}%
                                 </div>
                                 <div>
-                                    <div className="text-sm font-semibold text-gray-900">
-                                        {parsed.meta.fileName}
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="text-sm font-semibold text-gray-900">
+                                            {parsed.meta.fileName}
+                                        </span>
+                                        {parsed.meta.aiEnhanced && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">
+                                                <Sparkles className="w-3 h-3" />
+                                                AI Enhanced
+                                            </span>
+                                        )}
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600 mt-0.5">
                                         <span className="inline-flex items-center gap-1">
@@ -941,6 +980,40 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                                     </div>
                                 </div>
                             </div>
+
+                            {/* Optional On-Demand AI Enhance Button & Quota Badge */}
+                            {parsed.meta.aiAvailable && (
+                                <div className="flex flex-col items-end gap-1">
+                                    {!parsed.meta.aiEnhanced && (
+                                        <Button
+                                            variant="secondary"
+                                            size="sm"
+                                            onClick={handleEnhanceWithAi}
+                                            loading={isEnhancingAi}
+                                            disabled={
+                                                isEnhancingAi ||
+                                                isSaving ||
+                                                (parsed.meta.aiQuota !== undefined &&
+                                                    parsed.meta.aiQuota.limit !== -1 &&
+                                                    parsed.meta.aiQuota.remaining <= 0)
+                                            }
+                                            className="text-xs border-purple-200 text-purple-700 bg-purple-50 hover:bg-purple-100"
+                                        >
+                                            <Sparkles className="w-3.5 h-3.5 mr-1.5" />
+                                            Enhance with AI
+                                        </Button>
+                                    )}
+                                    {parsed.meta.aiQuota && (
+                                        <span className="text-[11px] text-gray-500">
+                                            {parsed.meta.aiQuota.limit === -1
+                                                ? 'Unlimited AI parses'
+                                                : parsed.meta.aiQuota.remaining > 0
+                                                  ? `${parsed.meta.aiQuota.remaining} of ${parsed.meta.aiQuota.limit} free AI parses left`
+                                                  : `Free AI parse limit reached (${parsed.meta.aiQuota.used}/${parsed.meta.aiQuota.limit})`}
+                                        </span>
+                                    )}
+                                </div>
+                            )}
                         </div>
 
                         {/* Warnings */}

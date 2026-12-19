@@ -328,6 +328,12 @@ export interface SectionParseReport {
     rawText: string;
 }
 
+export interface AiQuotaInfo {
+    used: number;
+    limit: number; // -1 means unlimited
+    remaining: number; // -1 means unlimited
+}
+
 export interface ParseResumeMeta {
     fileName: string;
     fileType: 'pdf' | 'docx' | 'txt' | 'json';
@@ -338,6 +344,9 @@ export interface ParseResumeMeta {
     warnings: string[];
     unmappedLines: string[];
     aiEnhanced: boolean;
+    aiAvailable?: boolean;
+    aiProvider?: string;
+    aiQuota?: AiQuotaInfo;
 }
 
 export interface ParseResumeResponse {
