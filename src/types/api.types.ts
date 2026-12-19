@@ -251,6 +251,7 @@ export interface ProjectItem {
     current: boolean;
     url?: string;
     githubUrl?: string;
+    achievements?: string[];
 }
 
 export interface LanguageItem {
@@ -298,4 +299,56 @@ export interface ResumeResponse {
 // Export types
 export interface ExportResumeRequest {
     format: 'pdf' | 'docx' | 'json';
+}
+
+// Import & Parse types
+export type ImportSectionType =
+    | 'summary'
+    | 'experience'
+    | 'projects'
+    | 'skills'
+    | 'education'
+    | 'certifications'
+    | 'additional-info'
+    | 'custom';
+
+export interface SectionParseReport {
+    sectionId: string;
+    detectedHeading: string;
+    mappedType: ImportSectionType;
+    confidence: 'high' | 'medium' | 'low';
+    matchReason:
+        | 'exact-heading'
+        | 'fuzzy-heading'
+        | 'content-inferred'
+        | 'positional'
+        | 'custom-fallback'
+        | 'json-direct';
+    itemCount: number;
+    rawText: string;
+}
+
+export interface ParseResumeMeta {
+    fileName: string;
+    fileType: 'pdf' | 'docx' | 'txt' | 'json';
+    pageCount: number;
+    layoutType: 'single-column' | 'two-column' | 'mixed';
+    overallConfidence: number;
+    sectionReports: SectionParseReport[];
+    warnings: string[];
+    unmappedLines: string[];
+    aiEnhanced: boolean;
+}
+
+export interface ParseResumeResponse {
+    suggestedTitle: string;
+    suggestedTemplateId: string;
+    content: ResumeContent;
+    meta: ParseResumeMeta;
+}
+
+export interface ImportResumeRequest {
+    title: string;
+    templateId: string;
+    content: ResumeContent;
 }

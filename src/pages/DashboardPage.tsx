@@ -10,6 +10,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 import { ImportExportModal } from '../components/UI/ImportExportModal';
+import { ImportResumeModal } from '../components/UI/ImportResumeModal';
 import { EmailVerificationBanner } from '../components/UI/EmailVerificationBanner';
 import { SkeletonCardGrid } from '../components/UI/SkeletonCard';
 import { Plus, Search, FileText, Copy, Trash2, Share2, MoreVertical, Download, Upload, CheckSquare, User, LogOut, Lock, ShieldCheck } from 'lucide-react';
@@ -36,6 +37,7 @@ export const DashboardPage: React.FC = () => {
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [activeMenu, setActiveMenu] = useState<string | null>(null);
     const [showImportExportModal, setShowImportExportModal] = useState(false);
+    const [showImportResumeModal, setShowImportResumeModal] = useState(false);
     const [showVerificationModal, setShowVerificationModal] = useState(false);
     const [selectedResume, setSelectedResume] = useState<ResumeResponse | null>(null);
     const [bulkSelectMode, setBulkSelectMode] = useState(false);
@@ -160,8 +162,7 @@ export const DashboardPage: React.FC = () => {
     };
 
     const handleImportResume = () => {
-        setSelectedResume(null);
-        setShowImportExportModal(true);
+        setShowImportResumeModal(true);
     };
 
     const handleBulkExport = () => {
@@ -191,9 +192,13 @@ export const DashboardPage: React.FC = () => {
         }
     };
 
-    const handleImportSuccess = (_resume: ResumeResponse) => {
+    const handleImportSuccess = (importedResume: ResumeResponse) => {
         loadResumes();
         setShowImportExportModal(false);
+        setShowImportResumeModal(false);
+        if (importedResume?.id) {
+            navigate(`/editor/${importedResume.id}`);
+        }
     };
 
     const filteredResumes = resumes.filter((resume) =>
@@ -364,12 +369,11 @@ export const DashboardPage: React.FC = () => {
                         )}
 
                         {/* Import Button */}
-                        <Button 
-                            variant="secondary" 
-                            onClick={handleImportResume} 
+                        <Button
+                            variant="secondary"
+                            onClick={handleImportResume}
                             className="text-xs sm:text-sm"
-                            disabled={true}
-                            title="Import is currently disabled"
+                            title="Import an existing resume (PDF, DOCX, TXT, JSON)"
                         >
                             <Upload className="w-4 h-4 sm:w-5 sm:h-5 sm:mr-2" />
                             <span className="hidden sm:inline">Import</span>
@@ -485,7 +489,7 @@ export const DashboardPage: React.FC = () => {
                 )}
             </main>
 
-            {/* Import/Export Modal */}
+            {/* Import/Export Modal (Export / Bulk Export) */}
             <ImportExportModal
                 isOpen={showImportExportModal}
                 onClose={() => {
@@ -495,6 +499,13 @@ export const DashboardPage: React.FC = () => {
                 resume={selectedResume || undefined}
                 resumes={selectedResumes.size > 0 ? filteredResumes.filter(r => selectedResumes.has(r.id)) : []}
                 mode={selectedResumes.size > 0 ? 'bulk' : 'single'}
+                onImportSuccess={handleImportSuccess}
+            />
+
+            {/* Resume Import Wizard Modal (PDF, DOCX, TXT, JSON + Review & Remap) */}
+            <ImportResumeModal
+                isOpen={showImportResumeModal}
+                onClose={() => setShowImportResumeModal(false)}
                 onImportSuccess={handleImportSuccess}
             />
         </div>

@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { resumeService } from '../services/resume.service';
 import { importResumeFromFile, downloadResumeJSON } from '../utils/jsonExporter';
+import { frontendResumeToBackendContent } from '../utils/resumeConverter';
 import type { Resume, ResumeContent } from '../types/resume.types';
 import type { ResumeResponse } from '../types/api.types';
 
@@ -195,13 +196,13 @@ export const useImportExport = (): UseImportExportReturn => {
                 throw new Error(result.error || 'Failed to parse JSON file');
             }
 
-            // Create new resume with imported data
-            const newResume = await resumeService.createResume({
-                title: `${result.resume.personalInfo.fullName}'s Resume (Imported)`,
-                content: {
-                    personalInfo: result.resume.personalInfo,
-                },
-                templateId: result.resume.template,
+            // Create new resume with full imported data (preserving all sections)
+            const newResume = await resumeService.importResume({
+                title: result.resume.personalInfo.fullName
+                    ? `${result.resume.personalInfo.fullName}'s Resume (Imported)`
+                    : 'Imported Resume',
+                content: frontendResumeToBackendContent(result.resume),
+                templateId: result.resume.template || 'professional',
             });
 
             return newResume;
@@ -215,14 +216,19 @@ export const useImportExport = (): UseImportExportReturn => {
     };
 
     /**
-     * Import resume from file (backend processing)
+     * Import resume from file (backend layout-aware parsing + save)
      */
     const importFromFile = async (file: File): Promise<ResumeResponse | null> => {
         try {
             setIsImporting(true);
             setError(null);
 
-            const newResume = await resumeService.importResume(file);
+            const parsed = await resumeService.parseResumeFile(file);
+            const newResume = await resumeService.importResume({
+                title: parsed.suggestedTitle,
+                templateId: parsed.suggestedTemplateId,
+                content: parsed.content,
+            });
             return newResume;
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Failed to import resume';
