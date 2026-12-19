@@ -14,7 +14,24 @@ import type {
     ResumeListQuery,
     ShareResumeRequest,
     ShareResumeResponse,
+    ParseResumeResponse,
+    ImportResumeRequest,
 } from '../types/api.types';
+
+const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+function fileToBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+            const result = typeof reader.result === 'string' ? reader.result : '';
+            const base64 = result.includes(',') ? result.split(',')[1] : result;
+            resolve(base64);
+        };
+        reader.onerror = () => reject(new Error('Failed to read selected file'));
+        reader.readAsDataURL(file);
+    });
+}
 
 export const resumeService = {
     /**
@@ -132,20 +149,65 @@ export const resumeService = {
     },
 
     /**
-     * Import resume from file
+     * Parse an uploaded resume file (PDF, DOCX, TXT, JSON) without saving to DB yet.
      */
-    async importResume(file: File): Promise<ResumeResponse> {
-        const formData = new FormData();
-        formData.append('file', file);
+    async parseResumeFile(
+        file: File,
+        options?: { forceAi?: boolean }
+    ): Promise<ParseResumeResponse> {
+        if (file.size === 0) {
+            throw new Error('The selected file is empty.');
+        }
+        if (file.size > MAX_IMPORT_FILE_BYTES) {
+            throw new Error('File size exceeds the 5 MB limit. Please upload a smaller file.');
+        }
 
+        const contentBase64 = await fileToBase64(file);
+        const response = await apiClient.post<ApiResponse<ParseResumeResponse>>(
+            API_CONFIG.ENDPOINTS.RESUMES.PARSE,
+            {
+                fileName: file.name,
+                mimeType: file.type || undefined,
+                contentBase64,
+                ...(options?.forceAi ? { forceAi: true } : {}),
+            }
+        );
+
+        return response.data.data;
+    },
+
+    /**
+     * Parse raw pasted resume text without saving to DB yet.
+     */
+    async parseResumeText(
+        rawText: string,
+        fileName = 'pasted-resume.txt',
+        options?: { forceAi?: boolean }
+    ): Promise<ParseResumeResponse> {
+        const trimmed = rawText.trim();
+        if (!trimmed) {
+            throw new Error('Please paste your resume text before analyzing.');
+        }
+
+        const response = await apiClient.post<ApiResponse<ParseResumeResponse>>(
+            API_CONFIG.ENDPOINTS.RESUMES.PARSE,
+            {
+                fileName,
+                rawText: trimmed,
+                ...(options?.forceAi ? { forceAi: true } : {}),
+            }
+        );
+
+        return response.data.data;
+    },
+
+    /**
+     * Persist reviewed/confirmed parsed resume content to backend.
+     */
+    async importResume(payload: ImportResumeRequest): Promise<ResumeResponse> {
         const response = await apiClient.post<ApiResponse<ResumeResponse>>(
             API_CONFIG.ENDPOINTS.RESUMES.IMPORT,
-            formData,
-            {
-                headers: {
-                    'Content-Type': 'multipart/form-data',
-                },
-            }
+            payload
         );
 
         return response.data.data;

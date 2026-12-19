@@ -322,7 +322,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                                 <div className="text-sm">
                                     <div className="font-medium text-gray-900">PDF / DOCX Files</div>
                                     <div className="text-gray-600">
-                                        AI-powered parsing to extract resume content (may require manual review)
+                                        Layout-aware parsing to extract sections, contact details, and entries
                                     </div>
                                 </div>
                             </div>

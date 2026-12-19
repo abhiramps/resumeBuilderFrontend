@@ -10,6 +10,7 @@ import type {
     CreateResumeRequest,
     UpdateResumeRequest,
     ShareResumeRequest,
+    ImportResumeRequest,
 } from '../types/api.types';
 
 // Query keys
@@ -172,13 +173,13 @@ export const useExportResume = () => {
 };
 
 /**
- * Hook to import a resume
+ * Hook to import a parsed resume
  */
 export const useImportResume = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (file: File) => resumeService.importResume(file),
+        mutationFn: (payload: ImportResumeRequest) => resumeService.importResume(payload),
         onSuccess: () => {
             // Invalidate resume lists
             queryClient.invalidateQueries({ queryKey: RESUME_KEYS.lists() });
