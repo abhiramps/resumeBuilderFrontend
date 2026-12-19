@@ -57,6 +57,7 @@ export const API_CONFIG = {
       BULK_EXPORT: '/resumes/bulk-export',
 
       // Import
+      PARSE: '/resumes/parse',
       IMPORT: '/resumes/import',
     },
 

@@ -49,7 +49,7 @@ export const AdminPlansPage: React.FC = () => {
       priceYearly: 0,
       currency: 'USD',
       features: [],
-      limits: { maxResumes: 10, maxExportsPerMonth: 50, premiumTemplates: true },
+      limits: { maxResumes: 10, maxExportsPerMonth: 50, aiImports: 3, premiumTemplates: true },
       providerIds: {
         stripeMonthly: '',
         stripeYearly: '',
@@ -135,7 +135,24 @@ export const AdminPlansPage: React.FC = () => {
               ))}
             </ul>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 space-y-0.5">
+            <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 space-y-1">
+              <div className="flex items-center justify-between">
+                <span>Max Resumes:</span>
+                <span className="font-semibold text-slate-700">
+                  {plan.limits?.maxResumes === -1 ? 'Unlimited' : (plan.limits?.maxResumes ?? 'Default')}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>AI Resume Imports:</span>
+                <span className="font-semibold text-slate-700">
+                  {plan.limits?.aiImports === -1
+                    ? 'Unlimited'
+                    : (plan.limits?.aiImports ?? (plan.slug === 'free' ? 3 : plan.slug === 'pro' ? 50 : 'Default'))}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-3 pt-3 border-t border-slate-100 text-[11px] text-slate-500 space-y-0.5">
               <div className="flex items-center gap-1 font-semibold text-slate-700">
                 <CreditCard className="w-3 h-3" /> Gateway IDs
               </div>
@@ -293,7 +310,7 @@ export const AdminPlansPage: React.FC = () => {
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Max Resumes (-1 = unlimited)
@@ -328,6 +345,33 @@ export const AdminPlansPage: React.FC = () => {
                           limits: {
                             ...editingPlan.limits,
                             maxExportsPerMonth: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      AI Resume Imports (-1 = unlimited)
+                    </label>
+                    <input
+                      type="number"
+                      min={-1}
+                      value={
+                        editingPlan.limits?.aiImports ??
+                        (editingPlan.slug === 'free'
+                          ? 3
+                          : editingPlan.slug === 'pro'
+                            ? 50
+                            : -1)
+                      }
+                      onChange={(e) =>
+                        setEditingPlan({
+                          ...editingPlan,
+                          limits: {
+                            ...editingPlan.limits,
+                            aiImports: Number(e.target.value),
                           },
                         })
                       }
