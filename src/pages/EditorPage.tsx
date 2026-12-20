@@ -8,7 +8,7 @@
  */
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useResumeBackend } from '../contexts/ResumeBackendContext';
 import { useResumeContext } from '../contexts/ResumeContext';
 import { PDFExportProvider, usePDFExportContext } from '../contexts/PDFExportContext';
@@ -55,6 +55,8 @@ const EditorPageContent: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const justCreated = Boolean((location.state as { justCreated?: boolean } | null)?.justCreated);
 
   const {
     currentResume,
@@ -248,7 +250,10 @@ const EditorPageContent: React.FC = () => {
 
   const isExporting = isServerExporting || isPrintExporting;
   const syncedIdRef = useRef<string | null>(null);
-  const [freshLoadedId, setFreshLoadedId] = useState<string | null>(null);
+  const hydratedFromCreateRef = useRef<string | null>(null);
+  const [freshLoadedId, setFreshLoadedId] = useState<string | null>(() =>
+    justCreated && id && currentResume?.id === id ? id : null
+  );
   const lastTemplateRef = useRef(resume.template);
 
   // Sync template changes to backend
@@ -261,9 +266,22 @@ const EditorPageContent: React.FC = () => {
     }
   }, [resume.template, currentResume, id, updateResume]);
 
-  // Load resume on mount or route id change
+  // Load resume on mount or route id change (skip redundant GET when arriving fresh from Create wizard)
   useEffect(() => {
     if (!id) return;
+    if (hydratedFromCreateRef.current === id) return;
+
+    if (justCreated && currentResume?.id === id) {
+      hydratedFromCreateRef.current = id;
+      syncedIdRef.current = null;
+      setFreshLoadedId(id);
+      setActiveSectionId(null);
+      setActiveExperienceIndex(0);
+      // Clear history state so a manual browser reload fetches normally
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+      return;
+    }
+
     let active = true;
     syncedIdRef.current = null;
     setFreshLoadedId(null);
@@ -532,18 +550,69 @@ const EditorPageContent: React.FC = () => {
     }
 
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas">
+      <div className="h-screen flex flex-col bg-canvas text-ink overflow-hidden">
         <SEO title="Resume Editor" noindex />
-        <div className="text-center space-y-3">
-          <div className="animate-spin rounded-full h-10 w-10 border-2 border-accent border-t-transparent mx-auto" />
-          <p className="text-[14px] text-ink-muted">Loading resume…</p>
+        {/* Top Header Skeleton */}
+        <div className="h-16 bg-surface border-b border-border-ui px-4 sm:px-5 flex items-center justify-between flex-shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-control bg-canvas animate-pulse" />
+            <div className="space-y-1.5">
+              <div className="w-36 h-4 rounded bg-canvas animate-pulse" />
+              <div className="w-16 h-3 rounded bg-canvas animate-pulse" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="hidden lg:block w-24 h-10 rounded-control bg-canvas animate-pulse" />
+            <div className="hidden lg:block w-24 h-10 rounded-control bg-accent-soft/60 animate-pulse" />
+            <div className="w-28 h-10 rounded-control bg-accent/20 animate-pulse" />
+          </div>
+        </div>
+
+        {/* 2-Pane Workspace Skeleton */}
+        <div className="flex-1 flex min-h-0">
+          <div className="hidden lg:flex flex-col w-[460px] xl:w-[500px] bg-surface border-r border-border-ui p-5 space-y-4">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="h-10 rounded-control bg-accent-soft/60 animate-pulse" />
+              <div className="h-10 rounded-control bg-canvas animate-pulse" />
+              <div className="h-10 rounded-control bg-canvas animate-pulse" />
+            </div>
+            <div className="w-40 h-7 rounded bg-canvas animate-pulse mt-2" />
+            <div className="space-y-2.5">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="h-[54px] rounded-[12px] bg-canvas animate-pulse" />
+              ))}
+            </div>
+          </div>
+
+          <div className="flex-1 flex flex-col items-center justify-center p-6 gap-4">
+            <div className="w-full max-w-[520px] aspect-[210/296.5] max-h-[75vh] bg-surface rounded-[6px] border border-border-ui shadow-sm p-8 space-y-4 animate-pulse">
+              <div className="w-44 h-6 rounded bg-canvas mx-auto" />
+              <div className="w-32 h-3.5 rounded bg-canvas mx-auto" />
+              <div className="h-px bg-border-ui my-4" />
+              <div className="space-y-2">
+                <div className="w-28 h-3.5 rounded bg-canvas" />
+                <div className="w-full h-3 rounded bg-canvas" />
+                <div className="w-5/6 h-3 rounded bg-canvas" />
+              </div>
+              <div className="space-y-2 pt-3">
+                <div className="w-32 h-3.5 rounded bg-canvas" />
+                <div className="w-full h-3 rounded bg-canvas" />
+                <div className="w-11/12 h-3 rounded bg-canvas" />
+                <div className="w-4/5 h-3 rounded bg-canvas" />
+              </div>
+            </div>
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-border-ui text-[13px] font-medium text-ink-muted shadow-xs">
+              <span className="w-3.5 h-3.5 rounded-full border-2 border-accent border-t-transparent animate-spin" />
+              <span>Opening workspace…</span>
+            </div>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex flex-col bg-canvas text-ink print:h-auto print:overflow-visible print:bg-white print:block">
+    <div className="h-screen flex flex-col bg-canvas text-ink animate-editor-enter print:h-auto print:overflow-visible print:bg-white print:block">
       <SEO title={currentResume.title || 'Resume Editor'} noindex />
       <QuickStartTutorial
         resumeId={id}

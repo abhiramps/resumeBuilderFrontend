@@ -11,15 +11,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTemplates } from '../hooks/useTemplates';
 import { AppShell } from '../components/Layout/AppShell';
 import { Button } from '../components/UI/Button';
-import { Input } from '../components/UI/Input';
 import { Modal } from '../components/UI/Modal';
+import { CreateResumeWizardModal } from '../components/UI/CreateResumeWizardModal';
 import { ImportExportModal } from '../components/UI/ImportExportModal';
 import { ImportResumeModal } from '../components/UI/ImportResumeModal';
 import { EmailVerificationBanner } from '../components/UI/EmailVerificationBanner';
 import { LiveResumeThumbnail, getTemplateBackdropColor } from '../components/Templates/LiveResumeThumbnail';
 import { SEO } from '../components/common/SEO';
-import { defaultSections } from '../constants/defaultResume';
-import type { ResumeResponse, ResumeContent } from '../types/api.types';
+import type { ResumeResponse } from '../types/api.types';
 import {
   Plus,
   Upload,
@@ -42,15 +41,6 @@ import {
 
 type SortOption = 'recent' | 'oldest' | 'title';
 
-const ROLE_SUGGESTIONS = [
-  'Backend Engineer',
-  'Frontend Developer',
-  'Full-Stack Engineer',
-  'Product Manager',
-  'Data Analyst',
-  'DevOps Engineer',
-];
-
 function formatRelativeDate(dateStr?: string): string {
   if (!dateStr) return 'Recently';
   const date = new Date(dateStr);
@@ -72,39 +62,6 @@ function formatRelativeDate(dateStr?: string): string {
   });
 }
 
-function buildInitialContent(userFullName?: string, userEmail?: string): ResumeContent {
-  const initialContent: ResumeContent = {};
-  initialContent.personalInfo = {
-    fullName: userFullName?.trim() || 'Maya Nair',
-    email: userEmail?.trim() || 'you@example.com',
-    phone: '(555) 123-4567',
-    location: 'San Francisco, CA',
-    linkedin: 'https://linkedin.com/in/yourprofile',
-    github: 'https://github.com/yourhandle',
-    website: 'https://yourportfolio.com',
-  } as any;
-
-  defaultSections.forEach((section) => {
-    if (section.type === 'summary' && 'summary' in section.content) {
-      initialContent.summary = section.content.summary;
-    } else if (section.type === 'experience' && 'experiences' in section.content) {
-      initialContent.experience = section.content.experiences;
-    } else if (section.type === 'education' && 'education' in section.content) {
-      initialContent.education = section.content.education;
-    } else if (section.type === 'skills' && 'skills' in section.content) {
-      initialContent.skills = section.content.skills;
-    } else if (section.type === 'projects' && 'projects' in section.content) {
-      initialContent.projects = section.content.projects;
-    } else if (section.type === 'certifications' && 'certifications' in section.content) {
-      initialContent.certifications = section.content.certifications;
-    } else if (section.type === 'additional-info' && 'additionalInfo' in section.content) {
-      initialContent.additionalInfo = section.content.additionalInfo;
-    }
-  });
-
-  return initialContent;
-}
-
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, isEmailVerified } = useAuth();
@@ -114,7 +71,6 @@ export const DashboardPage: React.FC = () => {
     isLoading,
     error,
     listResumes,
-    createResume,
     deleteResume,
     duplicateResume,
   } = useResumeBackend();
@@ -130,8 +86,6 @@ export const DashboardPage: React.FC = () => {
 
   // Modals
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newResumeTitle, setNewResumeTitle] = useState('Backend Engineer');
-  const [isCreating, setIsCreating] = useState(false);
   const [resumeToDelete, setResumeToDelete] = useState<ResumeResponse | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showImportExportModal, setShowImportExportModal] = useState(false);
@@ -217,32 +171,10 @@ export const DashboardPage: React.FC = () => {
     return filtered;
   }, [resumes, searchQuery, sortBy, templateNameMap]);
 
-  const openCreateDialog = () => {
-    const existingLower = new Set(resumes.map((r) => r.title.toLowerCase()));
-    const suggestion =
-      ROLE_SUGGESTIONS.find((role) => !existingLower.has(role.toLowerCase())) ||
-      `Software Engineer ${resumes.length + 1}`;
-    setNewResumeTitle(suggestion);
-    setShowCreateModal(true);
-  };
+  const existingTitles = useMemo(() => resumes.map((r) => r.title), [resumes]);
 
-  const handleConfirmCreate = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const title = newResumeTitle.trim() || 'Backend Engineer';
-    setIsCreating(true);
-    try {
-      const created = await createResume({
-        title,
-        templateId: 'professional',
-        content: buildInitialContent(user?.fullName, user?.email),
-      });
-      setShowCreateModal(false);
-      navigate(`/editor/${created.id}`);
-    } catch (err) {
-      console.error('Failed to create resume:', err);
-    } finally {
-      setIsCreating(false);
-    }
+  const openCreateDialog = () => {
+    setShowCreateModal(true);
   };
 
   const handleDuplicateResume = async (id: string) => {
@@ -853,52 +785,21 @@ export const DashboardPage: React.FC = () => {
         </>
       )}
 
-      {/* New Resume Role-Based Naming Modal */}
-      <Modal
+      {/* Fast 2-Step Skippable Create Resume Wizard */}
+      <CreateResumeWizardModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
-        title="New resume"
-        size="sm"
-      >
-        <form onSubmit={handleConfirmCreate} className="space-y-4">
-          <Input
-            label="Resume title"
-            value={newResumeTitle}
-            onChange={(e) => setNewResumeTitle(e.target.value)}
-            placeholder="e.g., Backend Engineer"
-            helperText="Name resumes by target role so they stay easy to tell apart."
-            autoFocus
-            required
-          />
-
-          <div className="flex flex-wrap gap-1.5">
-            {ROLE_SUGGESTIONS.slice(0, 4).map((role) => (
-              <button
-                key={role}
-                type="button"
-                onClick={() => setNewResumeTitle(role)}
-                className="px-2.5 py-1 rounded-control text-[12px] font-medium bg-canvas border border-border-ui text-ink-muted hover:text-ink hover:border-border-ui-strong transition-colors"
-              >
-                {role}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex justify-end gap-2.5 pt-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setShowCreateModal(false)}
-              disabled={isCreating}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" loading={isCreating}>
-              Create resume
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        existingTitles={existingTitles}
+        onSwitchToImport={() => {
+          setShowCreateModal(false);
+          setShowImportResumeModal(true);
+        }}
+        onCreated={(createdId) =>
+          navigate(`/editor/${createdId}?tab=edit`, {
+            state: { justCreated: true },
+          })
+        }
+      />
 
       {/* Delete Resume Confirmation Modal */}
       <Modal

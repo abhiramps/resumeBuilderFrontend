@@ -494,3 +494,25 @@
 .preview-section-pulse {
   animation: previewSectionPulse 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+/* Seamless Editor Workspace Entrance */
+@keyframes editorEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-editor-enter {
+  animation: editorEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-editor-enter {
+    animation: none !important;
+  }
+}

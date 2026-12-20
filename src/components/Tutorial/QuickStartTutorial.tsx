@@ -220,7 +220,7 @@ export const QuickStartTutorial: React.FC<QuickStartTutorialProps> = ({
         setCurrentStep(0);
         setInternalVisible(true);
         markTutorialShownForResume(resumeId);
-      }, 450);
+      }, 650);
       return () => clearTimeout(timer);
     }
   }, [forceShow, resumeId, isNewResume, wasTutorialShownForResume, markTutorialShownForResume]);
