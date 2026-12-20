@@ -17,6 +17,10 @@ export interface PreviewContainerProps {
   /** Show inline Direct edit button in the preview bar (used on mobile) */
   showInlineDirectEditToggle?: boolean;
   onFocusSection?: (sectionTarget: string) => void;
+  /** Currently active section being edited ('personal-info' | section.id | null) for scroll & highlight */
+  activeSectionId?: string | null;
+  /** True when the preview pane becomes visible (e.g. switching to Preview tab on mobile) */
+  isVisible?: boolean;
   /** Optional callback whenever computed page count changes */
   onPageCountChange?: (count: number) => void;
 }
@@ -42,6 +46,8 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   onToggleDirectEdit,
   showInlineDirectEditToggle = false,
   onFocusSection,
+  activeSectionId = null,
+  isVisible = true,
   onPageCountChange,
 }) => {
   const { resume } = useResumeContext();
@@ -106,12 +112,106 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
     return () => observer.disconnect();
   }, [computeAutoFit]);
 
+  const lastScrolledTargetRef = useRef<string | null>(null);
+
   // Ensure initial scroll starts cleanly at top so candidate name is never clipped
   useEffect(() => {
+    lastScrolledTargetRef.current = null;
     if (viewportRef.current) {
       viewportRef.current.scrollTop = 0;
     }
   }, [resume.id]);
+
+  // Smoothly scroll & briefly pulse when the user selects a section (or switches to Preview on mobile),
+  // while keeping the subtle active highlight intact across live edits without re-scrolling on keystrokes.
+  useEffect(() => {
+    const root = previewRef.current;
+    const viewport = viewportRef.current;
+    if (!root) return;
+
+    root
+      .querySelectorAll(".preview-section-active, .preview-section-pulse")
+      .forEach((node) => {
+        node.classList.remove("preview-section-active", "preview-section-pulse");
+      });
+
+    if (!activeSectionId) {
+      lastScrolledTargetRef.current = null;
+      return;
+    }
+
+    const scrollKey = `${activeSectionId}::${isVisible ? "visible" : "split"}`;
+    const shouldScrollAndPulse = lastScrolledTargetRef.current !== scrollKey;
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    let rafId = 0;
+    let pulseTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    rafId = requestAnimationFrame(() => {
+      const currentRoot = previewRef.current;
+      if (!currentRoot) return;
+
+      let matches: HTMLElement[] = [];
+      if (activeSectionId === "personal-info") {
+        const headerEl = currentRoot.querySelector("header") as HTMLElement | null;
+        if (headerEl) matches = [headerEl];
+      } else {
+        const safeId =
+          typeof CSS !== "undefined" && typeof CSS.escape === "function"
+            ? CSS.escape(activeSectionId)
+            : activeSectionId.replace(/"/g, '\\"');
+        matches = Array.from(
+          currentRoot.querySelectorAll(`[data-section-id="${safeId}"]`)
+        ) as HTMLElement[];
+      }
+
+      if (matches.length === 0) return;
+
+      matches.forEach((el) => {
+        el.classList.add("preview-section-active");
+        if (shouldScrollAndPulse && !prefersReducedMotion) {
+          void el.offsetWidth;
+          el.classList.add("preview-section-pulse");
+        }
+      });
+
+      if (shouldScrollAndPulse && viewport && viewport.clientHeight > 0) {
+        lastScrolledTargetRef.current = scrollKey;
+        if (activeSectionId === "personal-info") {
+          viewport.scrollTo({
+            top: 0,
+            behavior: prefersReducedMotion ? "auto" : "smooth",
+          });
+        } else {
+          const firstEl = matches[0];
+          const viewportRect = viewport.getBoundingClientRect();
+          const targetRect = firstEl.getBoundingClientRect();
+          const topInset = Math.min(72, viewportRect.height * 0.14);
+          const desiredTop =
+            viewport.scrollTop + (targetRect.top - viewportRect.top) - topInset;
+
+          viewport.scrollTo({
+            top: Math.max(0, desiredTop),
+            behavior: prefersReducedMotion ? "auto" : "smooth",
+          });
+        }
+      }
+
+      if (shouldScrollAndPulse && !prefersReducedMotion) {
+        pulseTimeoutId = setTimeout(() => {
+          matches.forEach((el) => el.classList.remove("preview-section-pulse"));
+        }, 1250);
+      }
+    });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (pulseTimeoutId) clearTimeout(pulseTimeoutId);
+    };
+  }, [activeSectionId, isVisible, paginatedResumes, previewRef]);
 
   const effectiveZoom = isAutoFit ? autoFitZoom : zoom;
   const scale = effectiveZoom / 100;

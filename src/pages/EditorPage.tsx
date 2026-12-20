@@ -42,6 +42,7 @@ import {
   Sparkles,
   Check,
   ChevronDown,
+  HelpCircle,
 } from 'lucide-react';
 import { QuickStartTutorial } from '../components/Tutorial';
 import { SEO } from '../components/common/SEO';
@@ -67,11 +68,19 @@ const EditorPageContent: React.FC = () => {
   } = useResumeBackend();
   const { resume, dispatch, atsValidation, canUndo, canRedo, undo, redo } = useResumeContext();
 
-  // Resolve initial mode from ?tab= query param (e.g. Review ATS -> ?tab=ats)
+  // Resolve initial mode:
+  // - Explicit ?tab= query param always wins (e.g., Continue editing -> ?tab=edit, Review ATS -> ?tab=ats)
+  // - Otherwise, mobile (< 1024px) opens on Preview by default; desktop opens on Edit
   const initialTabParam = searchParams.get('tab') as EditorMode | null;
-  const [activeMode, setActiveMode] = useState<EditorMode>(
-    initialTabParam && VALID_MODES.includes(initialTabParam) ? initialTabParam : 'edit'
-  );
+  const [activeMode, setActiveMode] = useState<EditorMode>(() => {
+    if (initialTabParam && VALID_MODES.includes(initialTabParam)) {
+      return initialTabParam;
+    }
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      return 'preview';
+    }
+    return 'edit';
+  });
 
   // Lifted Editor state so switching tabs preserves active section, entry index, and scroll
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
@@ -96,6 +105,7 @@ const EditorPageContent: React.FC = () => {
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showDataModal, setShowDataModal] = useState(false);
+  const [showTour, setShowTour] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
@@ -105,13 +115,24 @@ const EditorPageContent: React.FC = () => {
   const undoShortcut = isMac ? '⌘Z' : 'Ctrl+Z';
   const redoShortcut = isMac ? '⌘⇧Z' : 'Ctrl+Shift+Z';
 
-  // Sync URL ?tab= param if navigated directly
+  // Sync URL ?tab= and ?tour= params if navigated directly
   useEffect(() => {
     const tabParam = searchParams.get('tab') as EditorMode | null;
+    const tourParam = searchParams.get('tour');
+    let changed = false;
+    const nextParams = new URLSearchParams(searchParams);
+
     if (tabParam && VALID_MODES.includes(tabParam)) {
       setActiveMode(tabParam);
-      const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('tab');
+      changed = true;
+    }
+    if (tourParam === '1' || tourParam === 'true') {
+      setShowTour(true);
+      nextParams.delete('tour');
+      changed = true;
+    }
+    if (changed) {
       setSearchParams(nextParams, { replace: true });
     }
   }, [searchParams, setSearchParams]);
@@ -524,7 +545,12 @@ const EditorPageContent: React.FC = () => {
   return (
     <div className="h-screen flex flex-col bg-canvas text-ink print:h-auto print:overflow-visible print:bg-white print:block">
       <SEO title={currentResume.title || 'Resume Editor'} noindex />
-      <QuickStartTutorial resumeId={id} isNewResume={isNewResume} />
+      <QuickStartTutorial
+        resumeId={id}
+        isNewResume={isNewResume}
+        open={showTour}
+        onClose={() => setShowTour(false)}
+      />
 
       {/* Unified Top Editor Header (matches Web-* & Mobile-* Editor frames) */}
       <header className="bg-surface border-b border-border-ui px-3 sm:px-5 h-16 flex items-center justify-between gap-3 print:hidden sticky top-0 z-30 flex-shrink-0">
@@ -613,6 +639,7 @@ const EditorPageContent: React.FC = () => {
           {/* Desktop Direct Edit Toggle */}
           <button
             type="button"
+            data-tutorial="direct-edit"
             onClick={() => setDirectEditEnabled((prev) => !prev)}
             aria-pressed={directEditEnabled}
             className={`hidden lg:inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-control text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
@@ -626,10 +653,11 @@ const EditorPageContent: React.FC = () => {
             <span>Direct edit</span>
           </button>
 
-          {/* Document Overflow Menu (Mobile Undo/Redo + Templates + Versions + Share + JSON) */}
+          {/* Document Overflow Menu (Mobile Undo/Redo + Templates + Versions + Share + JSON + Quick tour) */}
           <div className="relative" ref={moreMenuRef}>
             <button
               type="button"
+              data-tutorial="document-menu"
               onClick={() => setShowMoreMenu((prev) => !prev)}
               aria-label="Document menu"
               aria-expanded={showMoreMenu}
@@ -711,6 +739,18 @@ const EditorPageContent: React.FC = () => {
                 >
                   <Database className="w-4 h-4 text-ink-muted" />
                   <span>Import / Export JSON</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setActiveSectionId(null);
+                    setShowTour(true);
+                  }}
+                  className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5 border-t border-border-ui mt-1 pt-2.5"
+                >
+                  <HelpCircle className="w-4 h-4 text-accent" />
+                  <span>Quick tour</span>
                 </button>
               </div>
             )}
@@ -811,7 +851,13 @@ const EditorPageContent: React.FC = () => {
                 <button
                   key={mode}
                   type="button"
-                  data-tutorial={mode === 'design' ? 'layout-controls' : undefined}
+                  data-tutorial={
+                    mode === 'design'
+                      ? 'design-tab'
+                      : mode === 'ats'
+                      ? 'ats-tab'
+                      : 'edit-tab'
+                  }
                   onClick={() => setActiveMode(mode)}
                   aria-pressed={desktopActiveMode === mode}
                   className={`min-h-[42px] rounded-control text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
@@ -865,6 +911,7 @@ const EditorPageContent: React.FC = () => {
 
         {/* Right Live Preview Pane (Always visible on desktop; visible on mobile when Preview tab selected or when printing) */}
         <main
+          data-tutorial="live-preview"
           className={`${
             activeMode === 'preview' ? 'flex' : 'hidden lg:flex'
           } flex-1 min-w-0 min-h-0 bg-canvas flex-col print:block print:bg-white print:overflow-visible`}
@@ -877,6 +924,8 @@ const EditorPageContent: React.FC = () => {
             onToggleDirectEdit={() => setDirectEditEnabled((prev) => !prev)}
             showInlineDirectEditToggle={true}
             onFocusSection={handleJumpToSection}
+            activeSectionId={activeSectionId}
+            isVisible={activeMode === 'preview'}
           />
         </main>
       </div>
@@ -899,6 +948,15 @@ const EditorPageContent: React.FC = () => {
             <button
               key={mode}
               type="button"
+              data-tutorial={
+                mode === 'edit'
+                  ? 'edit-tab'
+                  : mode === 'preview'
+                  ? 'preview-tab'
+                  : mode === 'design'
+                  ? 'design-tab-mobile'
+                  : 'ats-tab-mobile'
+              }
               onClick={() => setActiveMode(mode)}
               aria-current={isActive ? 'page' : undefined}
               className={`relative flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${

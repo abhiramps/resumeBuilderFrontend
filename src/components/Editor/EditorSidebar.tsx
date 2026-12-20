@@ -290,6 +290,13 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
     };
   }, []);
 
+  // Always remember the last selected section (including Personal details) when returning to outline
+  useEffect(() => {
+    if (activeSectionId) {
+      setLastHighlightedId(activeSectionId);
+    }
+  }, [activeSectionId]);
+
   // Resolve external focus requests (e.g. from ATS Fix link or Direct Edit click)
   useEffect(() => {
     if (!focusSectionRequest?.target) return;
@@ -303,6 +310,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
       normalized.includes('personal') ||
       normalized.includes('contact')
     ) {
+      setLastHighlightedId('personal-info');
       onSelectSection('personal-info');
       return;
     }
@@ -567,7 +575,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
       >
         {activeSectionId === null ? (
           /* Resume Outline Home (matches Web-Sections & Mobile-Sections) */
-          <div className="space-y-3">
+          <div className="space-y-3" data-tutorial="resume-outline">
             <h2 className="text-[24px] font-bold tracking-tight text-ink mb-4">
               Resume outline
             </h2>
@@ -575,8 +583,15 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
             {/* Pinned Personal Details row */}
             <button
               type="button"
-              onClick={() => onSelectSection('personal-info')}
-              className="w-full flex items-center gap-2 px-3 min-h-[54px] rounded-[12px] bg-canvas hover:bg-[#ECEFF7] text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              onClick={() => {
+                setLastHighlightedId('personal-info');
+                onSelectSection('personal-info');
+              }}
+              className={`w-full flex items-center gap-2 px-3 min-h-[54px] rounded-[12px] text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                lastHighlightedId === 'personal-info'
+                  ? 'bg-accent-soft'
+                  : 'bg-canvas hover:bg-[#ECEFF7]'
+              }`}
             >
               <span className="w-8 h-10 -ml-1 flex items-center justify-center text-ink-muted/60">
                 <GripVertical className="w-4 h-4" />

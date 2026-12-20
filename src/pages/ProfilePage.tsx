@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useResumeBackend } from '../contexts/ResumeBackendContext';
 import { AppShell } from '../components/Layout/AppShell';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
@@ -18,6 +19,7 @@ import { Check } from 'lucide-react';
 export const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { resumes } = useResumeBackend();
   const { replayTutorial } = useReplayTutorial();
 
   const [formData, setFormData] = useState({
@@ -121,7 +123,16 @@ export const ProfilePage: React.FC = () => {
                 fullWidth
                 onClick={() => {
                   replayTutorial();
-                  navigate('/dashboard');
+                  if (resumes.length > 0) {
+                    const latest = [...resumes].sort(
+                      (a, b) =>
+                        new Date(b.updatedAt || b.createdAt).getTime() -
+                        new Date(a.updatedAt || a.createdAt).getTime()
+                    )[0];
+                    navigate(`/editor/${latest.id}?tab=edit&tour=1`);
+                  } else {
+                    navigate('/dashboard?tour=1');
+                  }
                 }}
               >
                 Replay tour

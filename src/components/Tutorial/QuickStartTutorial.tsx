@@ -1,513 +1,602 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { X, ChevronRight, ChevronLeft, Check } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  X,
+  ArrowRight,
+  ArrowLeft,
+  Check,
+  Sparkles,
+  ListOrdered,
+  Eye,
+  MousePointerClick,
+  Palette,
+  LayoutGrid,
+  ShieldCheck,
+  Download,
+} from 'lucide-react';
 import { Button } from '../UI/Button';
 
-/**
- * Tutorial step configuration
- */
 interface TutorialStep {
-    id: number;
-    title: string;
-    description: string;
-    targetSelector?: string;
-    position?: 'top' | 'bottom' | 'left' | 'right' | 'center';
-    action?: string;
+  id: string;
+  title: string;
+  description: string;
+  tip?: string;
+  /** Ordered list of candidate selectors — first visible element (width & height > 0) wins */
+  targetSelectors?: string[];
+  preferredPosition?: 'top' | 'bottom' | 'left' | 'right' | 'center';
+  icon: React.ComponentType<{ className?: string }>;
 }
 
-/**
- * Tutorial steps configuration
- */
 const TUTORIAL_STEPS: TutorialStep[] = [
-    {
-        id: 1,
-        title: 'Welcome to Resume Builder',
-        description: 'Let\'s take a quick tour to help you create your perfect resume in minutes.',
-        position: 'center',
-    },
-    {
-        id: 2,
-        title: 'Choose a Template',
-        description: 'Start by selecting a professional template that matches your style. You can change it anytime.',
-        targetSelector: '[data-tutorial="template-selector"]',
-        position: 'right',
-        action: 'Click on any template to select it',
-    },
-    {
-        id: 3,
-        title: 'Fill Personal Information',
-        description: 'Add your contact details and professional title. This information appears at the top of your resume.',
-        targetSelector: '[data-tutorial="personal-info"]',
-        position: 'right',
-        action: 'Fill in your name, email, and phone number',
-    },
-    {
-        id: 4,
-        title: 'Add Work Experience',
-        description: 'Showcase your professional experience. Add job titles, companies, dates, and key achievements.',
-        targetSelector: '[data-tutorial="work-experience"]',
-        position: 'right',
-        action: 'Click "Add Experience" to get started',
-    },
-    {
-        id: 5,
-        title: 'Customize Layout',
-        description: 'Adjust margins, spacing, fonts, and colors to make your resume stand out while staying ATS-friendly.',
-        targetSelector: '[data-tutorial="layout-controls"]',
-        position: 'left',
-        action: 'Try adjusting the layout settings',
-    },
-    {
-        id: 6,
-        title: 'Export Your Resume',
-        description: 'When you\'re ready, export your resume as a PDF. Your work is automatically saved as you go.',
-        targetSelector: '[data-tutorial="export-button"]',
-        position: 'bottom',
-        action: 'Click "Export PDF" when ready',
-    },
+  {
+    id: 'welcome',
+    title: 'Welcome to ResumeBuildr',
+    description:
+      'Take a quick 60-second walkthrough of the workspace so you can build, polish, and export an ATS-friendly resume effortlessly.',
+    tip: 'Use arrow keys or click Next to step through — you can skip or replay anytime.',
+    preferredPosition: 'center',
+    icon: Sparkles,
+  },
+  {
+    id: 'outline',
+    title: 'Edit one section at a time',
+    description:
+      'Start from your Resume outline. Tap any section to edit without scrolling past unrelated fields, drag or use arrow keys to reorder, and use the ⋯ menu to hide, move, or remove with Undo.',
+    tip: 'Use "Next section →" at the bottom of each form to step straight through your resume.',
+    targetSelectors: ['[data-tutorial="resume-outline"]', '[data-tutorial="edit-tab"]'],
+    preferredPosition: 'right',
+    icon: ListOrdered,
+  },
+  {
+    id: 'live-preview',
+    title: 'Live A4 preview that follows you',
+    description:
+      'Every edit updates immediately on exact A4 paper. Clicking any section automatically scrolls and highlights it in the preview so you always know where you are.',
+    tip: 'Use "− Fit +" to zoom or jump between pages on multi-page resumes.',
+    targetSelectors: ['[data-tutorial="live-preview"]', '[data-tutorial="preview-tab"]'],
+    preferredPosition: 'left',
+    icon: Eye,
+  },
+  {
+    id: 'direct-edit',
+    title: 'Edit text directly on the page',
+    description:
+      'Turn on Direct edit to click any heading, role, or bullet right on the resume canvas and edit in place—synced live with your forms.',
+    tip: 'Toggle Direct edit off anytime for clean read-only review.',
+    targetSelectors: ['[data-tutorial="direct-edit"]', '[data-tutorial="preview-tab"]'],
+    preferredPosition: 'bottom',
+    icon: MousePointerClick,
+  },
+  {
+    id: 'design',
+    title: 'Dial in layout & margins',
+    description:
+      'Open Design to adjust typeface, text size, line spacing, and page margins with presets or the precision range adjuster—plus advanced typography and color controls.',
+    tip: 'Unlink margins if you want independent top, right, bottom, and left spacing.',
+    targetSelectors: ['[data-tutorial="design-tab"]', '[data-tutorial="design-tab-mobile"]'],
+    preferredPosition: 'right',
+    icon: Palette,
+  },
+  {
+    id: 'templates',
+    title: 'Compare templates with your content',
+    description:
+      'Preview Professional, Classic, Modern, Minimal, Academic, and Technical layouts rendered with your actual resume—and check page count before applying.',
+    tip: 'Switching templates never deletes or alters your resume text.',
+    targetSelectors: ['[data-tutorial="template-selector"]', '[data-tutorial="document-menu"]'],
+    preferredPosition: 'bottom',
+    icon: LayoutGrid,
+  },
+  {
+    id: 'ats-check',
+    title: 'Check ATS readiness with one-click Fix',
+    description:
+      'ATS check separates basic contact details from formatting rules, explains each check plainly, and links Fix → straight to the exact field that needs attention.',
+    tip: 'Always review ATS check before sending a tailored application.',
+    targetSelectors: ['[data-tutorial="ats-tab"]', '[data-tutorial="ats-tab-mobile"]'],
+    preferredPosition: 'right',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'export-and-more',
+    title: 'Autosave, Versions, Share & Export PDF',
+    description:
+      'Changes autosave automatically with local draft protection. Open the ⋯ menu for Version snapshots, Shareable recruiter links, and JSON backup—or click Export PDF to download.',
+    tip: 'Exported PDFs match your live preview margin for margin, with zero watermarks.',
+    targetSelectors: ['[data-tutorial="export-button"]'],
+    preferredPosition: 'bottom',
+    icon: Download,
+  },
 ];
 
-/**
- * Local storage key for tutorial completion status
- */
 const TUTORIAL_STORAGE_KEY = 'resumeBuilder_tutorialCompleted';
 const TUTORIAL_SKIP_KEY = 'resumeBuilder_tutorialSkipped';
 const TUTORIAL_SHOWN_RESUMES_KEY = 'resumeBuilder_tutorialShownResumes';
+export const TUTORIAL_FORCE_ONCE_KEY = 'resumeBuilder_forceTourOnce';
 
-interface QuickStartTutorialProps {
-    /** Callback when tutorial is completed */
-    onComplete?: () => void;
-    /** Callback when tutorial is skipped */
-    onSkip?: () => void;
-    /** Force show tutorial even if completed */
-    forceShow?: boolean;
-    /** Resume ID to track if tutorial was shown for this resume */
-    resumeId?: string;
-    /** Whether this is a newly created resume */
-    isNewResume?: boolean;
+export interface QuickStartTutorialProps {
+  onComplete?: () => void;
+  onSkip?: () => void;
+  /** Controlled open trigger (e.g., from Editor ⋯ menu -> Quick tour) */
+  open?: boolean;
+  onClose?: () => void;
+  /** Force show tutorial even if completed */
+  forceShow?: boolean;
+  resumeId?: string;
+  isNewResume?: boolean;
 }
 
-/**
- * Interactive Quick Start Tutorial Component
- * 
- * Provides step-by-step walkthrough for new users with:
- * - Interactive overlays highlighting UI elements
- * - Step indicators showing progress
- * - Skip and replay options
- * - Persistent completion tracking
- */
+function findFirstVisibleTarget(selectors?: string[]): HTMLElement | null {
+  if (!selectors || selectors.length === 0) return null;
+  for (const selector of selectors) {
+    const candidates = Array.from(document.querySelectorAll(selector)) as HTMLElement[];
+    for (const el of candidates) {
+      const rect = el.getBoundingClientRect();
+      const style = window.getComputedStyle(el);
+      if (
+        rect.width > 0 &&
+        rect.height > 0 &&
+        style.display !== 'none' &&
+        style.visibility !== 'hidden'
+      ) {
+        return el;
+      }
+    }
+  }
+  return null;
+}
+
 export const QuickStartTutorial: React.FC<QuickStartTutorialProps> = ({
-    onComplete,
-    onSkip,
-    forceShow = false,
-    resumeId,
-    isNewResume = false,
+  onComplete,
+  onSkip,
+  open,
+  onClose,
+  forceShow = false,
+  resumeId,
+  isNewResume = false,
 }) => {
-    const [isVisible, setIsVisible] = useState(false);
-    const [currentStep, setCurrentStep] = useState(0);
-    const [highlightPosition, setHighlightPosition] = useState<DOMRect | null>(null);
-    const [dontShowAgain, setDontShowAgain] = useState(false);
+  const [internalVisible, setInternalVisible] = useState(false);
+  const [currentStep, setCurrentStep] = useState(0);
+  const [highlightRect, setHighlightRect] = useState<DOMRect | null>(null);
+  const [dontShowAgain, setDontShowAgain] = useState(false);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [cardSize, setCardSize] = useState({ width: 392, height: 310 });
 
-    /**
-     * Check if tutorial was already shown for this resume
-     */
-    const wasTutorialShownForResume = useCallback((id: string): boolean => {
-        try {
-            const shownResumes = localStorage.getItem(TUTORIAL_SHOWN_RESUMES_KEY);
-            if (!shownResumes) return false;
-            const resumeIds = JSON.parse(shownResumes) as string[];
-            return resumeIds.includes(id);
-        } catch (error) {
-            console.error('Error checking tutorial status:', error);
-            return false;
-        }
-    }, []);
+  const isControlled = open !== undefined;
+  const isVisible = isControlled ? open || internalVisible : internalVisible;
 
-    /**
-     * Mark tutorial as shown for this resume
-     */
-    const markTutorialShownForResume = useCallback((id: string) => {
-        try {
-            const shownResumes = localStorage.getItem(TUTORIAL_SHOWN_RESUMES_KEY);
-            const resumeIds = shownResumes ? JSON.parse(shownResumes) as string[] : [];
-            if (!resumeIds.includes(id)) {
-                resumeIds.push(id);
-                localStorage.setItem(TUTORIAL_SHOWN_RESUMES_KEY, JSON.stringify(resumeIds));
-            }
-        } catch (error) {
-            console.error('Error marking tutorial as shown:', error);
-        }
-    }, []);
+  const wasTutorialShownForResume = useCallback((id: string): boolean => {
+    try {
+      const raw = localStorage.getItem(TUTORIAL_SHOWN_RESUMES_KEY);
+      if (!raw) return false;
+      const ids = JSON.parse(raw) as string[];
+      return ids.includes(id);
+    } catch {
+      return false;
+    }
+  }, []);
 
-    /**
-     * Check if tutorial should be shown
-     */
-    useEffect(() => {
-        const hasCompletedGlobally = localStorage.getItem(TUTORIAL_STORAGE_KEY) === 'true';
-        const hasSkippedGlobally = localStorage.getItem(TUTORIAL_SKIP_KEY) === 'true';
+  const markTutorialShownForResume = useCallback((id: string) => {
+    try {
+      const raw = localStorage.getItem(TUTORIAL_SHOWN_RESUMES_KEY);
+      const ids = raw ? (JSON.parse(raw) as string[]) : [];
+      if (!ids.includes(id)) {
+        ids.push(id);
+        localStorage.setItem(TUTORIAL_SHOWN_RESUMES_KEY, JSON.stringify(ids));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
-        // Don't show if user has globally disabled it
-        if (hasCompletedGlobally || hasSkippedGlobally) {
-            return;
-        }
+  // Reset to step 0 whenever opened programmatically
+  useEffect(() => {
+    if (open) {
+      setCurrentStep(0);
+    }
+  }, [open]);
 
-        // Show if forced
-        if (forceShow) {
-            setTimeout(() => setIsVisible(true), 500);
-            return;
-        }
+  // Auto-launch logic (forceOnce flag from Replay Tour, forceShow, or brand-new resume)
+  useEffect(() => {
+    const forceOnce = localStorage.getItem(TUTORIAL_FORCE_ONCE_KEY) === 'true';
+    if (forceOnce) {
+      localStorage.removeItem(TUTORIAL_FORCE_ONCE_KEY);
+      setCurrentStep(0);
+      const timer = setTimeout(() => setInternalVisible(true), 350);
+      return () => clearTimeout(timer);
+    }
 
-        // Show only for new resumes that haven't seen the tutorial yet
-        if (isNewResume && resumeId && !wasTutorialShownForResume(resumeId)) {
-            setTimeout(() => {
-                setIsVisible(true);
-                markTutorialShownForResume(resumeId);
-            }, 500);
-        }
-    }, [forceShow, resumeId, isNewResume, wasTutorialShownForResume, markTutorialShownForResume]);
+    if (forceShow) {
+      setCurrentStep(0);
+      const timer = setTimeout(() => setInternalVisible(true), 350);
+      return () => clearTimeout(timer);
+    }
 
-    /**
-     * Update target element and highlight position when step changes
-     */
-    useEffect(() => {
-        if (!isVisible) return;
+    const hasCompletedGlobally = localStorage.getItem(TUTORIAL_STORAGE_KEY) === 'true';
+    const hasSkippedGlobally = localStorage.getItem(TUTORIAL_SKIP_KEY) === 'true';
+    if (hasCompletedGlobally || hasSkippedGlobally) return;
 
-        const step = TUTORIAL_STEPS[currentStep];
+    if (isNewResume && resumeId && !wasTutorialShownForResume(resumeId)) {
+      const timer = setTimeout(() => {
+        setCurrentStep(0);
+        setInternalVisible(true);
+        markTutorialShownForResume(resumeId);
+      }, 450);
+      return () => clearTimeout(timer);
+    }
+  }, [forceShow, resumeId, isNewResume, wasTutorialShownForResume, markTutorialShownForResume]);
 
-        if (step.targetSelector) {
-            const element = document.querySelector(step.targetSelector) as HTMLElement | null;
+  // Measure target rect & stay locked on resize/scroll
+  const updateTargetRect = useCallback(() => {
+    if (!isVisible) return;
+    const step = TUTORIAL_STEPS[currentStep];
+    const targetEl = findFirstVisibleTarget(step.targetSelectors);
 
-            if (element) {
-                const rect = element.getBoundingClientRect();
-                if (rect.width > 0 && rect.height > 0) {
-                    setHighlightPosition(rect);
-                    // Scroll element into view
-                    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                } else {
-                    setHighlightPosition(null);
-                }
-            } else {
-                setHighlightPosition(null);
-            }
-        } else {
-            setHighlightPosition(null);
-        }
-    }, [currentStep, isVisible]);
+    if (!targetEl) {
+      setHighlightRect(null);
+      return;
+    }
 
-    /**
-     * Handle next step
-     */
-    const handleNext = useCallback(() => {
-        if (currentStep < TUTORIAL_STEPS.length - 1) {
-            setCurrentStep(prev => prev + 1);
-        } else {
-            handleComplete();
-        }
-    }, [currentStep]);
+    const rect = targetEl.getBoundingClientRect();
+    // Clamp spotlight rect inside viewport so oversized containers (like live preview) look clean
+    const pad = 6;
+    const clampedLeft = Math.max(pad, rect.left);
+    const clampedTop = Math.max(pad, rect.top);
+    const clampedRight = Math.min(window.innerWidth - pad, rect.right);
+    const clampedBottom = Math.min(window.innerHeight - pad, rect.bottom);
 
-    /**
-     * Handle previous step
-     */
-    const handlePrevious = useCallback(() => {
-        if (currentStep > 0) {
-            setCurrentStep(prev => prev - 1);
-        }
-    }, [currentStep]);
+    if (clampedRight - clampedLeft > 8 && clampedBottom - clampedTop > 8) {
+      setHighlightRect(
+        new DOMRect(
+          clampedLeft,
+          clampedTop,
+          clampedRight - clampedLeft,
+          clampedBottom - clampedTop
+        )
+      );
+    } else {
+      setHighlightRect(null);
+    }
+  }, [currentStep, isVisible]);
 
-    /**
-     * Handle tutorial completion
-     */
-    const handleComplete = useCallback(() => {
-        if (dontShowAgain) {
-            localStorage.setItem(TUTORIAL_STORAGE_KEY, 'true');
-        }
-        setIsVisible(false);
-        onComplete?.();
-    }, [dontShowAgain, onComplete]);
+  useEffect(() => {
+    if (!isVisible) return;
 
-    /**
-     * Handle tutorial skip
-     */
-    const handleSkip = useCallback(() => {
-        if (dontShowAgain) {
-            localStorage.setItem(TUTORIAL_SKIP_KEY, 'true');
-        }
-        setIsVisible(false);
-        onSkip?.();
-    }, [dontShowAgain, onSkip]);
+    const raf = requestAnimationFrame(updateTargetRect);
+    const handleRelayout = () => requestAnimationFrame(updateTargetRect);
 
-    /**
-     * Calculate tooltip position based on target element and preferred position
-     */
-    const getTooltipPosition = useCallback(() => {
-        if (!highlightPosition) {
-            return {
-                top: '50%',
-                left: '50%',
-                transform: 'translate(-50%, -50%)',
-            };
-        }
+    window.addEventListener('resize', handleRelayout);
+    window.addEventListener('scroll', handleRelayout, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', handleRelayout);
+      window.removeEventListener('scroll', handleRelayout, true);
+    };
+  }, [isVisible, currentStep, updateTargetRect]);
 
-        const step = TUTORIAL_STEPS[currentStep];
-        const padding = 20;
-        const tooltipWidth = 400;
-        const tooltipHeight = 250;
-        const viewportWidth = window.innerWidth;
-        const viewportHeight = window.innerHeight;
+  // Measure card dimensions for accurate edge clamping
+  useEffect(() => {
+    if (!isVisible || !cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      setCardSize({ width: rect.width, height: rect.height });
+    }
+  }, [isVisible, currentStep]);
 
-        // Calculate safe boundaries
-        const minLeft = padding;
-        const maxLeft = viewportWidth - tooltipWidth - padding;
-        const minTop = padding;
-        const maxTop = viewportHeight - tooltipHeight - padding;
+  const closeTour = useCallback(() => {
+    setInternalVisible(false);
+    onClose?.();
+  }, [onClose]);
 
-        let position = { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' };
+  const handleComplete = useCallback(() => {
+    if (dontShowAgain) {
+      localStorage.setItem(TUTORIAL_STORAGE_KEY, 'true');
+    }
+    closeTour();
+    onComplete?.();
+  }, [dontShowAgain, closeTour, onComplete]);
 
-        switch (step.position) {
-            case 'right':
-                // Check if there's enough space on the right
-                const rightPosition = highlightPosition.right + padding;
-                if (rightPosition + tooltipWidth < viewportWidth - padding) {
-                    const topPos = Math.max(minTop, Math.min(maxTop, highlightPosition.top + highlightPosition.height / 2 - tooltipHeight / 2));
-                    position = {
-                        top: `${topPos}px`,
-                        left: `${rightPosition}px`,
-                        transform: 'none',
-                    };
-                } else {
-                    // Fall back to center
-                    position = {
-                        top: '50%',
-                        left: '50%',
-                        transform: 'translate(-50%, -50%)',
-                    };
-                }
-                break;
-            case 'left':
-                // Check if there's enough space on the left
-                const leftPosition = highlightPosition.left - tooltipWidth - padding;
-                if (leftPosition > padding) {
-                    const topPos = Math.max(minTop, Math.min(maxTop, highlightPosition.top + highlightPosition.height / 2 - tooltipHeight / 2));
-                    position = {
-                        top: `${topPos}px`,
-                        left: `${leftPosition}px`,
-                        transform: 'none',
-                    };
-                } else {
-                    // Fall back to center
-                    position = {
-                        top: '50%',
-                        left: '50%',
-                        transform: 'translate(-50%, -50%)',
-                    };
-                }
-                break;
-            case 'top':
-                // Check if there's enough space on top
-                const topPosition = highlightPosition.top - tooltipHeight - padding;
-                if (topPosition > padding) {
-                    const leftPos = Math.max(minLeft, Math.min(maxLeft, highlightPosition.left + highlightPosition.width / 2 - tooltipWidth / 2));
-                    position = {
-                        top: `${topPosition}px`,
-                        left: `${leftPos}px`,
-                        transform: 'none',
-                    };
-                } else {
-                    // Fall back to center
-                    position = {
-                        top: '50%',
-                        left: '50%',
-                        transform: 'translate(-50%, -50%)',
-                    };
-                }
-                break;
-            case 'bottom':
-                // Check if there's enough space on bottom
-                const bottomPosition = highlightPosition.bottom + padding;
-                if (bottomPosition + tooltipHeight < viewportHeight - padding) {
-                    const leftPos = Math.max(minLeft, Math.min(maxLeft, highlightPosition.left + highlightPosition.width / 2 - tooltipWidth / 2));
-                    position = {
-                        top: `${bottomPosition}px`,
-                        left: `${leftPos}px`,
-                        transform: 'none',
-                    };
-                } else {
-                    // Fall back to center
-                    position = {
-                        top: '50%',
-                        left: '50%',
-                        transform: 'translate(-50%, -50%)',
-                    };
-                }
-                break;
-            default:
-                position = {
-                    top: '50%',
-                    left: '50%',
-                    transform: 'translate(-50%, -50%)',
-                };
-        }
+  const handleSkip = useCallback(() => {
+    if (dontShowAgain) {
+      localStorage.setItem(TUTORIAL_SKIP_KEY, 'true');
+    }
+    closeTour();
+    onSkip?.();
+  }, [dontShowAgain, closeTour, onSkip]);
 
-        return position;
-    }, [highlightPosition, currentStep]);
+  const handleNext = useCallback(() => {
+    if (currentStep < TUTORIAL_STEPS.length - 1) {
+      setCurrentStep((prev) => prev + 1);
+    } else {
+      handleComplete();
+    }
+  }, [currentStep, handleComplete]);
 
-    if (!isVisible) return null;
+  const handlePrevious = useCallback(() => {
+    if (currentStep > 0) {
+      setCurrentStep((prev) => prev - 1);
+    }
+  }, [currentStep]);
+
+  // Keyboard navigation (Esc, ArrowRight, ArrowLeft)
+  useEffect(() => {
+    if (!isVisible) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleSkip();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNext();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handlePrevious();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isVisible, handleSkip, handleNext, handlePrevious]);
+
+  const computeCardStyle = useCallback((): React.CSSProperties => {
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const margin = 16;
+    const gap = 16;
+    const width = Math.min(400, vw - margin * 2);
+    const height = cardSize.height || 310;
+
+    // Centered when no spotlight target
+    if (!highlightRect) {
+      return {
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: `${width}px`,
+      };
+    }
+
+    // Mobile layout: place cleanly opposite the highlighted target (above bottom bar or below header)
+    if (vw < 768) {
+      const targetMidY = highlightRect.top + highlightRect.height / 2;
+      const placeNearTop = targetMidY > vh * 0.55;
+      const top = placeNearTop
+        ? Math.max(margin, Math.min(highlightRect.top - height - gap, 84))
+        : Math.min(vh - height - margin, Math.max(highlightRect.bottom + gap, 84));
+      return {
+        top: `${Math.max(margin, top)}px`,
+        left: '50%',
+        transform: 'translateX(-50%)',
+        width: `${width}px`,
+      };
+    }
 
     const step = TUTORIAL_STEPS[currentStep];
-    const progress = ((currentStep + 1) / TUTORIAL_STEPS.length) * 100;
-    const isFirstStep = currentStep === 0;
-    const isLastStep = currentStep === TUTORIAL_STEPS.length - 1;
+    const order: Array<'right' | 'left' | 'bottom' | 'top'> = (() => {
+      switch (step.preferredPosition) {
+        case 'right':
+          return ['right', 'bottom', 'left', 'top'];
+        case 'left':
+          return ['left', 'bottom', 'right', 'top'];
+        case 'top':
+          return ['top', 'bottom', 'right', 'left'];
+        case 'bottom':
+        default:
+          return ['bottom', 'left', 'right', 'top'];
+      }
+    })();
 
-    return (
-        <div className="fixed inset-0 z-50">
-            {/* Overlay with spotlight effect */}
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-40">
-                {highlightPosition && (
-                    <div
-                        className="absolute border-4 border-blue-500 rounded-lg shadow-2xl pointer-events-none animate-pulse z-50"
-                        style={{
-                            top: `${highlightPosition.top - 8}px`,
-                            left: `${highlightPosition.left - 8}px`,
-                            width: `${highlightPosition.width + 16}px`,
-                            height: `${highlightPosition.height + 16}px`,
-                            boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.6)',
-                        }}
-                    />
-                )}
+    const clampX = (x: number) => Math.max(margin, Math.min(vw - width - margin, x));
+    const clampY = (y: number) => Math.max(margin, Math.min(vh - height - margin, y));
+
+    for (const side of order) {
+      if (side === 'right' && highlightRect.right + gap + width <= vw - margin) {
+        return {
+          left: `${highlightRect.right + gap}px`,
+          top: `${clampY(highlightRect.top + highlightRect.height / 2 - height / 2)}px`,
+          width: `${width}px`,
+        };
+      }
+      if (side === 'left' && highlightRect.left - gap - width >= margin) {
+        return {
+          left: `${highlightRect.left - gap - width}px`,
+          top: `${clampY(highlightRect.top + highlightRect.height / 2 - height / 2)}px`,
+          width: `${width}px`,
+        };
+      }
+      if (side === 'bottom' && highlightRect.bottom + gap + height <= vh - margin) {
+        return {
+          left: `${clampX(highlightRect.left + highlightRect.width / 2 - width / 2)}px`,
+          top: `${highlightRect.bottom + gap}px`,
+          width: `${width}px`,
+        };
+      }
+      if (side === 'top' && highlightRect.top - gap - height >= margin) {
+        return {
+          left: `${clampX(highlightRect.left + highlightRect.width / 2 - width / 2)}px`,
+          top: `${highlightRect.top - gap - height}px`,
+          width: `${width}px`,
+        };
+      }
+    }
+
+    return {
+      top: '50%',
+      left: '50%',
+      transform: 'translate(-50%, -50%)',
+      width: `${width}px`,
+    };
+  }, [highlightRect, currentStep, cardSize.height]);
+
+  if (!isVisible) return null;
+
+  const step = TUTORIAL_STEPS[currentStep];
+  const StepIcon = step.icon;
+  const isFirstStep = currentStep === 0;
+  const isLastStep = currentStep === TUTORIAL_STEPS.length - 1;
+  const progressPercent = Math.round(((currentStep + 1) / TUTORIAL_STEPS.length) * 100);
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] print:hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Quick tour: ${step.title}`}
+    >
+      {/* Clean single-layer backdrop: clear cutout when spotlighting, soft blur when centered */}
+      {highlightRect ? (
+        <>
+          <div className="fixed inset-0" onClick={handleSkip} />
+          <div
+            className="fixed rounded-[12px] pointer-events-none transition-all duration-300 ease-out"
+            style={{
+              top: `${highlightRect.top - 4}px`,
+              left: `${highlightRect.left - 4}px`,
+              width: `${highlightRect.width + 8}px`,
+              height: `${highlightRect.height + 8}px`,
+              boxShadow:
+                '0 0 0 9999px rgba(24, 33, 57, 0.56), 0 0 0 3px #5742CE, 0 0 0 7px rgba(87, 66, 206, 0.25)',
+            }}
+          />
+        </>
+      ) : (
+        <div
+          className="fixed inset-0 bg-ink/50 backdrop-blur-[2px] transition-opacity"
+          onClick={handleSkip}
+        />
+      )}
+
+      {/* Tour Card */}
+      <div
+        ref={cardRef}
+        className="fixed z-[110] bg-surface border border-border-ui rounded-card shadow-[0_20px_50px_rgba(24,33,57,0.22)] p-5 sm:p-6 transition-all duration-300 ease-out"
+        style={computeCardStyle()}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top row: Icon + Step counter + Close */}
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-control bg-accent-soft text-accent flex items-center justify-center flex-shrink-0">
+              <StepIcon className="w-5 h-5" />
             </div>
-
-            {/* Tutorial tooltip */}
-            <div
-                className="absolute bg-white rounded-lg shadow-2xl p-6 max-w-[calc(100vw-2rem)] sm:max-w-md z-[60]"
-                style={{ ...getTooltipPosition(), width: 'min(400px, calc(100vw - 2rem))' }}
-            >
-                {/* Close button */}
-                <button
-                    onClick={handleSkip}
-                    className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors"
-                    aria-label="Close tutorial"
-                >
-                    <X className="w-5 h-5" />
-                </button>
-
-                {/* Progress bar */}
-                <div className="mb-4">
-                    <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-gray-600">
-                            Step {currentStep + 1} of {TUTORIAL_STEPS.length}
-                        </span>
-                        <span className="text-sm text-gray-500">{Math.round(progress)}%</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div
-                            className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                            style={{ width: `${progress}%` }}
-                        />
-                    </div>
-                </div>
-
-                {/* Step content */}
-                <div className="mb-6">
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                        {step.title}
-                    </h3>
-                    <p className="text-gray-600 mb-3">
-                        {step.description}
-                    </p>
-                    {step.action && (
-                        <div className="flex items-start gap-2 p-3 bg-blue-50 rounded-md">
-                            <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                            <p className="text-sm text-blue-900 font-medium">
-                                {step.action}
-                            </p>
-                        </div>
-                    )}
-                </div>
-
-                {/* Step indicators */}
-                <div className="flex items-center justify-center gap-2 mb-6">
-                    {TUTORIAL_STEPS.map((_, index) => (
-                        <button
-                            key={index}
-                            onClick={() => setCurrentStep(index)}
-                            className={`w-2 h-2 rounded-full transition-all duration-200 ${index === currentStep
-                                ? 'bg-blue-600 w-8'
-                                : index < currentStep
-                                    ? 'bg-blue-400'
-                                    : 'bg-gray-300'
-                                }`}
-                            aria-label={`Go to step ${index + 1}`}
-                        />
-                    ))}
-                </div>
-
-                {/* Navigation buttons */}
-                <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                        {!isFirstStep && (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={handlePrevious}
-                                leftIcon={<ChevronLeft className="w-4 h-4" />}
-                            >
-                                Previous
-                            </Button>
-                        )}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={handleSkip}
-                        >
-                            Skip for now
-                        </Button>
-                        <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={handleNext}
-                            rightIcon={
-                                isLastStep ? (
-                                    <Check className="w-4 h-4" />
-                                ) : (
-                                    <ChevronRight className="w-4 h-4" />
-                                )
-                            }
-                        >
-                            {isLastStep ? 'Get Started' : 'Next'}
-                        </Button>
-                    </div>
-                </div>
-
-                {/* Don't show again checkbox */}
-                <div className="mt-4 pt-4 border-t border-gray-200">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                            type="checkbox"
-                            checked={dontShowAgain}
-                            onChange={(e) => setDontShowAgain(e.target.checked)}
-                            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
-                        />
-                        <span className="text-sm text-gray-600">
-                            Don't show this tutorial again
-                        </span>
-                    </label>
-                </div>
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-accent">
+                Step {currentStep + 1} of {TUTORIAL_STEPS.length}
+              </p>
+              <h3 className="text-[18px] font-bold text-ink leading-snug">
+                {step.title}
+              </h3>
             </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSkip}
+            aria-label="Close tour"
+            className="w-9 h-9 -mt-1 -mr-1.5 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-    );
+
+        {/* Thin progress track */}
+        <div className="w-full h-1.5 bg-canvas rounded-full overflow-hidden mb-4">
+          <div
+            className="h-full bg-accent rounded-full transition-all duration-300 ease-out"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+
+        {/* Body */}
+        <p className="text-[14px] leading-relaxed text-ink-muted mb-3.5">
+          {step.description}
+        </p>
+
+        {step.tip && (
+          <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-control bg-accent-soft/70 border border-accent-border/20 mb-4">
+            <Check className="w-4 h-4 text-accent stroke-[2.5] flex-shrink-0 mt-0.5" />
+            <p className="text-[13px] font-medium text-ink leading-snug">
+              {step.tip}
+            </p>
+          </div>
+        )}
+
+        {/* Interactive Step Dots */}
+        <div className="flex items-center gap-1.5 mb-5">
+          {TUTORIAL_STEPS.map((s, idx) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setCurrentStep(idx)}
+              aria-label={`Go to step ${idx + 1}: ${s.title}`}
+              className={`h-2 rounded-full transition-all duration-200 ${
+                idx === currentStep
+                  ? 'w-6 bg-accent'
+                  : idx < currentStep
+                  ? 'w-2 bg-accent/45 hover:bg-accent/70'
+                  : 'w-2 bg-border-ui-strong hover:bg-ink-muted'
+              }`}
+            />
+          ))}
+        </div>
+
+        {/* Footer Actions */}
+        <div className="flex items-center justify-between gap-2 pt-3 border-t border-border-ui">
+          {isFirstStep ? (
+            <Button variant="ghost" size="sm" onClick={handleSkip}>
+              Skip tour
+            </Button>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={handlePrevious}>
+              <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
+              Back
+            </Button>
+          )}
+
+          <div className="flex items-center gap-2">
+            {!isFirstStep && !isLastStep && (
+              <Button variant="ghost" size="sm" onClick={handleSkip}>
+                Skip
+              </Button>
+            )}
+            <Button variant="primary" size="sm" onClick={handleNext}>
+              <span>{isLastStep ? 'Done' : 'Next'}</span>
+              {isLastStep ? (
+                <Check className="w-3.5 h-3.5 ml-1.5" />
+              ) : (
+                <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {/* Don't show automatically again */}
+        <label className="mt-3.5 pt-3 border-t border-border-ui flex items-center gap-2 text-[12px] text-ink-muted cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={dontShowAgain}
+            onChange={(e) => setDontShowAgain(e.target.checked)}
+            className="w-3.5 h-3.5 rounded border-border-ui-strong text-accent focus:ring-accent"
+          />
+          <span>Don&apos;t show automatically for new resumes</span>
+        </label>
+      </div>
+    </div>
+  );
 };
 
 /**
- * Hook to replay tutorial
+ * Hook to schedule a replay of the interactive Editor walkthrough
  */
 export const useReplayTutorial = () => {
-    const replayTutorial = useCallback(() => {
-        localStorage.removeItem(TUTORIAL_STORAGE_KEY);
-        localStorage.removeItem(TUTORIAL_SKIP_KEY);
-        window.location.reload();
-    }, []);
+  const replayTutorial = useCallback(() => {
+    try {
+      localStorage.removeItem(TUTORIAL_STORAGE_KEY);
+      localStorage.removeItem(TUTORIAL_SKIP_KEY);
+      localStorage.removeItem(TUTORIAL_SHOWN_RESUMES_KEY);
+      localStorage.setItem(TUTORIAL_FORCE_ONCE_KEY, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
-    return { replayTutorial };
+  return { replayTutorial };
 };

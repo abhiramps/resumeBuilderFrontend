@@ -389,7 +389,7 @@ export const DashboardPage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-4 sm:gap-5">
               <button
                 type="button"
-                onClick={() => navigate(`/editor/${latestResume.id}`)}
+                onClick={() => navigate(`/editor/${latestResume.id}?tab=edit`)}
                 className="inline-flex items-center justify-center gap-2 px-6 min-h-[44px] rounded-control bg-surface text-ink text-[14px] font-semibold hover:bg-accent-soft transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
               >
                 <span>Open editor</span>

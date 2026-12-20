@@ -458,4 +458,39 @@
     background-color: transparent !important;
     cursor: default !important;
   }
+
+  .preview-section-active,
+  .preview-section-pulse {
+    outline: none !important;
+    box-shadow: none !important;
+    background-color: transparent !important;
+    animation: none !important;
+  }
+}
+
+/* Active Editing Section Highlight & Pulse in Live Preview */
+@keyframes previewSectionPulse {
+  0% {
+    background-color: rgba(87, 66, 206, 0.16);
+    box-shadow: 0 0 0 6px rgba(87, 66, 206, 0.18), 0 0 0 2px rgba(87, 66, 206, 0.55);
+  }
+  65% {
+    background-color: rgba(87, 66, 206, 0.08);
+    box-shadow: 0 0 0 4px rgba(87, 66, 206, 0.1), 0 0 0 1.5px rgba(87, 66, 206, 0.35);
+  }
+  100% {
+    background-color: rgba(238, 235, 255, 0.32);
+    box-shadow: 0 0 0 4px rgba(238, 235, 255, 0.45), 0 0 0 1px rgba(87, 66, 206, 0.22);
+  }
+}
+
+.preview-section-active {
+  border-radius: 6px;
+  background-color: rgba(238, 235, 255, 0.32);
+  box-shadow: 0 0 0 4px rgba(238, 235, 255, 0.45), 0 0 0 1px rgba(87, 66, 206, 0.22);
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.preview-section-pulse {
+  animation: previewSectionPulse 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

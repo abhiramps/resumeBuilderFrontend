@@ -91,8 +91,14 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
     try {
       setIsExporting(true);
 
-      // 1. Capture HTML content
-      const htmlContent = componentRef.current.outerHTML;
+      // 1. Capture clean HTML content (strip live editor highlight classes)
+      const exportClone = componentRef.current.cloneNode(true) as HTMLElement;
+      exportClone
+        .querySelectorAll('.preview-section-active, .preview-section-pulse')
+        .forEach((node) => {
+          node.classList.remove('preview-section-active', 'preview-section-pulse');
+        });
+      const htmlContent = exportClone.outerHTML;
 
       // 2. Capture Styles
       let cssContent = extractStyles();
