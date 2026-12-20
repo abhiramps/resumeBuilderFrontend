@@ -110,6 +110,7 @@ export const CanvasEditProvider: React.FC<CanvasEditProviderProps> = ({
     const [isEditingField, setIsEditingFieldState] = useState(false);
     const resumeRef = useRef<Resume>(resume);
     const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const pendingSaveFnRef = useRef<(() => void) | null>(null);
 
     useEffect(() => {
         resumeRef.current = resume;
@@ -119,6 +120,8 @@ export const CanvasEditProvider: React.FC<CanvasEditProviderProps> = ({
         return () => {
             if (saveTimerRef.current) {
                 clearTimeout(saveTimerRef.current);
+                saveTimerRef.current = null;
+                pendingSaveFnRef.current?.();
             }
         };
     }, []);
@@ -137,10 +140,14 @@ export const CanvasEditProvider: React.FC<CanvasEditProviderProps> = ({
             if (saveTimerRef.current) {
                 clearTimeout(saveTimerRef.current);
             }
-            saveTimerRef.current = setTimeout(() => {
+            const commit = () => {
+                pendingSaveFnRef.current = null;
+                saveTimerRef.current = null;
                 const content = frontendResumeToBackendContent(nextResume);
                 Promise.resolve(updateResume({ content })).catch(() => {});
-            }, 600);
+            };
+            pendingSaveFnRef.current = commit;
+            saveTimerRef.current = setTimeout(commit, 600);
         },
         [currentResume, updateResume]
     );

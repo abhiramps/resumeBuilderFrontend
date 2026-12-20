@@ -1,10 +1,14 @@
 /**
  * Resume Editor Page
- * Clean 2-pane workspace: tabbed left editor (Content / Design / ATS) + auto-fit live preview
+ * Responsive workspace:
+ * - Desktop (>= 1024px): Split pane with 4-mode left panel (Edit | Preview | Design | ATS check)
+ *   + spacious auto-fit live preview canvas on the right.
+ * - Mobile (< 1024px): Single full-screen mode per tab with fixed bottom tab bar and preserved
+ *   active section, entry index, and scroll state across tab switches.
  */
 
-import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
+import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useResumeBackend } from '../contexts/ResumeBackendContext';
 import { useResumeContext } from '../contexts/ResumeContext';
 import { PDFExportProvider, usePDFExportContext } from '../contexts/PDFExportContext';
@@ -17,928 +21,1058 @@ import { Button } from '../components/UI/Button';
 import { Modal } from '../components/UI/Modal';
 import { SaveStatusIndicator } from '../components/UI/SaveStatusIndicator';
 import { TemplateSelector } from '../components/UI/TemplateSelector';
-import { BottomSheet } from '../components/UI/BottomSheet';
-
-import { TemplateType } from '../types/resume.types';
-import { createDefaultResume } from '../constants/defaultResume';
-import { frontendResumeToBackendContent } from '../utils/resumeConverter';
+import {
+  backendResumeToEditorResume,
+  frontendResumeToBackendContent,
+} from '../utils/resumeConverter';
 import { usePDFExport, formatExportFileName } from '../hooks/usePDFExport';
 import { useReactToPrint } from 'react-to-print';
 import {
-    ArrowLeft,
-    Download,
-    Share2,
-    History,
-    Eye,
-    Save,
-    ChevronDown,
-    Edit2,
-    Layout,
-    Printer,
-    Undo2,
-    Redo2,
-    MoreHorizontal,
-    Database,
-    FileText,
-    Palette,
-    ShieldCheck,
-    PanelLeftClose,
+  ArrowLeft,
+  Download,
+  Share2,
+  History,
+  Printer,
+  Undo2,
+  Redo2,
+  MoreHorizontal,
+  Database,
+  Layout,
+  Pencil,
+  FileText,
+  Sparkles,
+  Check,
+  ChevronDown,
+  HelpCircle,
 } from 'lucide-react';
 import { QuickStartTutorial } from '../components/Tutorial';
 import { SEO } from '../components/common/SEO';
 
-type WorkspaceTab = 'content' | 'design' | 'ats';
+type EditorMode = 'edit' | 'preview' | 'design' | 'ats';
+
+const VALID_MODES: EditorMode[] = ['edit', 'preview', 'design', 'ats'];
+const SKELETON_A4_WIDTH_PX = 793.7;
+const SKELETON_A4_HEIGHT_PX = 1120.6;
+
+/**
+ * Geometry-matched preview paper placeholder shown while a cold resume fetch is in flight.
+ * Uses the exact same toolbar inset and auto-fit A4 paper scale as PreviewContainer so
+ * swapping to the live preview causes zero layout shift.
+ */
+const EditorPreviewSkeleton: React.FC = () => {
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [paperSize, setPaperSize] = useState<{ width: number; height: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const compute = () => {
+      const el = viewportRef.current;
+      if (!el || el.clientWidth === 0) return;
+      const horizontalPadding = window.innerWidth < 640 ? 28 : 72;
+      const availableWidth = Math.max(220, el.clientWidth - horizontalPadding);
+      const rawPercent = Math.floor((availableWidth / SKELETON_A4_WIDTH_PX) * 100);
+      const clamped = Math.max(35, Math.min(110, rawPercent));
+      const scale = clamped / 100;
+      setPaperSize({
+        width: SKELETON_A4_WIDTH_PX * scale,
+        height: SKELETON_A4_HEIGHT_PX * scale,
+      });
+    };
+
+    compute();
+    const el = viewportRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(compute);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div className="flex flex-col h-full w-full bg-canvas">
+      {/* Matching top toolbar inset */}
+      <div className="flex-shrink-0 px-4 sm:px-8 pt-3.5 pb-2.5 flex items-center justify-between gap-2">
+        <div className="h-[38px] flex items-center">
+          <div className="w-24 h-4 rounded bg-border-ui/70 animate-pulse" />
+        </div>
+        <div className="w-[116px] h-[38px] rounded-control bg-surface border border-border-ui animate-pulse" />
+      </div>
+
+      {/* Matching top-aligned A4 paper frame */}
+      <div ref={viewportRef} className="flex-1 w-full overflow-hidden pt-2 pb-24 lg:pb-10">
+        <div className="flex justify-center px-3.5 sm:px-8">
+          <div
+            className="bg-white shadow-[0_6px_28px_rgba(24,33,57,0.08)] ring-1 ring-[#182139]/5 p-8 sm:p-10 space-y-5 overflow-hidden"
+            style={
+              paperSize
+                ? { width: `${paperSize.width}px`, height: `${paperSize.height}px` }
+                : { width: '100%', maxWidth: '675px', aspectRatio: '210 / 296.5' }
+            }
+          >
+            <div className="space-y-2 pb-4 border-b border-border-ui/70 animate-pulse">
+              <div className="w-48 h-6 rounded bg-canvas" />
+              <div className="w-36 h-3.5 rounded bg-canvas" />
+              <div className="w-64 h-3 rounded bg-canvas" />
+            </div>
+            <div className="space-y-2.5 animate-pulse">
+              <div className="w-28 h-3.5 rounded bg-canvas" />
+              <div className="w-full h-3 rounded bg-canvas" />
+              <div className="w-5/6 h-3 rounded bg-canvas" />
+            </div>
+            <div className="space-y-2.5 pt-2 animate-pulse">
+              <div className="w-36 h-3.5 rounded bg-canvas" />
+              <div className="w-full h-3 rounded bg-canvas" />
+              <div className="w-11/12 h-3 rounded bg-canvas" />
+              <div className="w-4/5 h-3 rounded bg-canvas" />
+            </div>
+            <div className="space-y-2.5 pt-2 animate-pulse">
+              <div className="w-32 h-3.5 rounded bg-canvas" />
+              <div className="w-full h-3 rounded bg-canvas" />
+              <div className="w-3/4 h-3 rounded bg-canvas" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const EditorPageContent: React.FC = () => {
-    const { id } = useParams<{ id: string }>();
-    const navigate = useNavigate();
-    const { currentResume, loadResume, updateResume, isLoading, isSaving, error } = useResumeBackend();
-    const { resume, dispatch, atsValidation, canUndo, canRedo, undo, redo } = useResumeContext();
+  const { id } = useParams<{ id: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const justCreated = Boolean((location.state as { justCreated?: boolean } | null)?.justCreated);
 
-    // Workspace & Navigation States
-    const [activeTab, setActiveTab] = useState<WorkspaceTab>('content');
-    const [isLeftSidebarCollapsed, setIsLeftSidebarCollapsed] = useState(false);
-    const [activeSheet, setActiveSheet] = useState<'content' | 'design' | 'ats' | null>(null);
-    const [focusSectionRequest, setFocusSectionRequest] = useState<{ target: string; nonce: number } | null>(null);
+  const {
+    currentResume,
+    resumes,
+    loadResume,
+    getCachedResume,
+    hasFreshCache,
+    updateResume,
+    retrySave,
+    isLoading,
+    isSaving,
+    saveStatus,
+    error,
+  } = useResumeBackend();
+  const { resume, dispatch, atsValidation, canUndo, canRedo, undo, redo } = useResumeContext();
 
-    // Title editing state
-    const [isEditingTitle, setIsEditingTitle] = useState(false);
-    const [editedTitle, setEditedTitle] = useState('');
+  // Resolve initial mode:
+  // - Explicit ?tab= query param always wins (e.g., Continue editing -> ?tab=edit, Review ATS -> ?tab=ats)
+  // - Otherwise, mobile (< 1024px) opens on Preview by default; desktop opens on Edit
+  const initialTabParam = searchParams.get('tab') as EditorMode | null;
+  const [activeMode, setActiveMode] = useState<EditorMode>(() => {
+    if (initialTabParam && VALID_MODES.includes(initialTabParam)) {
+      return initialTabParam;
+    }
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      return 'preview';
+    }
+    return 'edit';
+  });
 
-    // Menus & Modals
-    const [showTemplateModal, setShowTemplateModal] = useState(false);
-    const [showExportMenu, setShowExportMenu] = useState(false);
-    const [showMoreMenu, setShowMoreMenu] = useState(false);
-    const [showDataModal, setShowDataModal] = useState(false);
-    const exportMenuRef = useRef<HTMLDivElement>(null);
-    const moreMenuRef = useRef<HTMLDivElement>(null);
+  // Lifted Editor state so switching tabs preserves active section, entry index, and scroll
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+  const [activeExperienceIndex, setActiveExperienceIndex] = useState<number>(0);
+  const [focusField, setFocusField] = useState<string | null>(null);
+  const [focusSectionRequest, setFocusSectionRequest] = useState<{
+    target: string;
+    field?: string;
+    nonce: number;
+  } | null>(null);
 
-    // Ref for debouncing title save
-    const titleSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Direct canvas edit toggle (shared between desktop header & mobile preview toolbar)
+  const [directEditEnabled, setDirectEditEnabled] = useState(false);
 
-    // Track if this is a newly created resume
-    const [isNewResume, setIsNewResume] = useState(false);
+  // Title editing state
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [editedTitle, setEditedTitle] = useState('');
+  const titleSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const isMac = typeof navigator !== 'undefined' && /MAC/i.test(navigator.platform);
-    const undoShortcut = isMac ? '⌘Z' : 'Ctrl+Z';
-    const redoShortcut = isMac ? '⌘⇧Z' : 'Ctrl+Shift+Z';
-    const saveShortcut = isMac ? '⌘S' : 'Ctrl+S';
+  // Menus & Modals
+  const [showTemplateModal, setShowTemplateModal] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showDataModal, setShowDataModal] = useState(false);
+  const [showTour, setShowTour] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
 
-    // Close dropdown menus when clicking outside or pressing Escape
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
-                setShowExportMenu(false);
-            }
-            if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
-                setShowMoreMenu(false);
-            }
-        };
+  const [isNewResume, setIsNewResume] = useState(false);
 
-        const handleEscape = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
-                setShowExportMenu(false);
-                setShowMoreMenu(false);
-            }
-        };
+  const isMac = typeof navigator !== 'undefined' && /MAC/i.test(navigator.platform);
+  const undoShortcut = isMac ? '⌘Z' : 'Ctrl+Z';
+  const redoShortcut = isMac ? '⌘⇧Z' : 'Ctrl+Shift+Z';
 
-        document.addEventListener('mousedown', handleClickOutside);
-        document.addEventListener('keydown', handleEscape);
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-            document.removeEventListener('keydown', handleEscape);
-        };
-    }, []);
+  // Sync URL ?tab= and ?tour= params if navigated directly
+  useEffect(() => {
+    const tabParam = searchParams.get('tab') as EditorMode | null;
+    const tourParam = searchParams.get('tour');
+    let changed = false;
+    const nextParams = new URLSearchParams(searchParams);
 
-    // Cleanup title save timer
-    useEffect(() => {
-        return () => {
-            if (titleSaveTimerRef.current) {
-                clearTimeout(titleSaveTimerRef.current);
-            }
-        };
-    }, []);
+    if (tabParam && VALID_MODES.includes(tabParam)) {
+      setActiveMode(tabParam);
+      nextParams.delete('tab');
+      changed = true;
+    }
+    if (tourParam === '1' || tourParam === 'true') {
+      setShowTour(true);
+      nextParams.delete('tour');
+      changed = true;
+    }
+    if (changed) {
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
-    // PDF Export
-    const { previewRef } = usePDFExportContext();
-    const { handleExport, isExporting: isServerExporting } = usePDFExport(resume, previewRef);
-
-    const pageStyle = `
-        @page {
-            size: A4 portrait;
-            margin: 0;
-        }
-        @media print {
-            html, body {
-                margin: 0;
-                padding: 0;
-                background: white;
-            }
-            .print-wrapper {
-                display: block !important;
-                gap: 0 !important;
-            }
-            .resume-page {
-                box-sizing: border-box !important;
-                margin: 0 !important;
-                box-shadow: none !important;
-                overflow: hidden !important;
-            }
-            body {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-                color-adjust: exact;
-            }
-            * {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-                color-adjust: exact !important;
-            }
-        }
-    `;
-
-    const [isPrintExporting, setIsPrintExporting] = useState(false);
-
-    const handlePrint = useReactToPrint({
-        contentRef: previewRef,
-        documentTitle: formatExportFileName(resume.personalInfo.fullName),
-        onBeforePrint: async () => {
-            setIsPrintExporting(true);
-        },
-        onAfterPrint: () => {
-            setIsPrintExporting(false);
-        },
-        onPrintError: (errorLocation, error) => {
-            console.error('Print Export Error:', errorLocation, error);
-            setIsPrintExporting(false);
-            alert('Failed to open print dialog. Please try Download PDF instead.');
-        },
-        pageStyle,
-    });
-
-    const handleExportOption = async (mode: 'download' | 'print') => {
+  // Close menus on outside click or Escape
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
         setShowExportMenu(false);
-        if (mode === 'download') {
-            await handleExport(undefined, pageStyle);
-        } else {
-            if (!previewRef.current) {
-                alert('Resume preview is not ready yet. Please try again.');
-                return;
-            }
-            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-            if (isMobile) {
-                const previousTitle = document.title;
-                const exportTitle = formatExportFileName(resume.personalInfo.fullName);
-                document.title = exportTitle;
-
-                const restoreTitle = () => {
-                    document.title = previousTitle;
-                    window.removeEventListener('afterprint', restoreTitle);
-                };
-                window.addEventListener('afterprint', restoreTitle);
-                window.print();
-                setTimeout(restoreTitle, 10000);
-            } else {
-                handlePrint();
-            }
-        }
+      }
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
+        setShowMoreMenu(false);
+      }
     };
-
-    const isExporting = isServerExporting || isPrintExporting;
-    const syncedIdRef = useRef<string | null>(null);
-    const [freshLoadedId, setFreshLoadedId] = useState<string | null>(null);
-    const lastTemplateRef = useRef(resume.template);
-
-    // Watch for template changes to trigger autosave
-    useEffect(() => {
-        if (syncedIdRef.current === id && lastTemplateRef.current !== resume.template) {
-            lastTemplateRef.current = resume.template;
-            if (currentResume && currentResume.id === id) {
-                Promise.resolve(updateResume({ templateId: resume.template })).catch(() => {});
-            }
-        }
-    }, [resume.template, currentResume, id, updateResume]);
-
-    // Load resume on mount or when route id changes (StrictMode-safe)
-    useEffect(() => {
-        if (!id) return;
-        let active = true;
-        syncedIdRef.current = null;
-        setFreshLoadedId(null);
-        loadResume(id)
-            .then(() => {
-                if (active) setFreshLoadedId(id);
-            })
-            .catch(() => {
-                if (active) setFreshLoadedId(id);
-            });
-        return () => {
-            active = false;
-        };
-    }, [id, loadResume]);
-
-    // Sync backend resume to local context only after this mount's fresh load completes
-    useEffect(() => {
-        if (
-            currentResume &&
-            currentResume.id === id &&
-            freshLoadedId === id &&
-            syncedIdRef.current !== id
-        ) {
-            syncedIdRef.current = id;
-
-            const createdAt = new Date(currentResume.createdAt);
-            const now = new Date();
-            const diffInSeconds = (now.getTime() - createdAt.getTime()) / 1000;
-            setIsNewResume(diffInSeconds < 30);
-
-            if (currentResume.content) {
-                const defaultResume = createDefaultResume();
-                let updatedSections = [];
-                if (currentResume.content.sectionOrder && currentResume.content.sectionOrder.length > 0) {
-                    updatedSections = currentResume.content.sectionOrder.map(metadata => {
-                        let content: any = {};
-                        switch (metadata.type) {
-                            case 'summary':
-                                content = { summary: currentResume.content.summary || '' };
-                                break;
-                            case 'experience':
-                                content = { experiences: currentResume.content.experience || [] };
-                                break;
-                            case 'education':
-                                content = { education: currentResume.content.education || [] };
-                                break;
-                            case 'skills':
-                                content = { skills: currentResume.content.skills || [] };
-                                break;
-                            case 'projects':
-                                content = { projects: currentResume.content.projects || [] };
-                                break;
-                            case 'certifications':
-                                content = { certifications: currentResume.content.certifications || [] };
-                                break;
-                            case 'additional-info':
-                                content = { additionalInfo: currentResume.content.additionalInfo || [] };
-                                break;
-                            case 'custom': {
-                                const customSectionData = currentResume.content.customSections?.find(
-                                    cs => cs.id === metadata.id || cs.title === metadata.title
-                                );
-                                content = {
-                                    custom: {
-                                        id: metadata.id,
-                                        title: customSectionData?.title || metadata.title,
-                                        content: customSectionData?.content || ''
-                                    }
-                                };
-                                break;
-                            }
-                        }
-
-                        return {
-                            id: metadata.id,
-                            type: metadata.type as any,
-                            title: metadata.title,
-                            enabled: metadata.enabled,
-                            order: metadata.order,
-                            content: content
-                        };
-                    });
-                    updatedSections.sort((a, b) => a.order - b.order);
-                } else {
-                    updatedSections = defaultResume.sections.map(section => {
-                        if (section.type === 'summary') return { ...section, content: { summary: currentResume.content.summary || '' } };
-                        if (section.type === 'experience') return { ...section, content: { experiences: currentResume.content.experience || [] } };
-                        if (section.type === 'education') return { ...section, content: { education: currentResume.content.education || [] } };
-                        if (section.type === 'skills') return { ...section, content: { skills: currentResume.content.skills || [] } };
-                        if (section.type === 'projects') return { ...section, content: { projects: currentResume.content.projects || [] } };
-                        if (section.type === 'certifications') return { ...section, content: { certifications: currentResume.content.certifications || [] } };
-                        if (section.type === 'additional-info') return { ...section, content: { additionalInfo: currentResume.content.additionalInfo || [] } };
-                        return section;
-                    });
-                    if (currentResume.content.customSections && currentResume.content.customSections.length > 0) {
-                        currentResume.content.customSections.forEach((cs, idx) => {
-                            updatedSections.push({
-                                id: cs.id || `custom-${idx}`,
-                                type: 'custom' as const,
-                                title: cs.title || 'Custom Section',
-                                enabled: true,
-                                order: cs.order ?? updatedSections.length,
-                                content: {
-                                    custom: {
-                                        id: cs.id || `custom-${idx}`,
-                                        title: cs.title || 'Custom Section',
-                                        content: cs.content || '',
-                                    }
-                                }
-                            });
-                        });
-                    }
-                }
-
-                const resolvedTemplate = (currentResume.templateId || defaultResume.template) as TemplateType;
-                lastTemplateRef.current = resolvedTemplate;
-
-                dispatch({
-                    type: 'SET_RESUME',
-                    payload: {
-                        ...defaultResume,
-                        id: currentResume.id,
-                        template: resolvedTemplate,
-                        personalInfo: currentResume.content.personalInfo || defaultResume.personalInfo,
-                        sections: updatedSections,
-                        layout: currentResume.content.layout || defaultResume.layout,
-                        createdAt: currentResume.createdAt,
-                        updatedAt: currentResume.updatedAt,
-                    }
-                });
-            }
-        }
-    }, [currentResume, id, freshLoadedId, dispatch]);
-
-    useEffect(() => {
-        if (currentResume && currentResume.id === id && !isEditingTitle) {
-            setEditedTitle(currentResume.title);
-        }
-    }, [currentResume, id, isEditingTitle]);
-
-    const handleSave = useCallback(async () => {
-        if (!currentResume) return;
-
-        try {
-            await updateResume({
-                title: editedTitle || currentResume.title,
-                templateId: resume.template || 'modern',
-                content: frontendResumeToBackendContent(resume),
-            });
-        } catch {
-            // Error is already surfaced via ResumeBackendContext error state
-        }
-    }, [resume, currentResume, updateResume, editedTitle]);
-
-    // Global Cmd/Ctrl+S shortcut to trigger save
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-                e.preventDefault();
-                handleSave();
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [handleSave]);
-
-    const handleJumpToSection = useCallback((sectionName: string) => {
-        setActiveTab('content');
-        setIsLeftSidebarCollapsed(false);
-        if (activeSheet === 'ats') {
-            setActiveSheet('content');
-        }
-        setFocusSectionRequest({ target: sectionName, nonce: Date.now() });
-    }, [activeSheet]);
-
-    const handleTitleClick = () => setIsEditingTitle(true);
-
-    const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const newTitle = e.target.value;
-        setEditedTitle(newTitle);
-        if (titleSaveTimerRef.current) clearTimeout(titleSaveTimerRef.current);
-        titleSaveTimerRef.current = setTimeout(() => {
-            if (newTitle.trim() !== '' && currentResume && newTitle !== currentResume.title) {
-                Promise.resolve(updateResume({ title: newTitle })).catch(() => {});
-            }
-        }, 1000);
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowExportMenu(false);
+        setShowMoreMenu(false);
+      }
     };
-
-    const handleTitleBlur = () => {
-        setIsEditingTitle(false);
-        if (editedTitle.trim() === '') {
-            setEditedTitle(currentResume?.title || 'Untitled Resume');
-        } else if (currentResume && editedTitle !== currentResume.title) {
-            if (titleSaveTimerRef.current) clearTimeout(titleSaveTimerRef.current);
-            Promise.resolve(updateResume({ title: editedTitle })).catch(() => {});
-        }
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
     };
+  }, []);
 
-    const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            setIsEditingTitle(false);
-            if (editedTitle.trim() === '') setEditedTitle(currentResume?.title || 'Untitled Resume');
-            else if (currentResume && editedTitle !== currentResume.title) {
-                if (titleSaveTimerRef.current) clearTimeout(titleSaveTimerRef.current);
-                Promise.resolve(updateResume({ title: editedTitle })).catch(() => {});
-            }
-        } else if (e.key === 'Escape') {
-            setEditedTitle(currentResume?.title || 'Untitled Resume');
-            setIsEditingTitle(false);
-            if (titleSaveTimerRef.current) clearTimeout(titleSaveTimerRef.current);
-        }
+  useEffect(() => {
+    return () => {
+      if (titleSaveTimerRef.current) clearTimeout(titleSaveTimerRef.current);
     };
+  }, []);
 
-    const handleBack = () => navigate('/dashboard');
-    const handleShare = () => id && navigate(`/share/${id}`);
-    const handleVersions = () => id && navigate(`/versions/${id}`);
+  // PDF Export
+  const { previewRef } = usePDFExportContext();
+  const { handleExport, isExporting: isServerExporting } = usePDFExport(resume, previewRef);
 
-    const atsScoreBadgeColor =
-        atsValidation.score >= 85
-            ? 'bg-emerald-100 text-emerald-700'
-            : atsValidation.score >= 65
-            ? 'bg-amber-100 text-amber-700'
-            : 'bg-red-100 text-red-700';
+  const pageStyle = `
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    @media print {
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: white;
+      }
+      .print-wrapper {
+        display: block !important;
+        gap: 0 !important;
+      }
+      .resume-page {
+        box-sizing: border-box !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        overflow: hidden !important;
+      }
+      body {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        color-adjust: exact;
+      }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+      }
+    }
+  `;
 
-    if (!currentResume || currentResume.id !== id) {
-        if (error && !isLoading) {
-            return (
-                <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-                    <SEO title="Resume Editor" noindex />
-                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 max-w-md w-full text-center space-y-4">
-                        <h2 className="text-lg font-semibold text-gray-900">Unable to load resume</h2>
-                        <p className="text-sm text-red-600">{error}</p>
-                        <div className="flex items-center justify-center gap-3">
-                            <Button variant="secondary" size="sm" onClick={handleBack}>
-                                Back to Dashboard
-                            </Button>
-                            {id && (
-                                <Button
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={() => {
-                                        syncedIdRef.current = null;
-                                        setFreshLoadedId(null);
-                                        loadResume(id)
-                                            .then(() => setFreshLoadedId(id))
-                                            .catch(() => setFreshLoadedId(id));
-                                    }}
-                                >
-                                    Retry
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            );
-        }
+  const [isPrintExporting, setIsPrintExporting] = useState(false);
 
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-50">
-                <SEO title="Resume Editor" noindex />
-                <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-                    <p className="mt-4 text-gray-600">Loading resume...</p>
-                </div>
+  const handlePrint = useReactToPrint({
+    contentRef: previewRef,
+    documentTitle: formatExportFileName(resume.personalInfo.fullName),
+    onBeforePrint: async () => setIsPrintExporting(true),
+    onAfterPrint: () => setIsPrintExporting(false),
+    onPrintError: (errorLocation, err) => {
+      console.error('Print Export Error:', errorLocation, err);
+      setIsPrintExporting(false);
+      alert('Failed to open print dialog. Please try Download PDF instead.');
+    },
+    pageStyle,
+  });
+
+  const handleExportOption = async (mode: 'download' | 'print') => {
+    setShowExportMenu(false);
+    if (mode === 'download') {
+      await handleExport(undefined, pageStyle);
+      return;
+    }
+    if (!previewRef.current) {
+      alert('Resume preview is not ready yet. Please switch to Preview and try again.');
+      return;
+    }
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (isMobile) {
+      const previousTitle = document.title;
+      document.title = formatExportFileName(resume.personalInfo.fullName);
+      const restoreTitle = () => {
+        document.title = previousTitle;
+        window.removeEventListener('afterprint', restoreTitle);
+      };
+      window.addEventListener('afterprint', restoreTitle);
+      window.print();
+      setTimeout(restoreTitle, 10000);
+    } else {
+      handlePrint();
+    }
+  };
+
+  const isExporting = isServerExporting || isPrintExporting;
+  const syncedIdRef = useRef<string | null>(null);
+  const hydratedFromCreateRef = useRef<string | null>(null);
+  const [freshLoadedId, setFreshLoadedId] = useState<string | null>(() => {
+    if (!id) return null;
+    if (justCreated && currentResume?.id === id) return id;
+    if (hasFreshCache(id)) return id;
+    return null;
+  });
+  const lastTemplateRef = useRef(resume.template);
+
+  // Resolve the active backend resume immediately when a fresh cache entry exists
+  const activeBackendResume =
+    (currentResume && currentResume.id === id ? currentResume : null) ||
+    (id && hasFreshCache(id) ? getCachedResume(id) : null);
+
+  // Best-effort title from dashboard list while a cold fetch is in flight
+  const knownTitle =
+    activeBackendResume?.title || resumes.find((r) => r.id === id)?.title || '';
+
+  // Sync template changes to backend (only after the matching resume is hydrated)
+  useEffect(() => {
+    if (
+      syncedIdRef.current === id &&
+      resume.id === id &&
+      lastTemplateRef.current !== resume.template
+    ) {
+      lastTemplateRef.current = resume.template;
+      if (currentResume && currentResume.id === id) {
+        Promise.resolve(updateResume({ templateId: resume.template })).catch(() => {});
+      }
+    }
+  }, [resume.id, resume.template, currentResume, id, updateResume]);
+
+  // Load resume on mount or route id change (reuses fresh prefetch cache or skips redundant GET after Create wizard)
+  useEffect(() => {
+    if (!id) return;
+    if (hydratedFromCreateRef.current === id) return;
+
+    if (justCreated && currentResume?.id === id) {
+      hydratedFromCreateRef.current = id;
+      syncedIdRef.current = null;
+      setFreshLoadedId(id);
+      setActiveSectionId(null);
+      setActiveExperienceIndex(0);
+      // Clear history state so a manual browser reload fetches normally
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+      return;
+    }
+
+    let active = true;
+    const isFreshCached = hasFreshCache(id);
+    if (syncedIdRef.current !== id) {
+      setActiveSectionId(null);
+      setActiveExperienceIndex(0);
+    }
+    if (isFreshCached) {
+      setFreshLoadedId(id);
+    } else {
+      syncedIdRef.current = null;
+      setFreshLoadedId(null);
+    }
+
+    loadResume(id)
+      .then(() => {
+        if (active) setFreshLoadedId(id);
+      })
+      .catch(() => {
+        // Error state is surfaced cleanly by ResumeBackendContext + Retry UI
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, loadResume, hasFreshCache]);
+
+  // Hydrate backend resume into ResumeContext synchronously before paint to prevent sample-data flashes
+  useLayoutEffect(() => {
+    if (
+      activeBackendResume &&
+      activeBackendResume.id === id &&
+      freshLoadedId === id &&
+      syncedIdRef.current !== id
+    ) {
+      syncedIdRef.current = id;
+
+      const createdAt = new Date(activeBackendResume.createdAt);
+      const diffInSeconds = (Date.now() - createdAt.getTime()) / 1000;
+      setIsNewResume(diffInSeconds < 30);
+
+      const hydratedResume = backendResumeToEditorResume(activeBackendResume);
+      lastTemplateRef.current = hydratedResume.template;
+
+      dispatch({
+        type: 'SET_RESUME',
+        payload: hydratedResume,
+      });
+    }
+  }, [activeBackendResume, id, freshLoadedId, dispatch]);
+
+  useEffect(() => {
+    if (activeBackendResume && activeBackendResume.id === id && !isEditingTitle) {
+      setEditedTitle(activeBackendResume.title);
+    }
+  }, [activeBackendResume, id, isEditingTitle]);
+
+  const handleManualSave = useCallback(async () => {
+    if (!currentResume) return;
+    try {
+      await updateResume({
+        title: editedTitle || currentResume.title,
+        templateId: resume.template || 'professional',
+        content: frontendResumeToBackendContent(resume),
+      });
+    } catch {
+      // Surfaced cleanly via SaveStatusIndicator + Retry
+    }
+  }, [resume, currentResume, updateResume, editedTitle]);
+
+  const handleRetrySave = useCallback(async () => {
+    try {
+      await retrySave();
+    } catch {
+      await handleManualSave();
+    }
+  }, [retrySave, handleManualSave]);
+
+  // Global Cmd/Ctrl+S shortcut
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        handleManualSave();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleManualSave]);
+
+  const handleJumpToSection = useCallback((sectionTarget: string, fieldName?: string) => {
+    if (sectionTarget === 'design') {
+      setActiveMode('design');
+      return;
+    }
+    setActiveMode('edit');
+    setFocusField(fieldName || null);
+    setFocusSectionRequest({ target: sectionTarget, field: fieldName, nonce: Date.now() });
+  }, []);
+
+  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newTitle = e.target.value;
+    setEditedTitle(newTitle);
+    if (titleSaveTimerRef.current) clearTimeout(titleSaveTimerRef.current);
+    titleSaveTimerRef.current = setTimeout(() => {
+      if (newTitle.trim() !== '' && currentResume && newTitle !== currentResume.title) {
+        Promise.resolve(updateResume({ title: newTitle })).catch(() => {});
+      }
+    }, 900);
+  };
+
+  const commitTitle = () => {
+    setIsEditingTitle(false);
+    if (editedTitle.trim() === '') {
+      setEditedTitle(currentResume?.title || 'Untitled Resume');
+    } else if (currentResume && editedTitle !== currentResume.title) {
+      if (titleSaveTimerRef.current) clearTimeout(titleSaveTimerRef.current);
+      Promise.resolve(updateResume({ title: editedTitle })).catch(() => {});
+    }
+  };
+
+  const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      commitTitle();
+    } else if (e.key === 'Escape') {
+      setEditedTitle(currentResume?.title || 'Untitled Resume');
+      setIsEditingTitle(false);
+      if (titleSaveTimerRef.current) clearTimeout(titleSaveTimerRef.current);
+    }
+  };
+
+  const isResumeReady = Boolean(
+    activeBackendResume &&
+      activeBackendResume.id === id &&
+      freshLoadedId === id &&
+      resume.id === id
+  );
+
+  if (!isResumeReady) {
+    if (error && !isLoading) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
+          <SEO title="Resume Editor" noindex />
+          <div className="bg-surface rounded-card border border-border-ui p-6 max-w-md w-full text-center space-y-4">
+            <h2 className="text-[18px] font-bold text-ink">Unable to load resume</h2>
+            <p className="text-[14px] text-danger">{error}</p>
+            <div className="flex items-center justify-center gap-3">
+              <Button variant="secondary" size="sm" onClick={() => navigate('/dashboard')}>
+                Back to resumes
+              </Button>
+              {id && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    syncedIdRef.current = null;
+                    setFreshLoadedId(null);
+                    loadResume(id, { force: true })
+                      .then(() => setFreshLoadedId(id))
+                      .catch(() => setFreshLoadedId(id));
+                  }}
+                >
+                  Retry
+                </Button>
+              )}
             </div>
-        );
+          </div>
+        </div>
+      );
     }
 
     return (
-        <div className="h-screen flex flex-col bg-slate-100 print:h-auto print:overflow-visible print:bg-white print:block">
-            <SEO title={currentResume.title || 'Resume Editor'} noindex />
-            <QuickStartTutorial resumeId={id} isNewResume={isNewResume} />
-
-            {/* Clean Top Header */}
-            <header className="bg-white border-b border-gray-200 px-2.5 sm:px-4 h-13 py-2 flex items-center justify-between gap-2 print:hidden sticky top-0 z-30">
-                {/* Left: Back + Editable Title + Unified Save Status */}
-                <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-                    <button
-                        type="button"
-                        onClick={handleBack}
-                        className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors flex-shrink-0"
-                        title="Back to Dashboard"
-                        aria-label="Back to Dashboard"
-                    >
-                        <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-                    </button>
-
-                    <div className="min-w-0 flex-1 flex items-center gap-2.5">
-                        <div className="min-w-0 max-w-[200px] sm:max-w-[300px]">
-                            {isEditingTitle ? (
-                                <input
-                                    type="text"
-                                    value={editedTitle}
-                                    onChange={handleTitleChange}
-                                    onBlur={handleTitleBlur}
-                                    onKeyDown={handleTitleKeyDown}
-                                    autoFocus
-                                    className="text-sm sm:text-base font-semibold text-gray-900 border-b-2 border-blue-600 focus:outline-none bg-transparent px-0.5 w-full"
-                                />
-                            ) : (
-                                <button
-                                    type="button"
-                                    className="flex items-center gap-1.5 cursor-pointer group min-w-0 text-left"
-                                    onClick={handleTitleClick}
-                                    title="Click to rename resume"
-                                >
-                                    <h1 className="text-sm sm:text-base font-semibold text-gray-900 group-hover:text-blue-600 transition-colors truncate">
-                                        {editedTitle || currentResume.title}
-                                    </h1>
-                                    <Edit2 className="w-3 h-3 text-gray-400 group-hover:text-blue-600 transition-colors flex-shrink-0" />
-                                </button>
-                            )}
-                            <div className="sm:hidden">
-                                <SaveStatusIndicator isSaving={isSaving} hasError={!!error} />
-                            </div>
-                        </div>
-
-                        <div className="hidden sm:block border-l border-gray-200 pl-2.5 flex-shrink-0">
-                            <SaveStatusIndicator isSaving={isSaving} hasError={!!error} />
-                        </div>
-                    </div>
-                </div>
-
-                {/* Right: Undo/Redo + Template + Save + Export + More */}
-                <div className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
-                    {/* Undo / Redo */}
-                    <div className="hidden md:flex items-center border-r border-gray-200 pr-2 mr-0.5 gap-0.5">
-                        <button
-                            type="button"
-                            onClick={undo}
-                            disabled={!canUndo}
-                            className="p-1.5 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
-                            title={`Undo (${undoShortcut})`}
-                            aria-label="Undo"
-                        >
-                            <Undo2 className="w-4 h-4" />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={redo}
-                            disabled={!canRedo}
-                            className="p-1.5 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
-                            title={`Redo (${redoShortcut})`}
-                            aria-label="Redo"
-                        >
-                            <Redo2 className="w-4 h-4" />
-                        </button>
-                    </div>
-
-                    {/* 1-Click Template Picker */}
-                    <Button
-                        data-tutorial="template-selector"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setShowTemplateModal(true)}
-                        className="px-2 sm:px-3 py-1.5 active:scale-95 transition-all"
-                        title="Change Template"
-                    >
-                        <Layout className="w-4 h-4 sm:mr-1.5" />
-                        <span className="hidden sm:inline">Templates</span>
-                    </Button>
-
-                    {/* Save Button */}
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={handleSave}
-                        disabled={isSaving}
-                        className="px-2 sm:px-3 py-1.5 flex-shrink-0 active:scale-95 transition-transform"
-                        title={`Save (${saveShortcut})`}
-                    >
-                        {isSaving ? (
-                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
-                        ) : (
-                            <>
-                                <Save className="w-4 h-4 sm:mr-1.5" />
-                                <span className="hidden md:inline">Save</span>
-                            </>
-                        )}
-                    </Button>
-
-                    {/* Export PDF Menu */}
-                    <div className="relative" ref={exportMenuRef}>
-                        <Button
-                            data-tutorial="export-button"
-                            variant="primary"
-                            size="sm"
-                            onClick={() => setShowExportMenu(!showExportMenu)}
-                            disabled={isExporting}
-                            className="px-2.5 sm:px-3.5 py-1.5 flex-shrink-0 active:scale-95 transition-transform"
-                        >
-                            {isExporting ? (
-                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                            ) : (
-                                <>
-                                    <Download className="w-4 h-4 sm:mr-1.5" />
-                                    <span className="hidden sm:inline">Export PDF</span>
-                                    <ChevronDown className="w-3.5 h-3.5 ml-0.5" />
-                                </>
-                            )}
-                        </Button>
-
-                        {showExportMenu && !isExporting && (
-                            <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-lg z-50 border border-gray-200 py-1.5">
-                                <button
-                                    type="button"
-                                    className="flex items-start gap-3 w-full text-left px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                                    onClick={() => handleExportOption('download')}
-                                >
-                                    <Download className="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" />
-                                    <div>
-                                        <div className="font-medium text-gray-900">Download PDF</div>
-                                        <div className="text-xs text-gray-500">Best formatting · Direct download</div>
-                                    </div>
-                                </button>
-                                <button
-                                    type="button"
-                                    className="flex items-start gap-3 w-full text-left px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors border-t border-gray-100"
-                                    onClick={() => handleExportOption('print')}
-                                >
-                                    <Printer className="w-4 h-4 mt-0.5 text-gray-600 flex-shrink-0" />
-                                    <div>
-                                        <div className="font-medium text-gray-900">Print / Save as PDF</div>
-                                        <div className="text-xs text-gray-500">Instant · Opens print dialog</div>
-                                    </div>
-                                </button>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Overflow More Menu (Desktop & Mobile) */}
-                    <div className="relative" ref={moreMenuRef}>
-                        <button
-                            type="button"
-                            onClick={() => setShowMoreMenu(!showMoreMenu)}
-                            className="p-1.5 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 border border-transparent hover:border-gray-200 transition-colors"
-                            title="More actions"
-                            aria-label="More actions"
-                        >
-                            <MoreHorizontal className="w-4 h-4 sm:w-5 sm:h-5" />
-                        </button>
-
-                        {showMoreMenu && (
-                            <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg z-50 border border-gray-200 py-1.5">
-                                {/* Mobile Undo / Redo */}
-                                <div className="md:hidden border-b border-gray-100 pb-1 mb-1">
-                                    <button
-                                        type="button"
-                                        onClick={() => { undo(); setShowMoreMenu(false); }}
-                                        disabled={!canUndo}
-                                        className="flex items-center gap-2.5 w-full text-left px-3.5 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40"
-                                    >
-                                        <Undo2 className="w-4 h-4 text-gray-500" />
-                                        <span>Undo</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => { redo(); setShowMoreMenu(false); }}
-                                        disabled={!canRedo}
-                                        className="flex items-center gap-2.5 w-full text-left px-3.5 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40"
-                                    >
-                                        <Redo2 className="w-4 h-4 text-gray-500" />
-                                        <span>Redo</span>
-                                    </button>
-                                </div>
-
-                                <button
-                                    type="button"
-                                    onClick={() => { setShowMoreMenu(false); handleVersions(); }}
-                                    className="flex items-center gap-2.5 w-full text-left px-3.5 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                                >
-                                    <History className="w-4 h-4 text-gray-500" />
-                                    <span>Version History</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => { setShowMoreMenu(false); handleShare(); }}
-                                    className="flex items-center gap-2.5 w-full text-left px-3.5 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                                >
-                                    <Share2 className="w-4 h-4 text-gray-500" />
-                                    <span>Share Resume</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => { setShowMoreMenu(false); setShowDataModal(true); }}
-                                    className="flex items-center gap-2.5 w-full text-left px-3.5 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors border-t border-gray-100 mt-1 pt-2"
-                                >
-                                    <Database className="w-4 h-4 text-gray-500" />
-                                    <span>Import / Export JSON & Reset</span>
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </header>
-
-            {/* 1-Click Controlled Template Picker Modal */}
-            <TemplateSelector
-                currentTemplate={resume.template || 'modern'}
-                onTemplateChange={(template) => dispatch({ type: 'SET_TEMPLATE', payload: template })}
-                isOpen={showTemplateModal}
-                onClose={() => setShowTemplateModal(false)}
-                hideTrigger
-            />
-
-            {/* Data Management Modal (JSON Import/Export & Reset) */}
-            <Modal
-                isOpen={showDataModal}
-                onClose={() => setShowDataModal(false)}
-                title="Data Management"
-                size="sm"
+      <div className="h-screen flex flex-col bg-canvas text-ink overflow-hidden">
+        <SEO title={knownTitle || 'Resume Editor'} noindex />
+        {/* Geometry-matched Top Header */}
+        <header className="bg-surface border-b border-border-ui px-3 sm:px-5 h-16 flex items-center justify-between gap-3 flex-shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="w-10 h-10 -ml-1 rounded-control flex items-center justify-center text-ink hover:bg-canvas transition-colors flex-shrink-0"
+              aria-label="Back to My resumes"
+              title="Back to My resumes"
             >
-                <DataManagement />
-            </Modal>
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="min-w-0 max-w-[180px] sm:max-w-[260px]">
+              {knownTitle ? (
+                <p className="truncate text-[15px] sm:text-[16px] font-bold text-ink">
+                  {knownTitle}
+                </p>
+              ) : (
+                <div className="w-36 h-4 rounded bg-canvas animate-pulse" />
+              )}
+              <p className="text-[12px] text-ink-muted mt-0.5">Loading…</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+            <div className="hidden lg:block w-24 h-[42px] rounded-control bg-canvas animate-pulse" />
+            <div className="hidden lg:block w-28 h-[42px] rounded-control bg-accent-soft/60 animate-pulse" />
+            <div className="w-10 h-10 rounded-control bg-canvas animate-pulse" />
+            <div className="w-32 h-[42px] rounded-control bg-accent/20 animate-pulse" />
+          </div>
+        </header>
 
-            {error && (
-                <div className="bg-red-50 border-b border-red-200 px-4 py-2.5 print:hidden">
-                    <p className="text-xs sm:text-sm text-red-800">{error}</p>
+        {/* Geometry-matched 2-Pane Workspace */}
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          <aside className="hidden lg:flex flex-col w-[460px] xl:w-[500px] bg-surface border-r border-border-ui flex-shrink-0">
+            <div className="grid grid-cols-3 gap-2 px-5 pt-4 pb-2 flex-shrink-0">
+              <div className="h-[42px] rounded-control bg-accent-soft/60 animate-pulse" />
+              <div className="h-[42px] rounded-control bg-canvas animate-pulse" />
+              <div className="h-[42px] rounded-control bg-canvas animate-pulse" />
+            </div>
+            <div className="px-5 py-4 space-y-4">
+              <div className="w-40 h-7 rounded bg-canvas animate-pulse" />
+              <div className="space-y-2.5">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="h-[54px] rounded-[12px] bg-canvas animate-pulse" />
+                ))}
+              </div>
+            </div>
+          </aside>
+
+          <main className="flex-1 min-w-0 min-h-0 bg-canvas flex flex-col">
+            <EditorPreviewSkeleton />
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-screen flex flex-col bg-canvas text-ink print:h-auto print:overflow-visible print:bg-white print:block">
+      <SEO title={activeBackendResume!.title || 'Resume Editor'} noindex />
+      <QuickStartTutorial
+        resumeId={id}
+        isNewResume={isNewResume}
+        open={showTour}
+        onClose={() => setShowTour(false)}
+      />
+
+      {/* Unified Top Editor Header (matches Web-* & Mobile-* Editor frames) */}
+      <header className="bg-surface border-b border-border-ui px-3 sm:px-5 h-16 flex items-center justify-between gap-3 print:hidden sticky top-0 z-30 flex-shrink-0">
+        {/* Left: Back + Editable Title + Unified Save Status + Desktop Undo/Redo */}
+        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            className="w-10 h-10 -ml-1 rounded-control flex items-center justify-center text-ink hover:bg-canvas transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            aria-label="Back to My resumes"
+            title="Back to My resumes"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+
+          <div className="min-w-0 max-w-[180px] sm:max-w-[260px]">
+            {isEditingTitle ? (
+              <input
+                type="text"
+                value={editedTitle}
+                onChange={handleTitleChange}
+                onBlur={commitTitle}
+                onKeyDown={handleTitleKeyDown}
+                autoFocus
+                aria-label="Resume title"
+                className="text-[15px] sm:text-[16px] font-bold text-ink border-b-2 border-accent focus:outline-none bg-transparent w-full"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsEditingTitle(true)}
+                className="block w-full text-left truncate text-[15px] sm:text-[16px] font-bold text-ink hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+                title="Click to rename resume"
+              >
+                {editedTitle || activeBackendResume!.title}
+              </button>
+            )}
+            <div className="mt-0.5">
+              <SaveStatusIndicator
+                status={saveStatus}
+                isSaving={isSaving}
+                hasError={!!error}
+                onRetry={saveStatus === 'error' || saveStatus === 'unsaved' ? handleRetrySave : undefined}
+              />
+            </div>
+          </div>
+
+          {/* Desktop Undo / Redo */}
+          <div className="hidden lg:flex items-center gap-1 ml-4">
+            <button
+              type="button"
+              onClick={undo}
+              disabled={!canUndo}
+              aria-label="Undo"
+              title={`Undo (${undoShortcut})`}
+              className="w-10 h-10 rounded-control flex items-center justify-center text-ink-subtle hover:text-ink hover:bg-canvas disabled:opacity-35 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Undo2 className="w-[18px] h-[18px]" />
+            </button>
+            <button
+              type="button"
+              onClick={redo}
+              disabled={!canRedo}
+              aria-label="Redo"
+              title={`Redo (${redoShortcut})`}
+              className="w-10 h-10 rounded-control flex items-center justify-center text-ink-subtle hover:text-ink hover:bg-canvas disabled:opacity-35 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Redo2 className="w-[18px] h-[18px]" />
+            </button>
+          </div>
+        </div>
+
+        {/* Right: Desktop Templates + Direct edit + Export PDF + More | Mobile Document Menu + Export PDF */}
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+          {/* Desktop Templates */}
+          <Button
+            data-tutorial="template-selector"
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowTemplateModal(true)}
+            className="hidden lg:inline-flex min-h-[42px] px-4"
+          >
+            Templates
+          </Button>
+
+          {/* Desktop Direct Edit Toggle */}
+          <button
+            type="button"
+            data-tutorial="direct-edit"
+            onClick={() => setDirectEditEnabled((prev) => !prev)}
+            aria-pressed={directEditEnabled}
+            className={`hidden lg:inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-control text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              directEditEnabled
+                ? 'bg-accent text-white'
+                : 'bg-accent-soft text-accent hover:bg-[#E2DCFF]'
+            }`}
+            title="Toggle direct inline editing on the resume preview"
+          >
+            {directEditEnabled && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+            <span>Direct edit</span>
+          </button>
+
+          {/* Document Overflow Menu (Mobile Undo/Redo + Templates + Versions + Share + JSON + Quick tour) */}
+          <div className="relative" ref={moreMenuRef}>
+            <button
+              type="button"
+              data-tutorial="document-menu"
+              onClick={() => setShowMoreMenu((prev) => !prev)}
+              aria-label="Document menu"
+              aria-expanded={showMoreMenu}
+              className="w-10 h-10 rounded-control flex items-center justify-center text-ink-subtle hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              title="Document options"
+            >
+              <MoreHorizontal className="w-5 h-5" />
+            </button>
+
+            {showMoreMenu && (
+              <div className="absolute right-0 mt-2 w-56 bg-surface border border-border-ui rounded-card shadow-lg py-1.5 z-50">
+                <div className="lg:hidden border-b border-border-ui pb-1 mb-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      undo();
+                      setShowMoreMenu(false);
+                    }}
+                    disabled={!canUndo}
+                    className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-40 flex items-center gap-2.5"
+                  >
+                    <Undo2 className="w-4 h-4 text-ink-muted" />
+                    <span>Undo</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      redo();
+                      setShowMoreMenu(false);
+                    }}
+                    disabled={!canRedo}
+                    className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-40 flex items-center gap-2.5"
+                  >
+                    <Redo2 className="w-4 h-4 text-ink-muted" />
+                    <span>Redo</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreMenu(false);
+                      setShowTemplateModal(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+                  >
+                    <Layout className="w-4 h-4 text-ink-muted" />
+                    <span>Templates</span>
+                  </button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    if (id) navigate(`/versions/${id}`);
+                  }}
+                  className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+                >
+                  <History className="w-4 h-4 text-ink-muted" />
+                  <span>Version history</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    if (id) navigate(`/share/${id}`);
+                  }}
+                  className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+                >
+                  <Share2 className="w-4 h-4 text-ink-muted" />
+                  <span>Share resume</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setShowDataModal(true);
+                  }}
+                  className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5 border-t border-border-ui mt-1 pt-2.5"
+                >
+                  <Database className="w-4 h-4 text-ink-muted" />
+                  <span>Import / Export JSON</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setActiveMode('edit');
+                    setActiveSectionId(null);
+                    setShowTour(true);
+                  }}
+                  className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5 border-t border-border-ui mt-1 pt-2.5"
+                >
+                  <HelpCircle className="w-4 h-4 text-accent" />
+                  <span>Quick tour</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Primary Export PDF Action + Secondary Formats Menu */}
+          <div className="relative" ref={exportMenuRef}>
+            <div className="inline-flex items-stretch rounded-control overflow-hidden bg-accent">
+              <button
+                type="button"
+                data-tutorial="export-button"
+                onClick={() => handleExportOption('download')}
+                disabled={isExporting}
+                className="px-3.5 sm:px-4 min-h-[42px] text-[13px] sm:text-[14px] font-semibold text-white hover:bg-accent-hover transition-colors disabled:opacity-60 inline-flex items-center gap-1.5"
+              >
+                {isExporting ? (
+                  <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <span>Export PDF</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowExportMenu((prev) => !prev)}
+                disabled={isExporting}
+                aria-label="More export options"
+                aria-expanded={showExportMenu}
+                className="px-2 min-h-[42px] text-white/90 hover:text-white hover:bg-accent-hover border-l border-white/20 transition-colors"
+              >
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            </div>
+
+            {showExportMenu && !isExporting && (
+              <div className="absolute right-0 mt-2 w-64 bg-surface border border-border-ui rounded-card shadow-lg py-1.5 z-50">
+                <button
+                  type="button"
+                  onClick={() => handleExportOption('download')}
+                  className="w-full px-4 py-2.5 text-left hover:bg-canvas flex items-start gap-3 transition-colors"
+                >
+                  <Download className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-[13px] font-semibold text-ink">Download PDF</p>
+                    <p className="text-[12px] text-ink-muted">Matches current preview</p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExportOption('print')}
+                  className="w-full px-4 py-2.5 text-left hover:bg-canvas flex items-start gap-3 border-t border-border-ui transition-colors"
+                >
+                  <Printer className="w-4 h-4 text-ink-muted mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-[13px] font-semibold text-ink">Print / Save as PDF</p>
+                    <p className="text-[12px] text-ink-muted">Opens browser print dialog</p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    setShowDataModal(true);
+                  }}
+                  className="w-full px-4 py-2.5 text-left hover:bg-canvas flex items-start gap-3 border-t border-border-ui transition-colors"
+                >
+                  <Database className="w-4 h-4 text-ink-muted mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-[13px] font-semibold text-ink">Export JSON backup</p>
+                    <p className="text-[12px] text-ink-muted">Portable resume data</p>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Workspace */}
+      <div className="flex-1 flex min-h-0 overflow-hidden print:overflow-visible print:block">
+        {/* Left Panel (Desktop always visible; Mobile full-width when activeMode !== 'preview') */}
+        <aside
+          className={`${
+            activeMode === 'preview' ? 'hidden lg:flex' : 'flex'
+          } flex-col w-full lg:w-[460px] xl:w-[500px] bg-surface lg:border-r border-border-ui flex-shrink-0 min-h-0 print:hidden`}
+        >
+          {/* Desktop 3-Pill Mode Switcher (Preview is always visible on the right pane on desktop) */}
+          <div className="hidden lg:grid grid-cols-3 gap-2 px-5 pt-4 pb-2 flex-shrink-0">
+            {(
+              [
+                ['edit', 'Edit'],
+                ['design', 'Design'],
+                ['ats', 'ATS check'],
+              ] as const
+            ).map(([mode, label]) => {
+              const desktopActiveMode: EditorMode =
+                activeMode === 'preview' ? 'edit' : activeMode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  data-tutorial={
+                    mode === 'design'
+                      ? 'design-tab'
+                      : mode === 'ats'
+                      ? 'ats-tab'
+                      : 'edit-tab'
+                  }
+                  onClick={() => setActiveMode(mode)}
+                  aria-pressed={desktopActiveMode === mode}
+                  className={`min-h-[42px] rounded-control text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    desktopActiveMode === mode
+                      ? 'bg-accent-soft text-accent'
+                      : 'bg-canvas text-ink hover:bg-[#ECEFF7]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Panel Content (Edit kept mounted via CSS to preserve entry/cursor/scroll state!) */}
+          <div className="flex-1 min-h-0 relative">
+            <div
+              className={
+                activeMode === 'edit' || activeMode === 'preview' ? 'h-full' : 'hidden'
+              }
+            >
+              <EditorSidebar
+                activeSectionId={activeSectionId}
+                onSelectSection={(secId) => {
+                  setActiveSectionId(secId);
+                  if (secId !== 'personal-info') setFocusField(null);
+                }}
+                focusField={focusField}
+                activeExperienceIndex={activeExperienceIndex}
+                onActiveExperienceIndexChange={setActiveExperienceIndex}
+                focusSectionRequest={focusSectionRequest}
+              />
+            </div>
+
+            {activeMode === 'design' && (
+              <div className="h-full">
+                <LayoutControls onOpenTemplates={() => setShowTemplateModal(true)} />
+              </div>
             )}
 
-            {/* Main 2-Pane Workspace */}
-            <div className="flex-1 flex overflow-hidden relative print:overflow-visible print:block">
-                {/* Desktop Left Panel (Unified Tabbed Workspace: Content | Design | ATS) */}
-                <aside
-                    className={`hidden lg:flex flex-col bg-white border-r border-gray-200 print:hidden transition-all duration-300 ease-in-out flex-shrink-0 ${
-                        isLeftSidebarCollapsed ? 'w-16' : 'w-[460px] xl:w-[500px]'
-                    }`}
-                >
-                    {!isLeftSidebarCollapsed && (
-                        <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-gray-200 bg-white flex-shrink-0">
-                            {/* Segmented Mode Tabs */}
-                            <div className="flex items-center bg-gray-100 p-0.5 rounded-lg flex-1">
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('content')}
-                                    className={`flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                                        activeTab === 'content'
-                                            ? 'bg-white text-gray-900 shadow-sm'
-                                            : 'text-gray-600 hover:text-gray-900'
-                                    }`}
-                                >
-                                    <FileText className="w-3.5 h-3.5" />
-                                    <span>Content</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    data-tutorial="layout-controls"
-                                    onClick={() => setActiveTab('design')}
-                                    className={`flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                                        activeTab === 'design'
-                                            ? 'bg-white text-gray-900 shadow-sm'
-                                            : 'text-gray-600 hover:text-gray-900'
-                                    }`}
-                                >
-                                    <Palette className="w-3.5 h-3.5" />
-                                    <span>Design</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('ats')}
-                                    className={`flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                                        activeTab === 'ats'
-                                            ? 'bg-white text-gray-900 shadow-sm'
-                                            : 'text-gray-600 hover:text-gray-900'
-                                    }`}
-                                >
-                                    <ShieldCheck className="w-3.5 h-3.5" />
-                                    <span>ATS</span>
-                                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${atsScoreBadgeColor}`}>
-                                        {atsValidation.score}
-                                    </span>
-                                </button>
-                            </div>
+            {activeMode === 'ats' && (
+              <div className="h-full overflow-y-auto px-5 py-5 custom-scrollbar pb-24 lg:pb-8">
+                <ATSScorePanel
+                  validation={atsValidation}
+                  onJumpToSection={handleJumpToSection}
+                />
+              </div>
+            )}
+          </div>
+        </aside>
 
-                            <button
-                                type="button"
-                                onClick={() => setIsLeftSidebarCollapsed(true)}
-                                className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-700 transition-colors flex-shrink-0"
-                                title="Collapse editor panel"
-                                aria-label="Collapse editor panel"
-                            >
-                                <PanelLeftClose className="w-4 h-4" />
-                            </button>
-                        </div>
-                    )}
+        {/* Right Live Preview Pane (Always visible on desktop; visible on mobile when Preview tab selected or when printing) */}
+        <main
+          data-tutorial="live-preview"
+          className={`${
+            activeMode === 'preview' ? 'flex' : 'hidden lg:flex'
+          } flex-1 min-w-0 min-h-0 bg-canvas flex-col print:block print:bg-white print:overflow-visible`}
+        >
+          <PreviewContainer
+            className="h-full w-full"
+            showZoomControls={true}
+            enableDirectEdit={true}
+            directEditEnabled={directEditEnabled}
+            onToggleDirectEdit={() => setDirectEditEnabled((prev) => !prev)}
+            showInlineDirectEditToggle={true}
+            onFocusSection={handleJumpToSection}
+            activeSectionId={activeSectionId}
+            isVisible={activeMode === 'preview'}
+          />
+        </main>
+      </div>
 
-                    {/* Active Tab Content */}
-                    <div className="flex-1 min-h-0 overflow-hidden">
-                        {isLeftSidebarCollapsed ? (
-                            <EditorSidebar
-                                isCollapsed={true}
-                                hideAtsPanel={true}
-                                onToggleCollapse={() => {
-                                    setActiveTab('content');
-                                    setIsLeftSidebarCollapsed(false);
-                                }}
-                                focusSectionRequest={focusSectionRequest}
-                            />
-                        ) : activeTab === 'content' ? (
-                            <EditorSidebar
-                                isCollapsed={false}
-                                hideAtsPanel={true}
-                                onToggleCollapse={() => setIsLeftSidebarCollapsed(true)}
-                                focusSectionRequest={focusSectionRequest}
-                            />
-                        ) : activeTab === 'design' ? (
-                            <LayoutControls />
-                        ) : (
-                            <div className="h-full overflow-y-auto p-4 bg-gray-50/70 custom-scrollbar">
-                                <ATSScorePanel
-                                    validation={atsValidation}
-                                    defaultExpanded={true}
-                                    onJumpToSection={handleJumpToSection}
-                                />
-                            </div>
-                        )}
-                    </div>
-                </aside>
+      {/* Mobile Bottom 4-Tab Bar (matches Mobile-Sections/Personal-details/Experience/Design/ATS/Preview) */}
+      <nav
+        aria-label="Editor navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-border-ui grid grid-cols-4 h-[64px] print:hidden"
+      >
+        {(
+          [
+            ['edit', 'Edit', Pencil],
+            ['preview', 'Preview', FileText],
+            ['design', 'Design', Sparkles],
+            ['ats', 'ATS check', Check],
+          ] as const
+        ).map(([mode, label, Icon]) => {
+          const isActive = activeMode === mode;
+          return (
+            <button
+              key={mode}
+              type="button"
+              data-tutorial={
+                mode === 'edit'
+                  ? 'edit-tab'
+                  : mode === 'preview'
+                  ? 'preview-tab'
+                  : mode === 'design'
+                  ? 'design-tab-mobile'
+                  : 'ats-tab-mobile'
+              }
+              onClick={() => setActiveMode(mode)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`relative flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
+                isActive ? 'text-accent' : 'text-ink-subtle hover:text-ink'
+              }`}
+            >
+              {isActive && (
+                <span className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-[3px] bg-accent rounded-b-full" />
+              )}
+              <Icon className="w-[18px] h-[18px]" />
+              <span className="text-[12px] font-semibold leading-none">{label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
-                {/* Right Panel (Spacious Auto-Fit Live Preview) */}
-                <main className="flex-1 min-w-0 overflow-hidden bg-slate-100/90 print:overflow-visible print:bg-white print:p-0 relative flex flex-col">
-                    <div
-                        className="absolute inset-0 z-0 opacity-[0.04] pointer-events-none print:hidden"
-                        style={{
-                            backgroundImage: 'radial-gradient(#334155 1px, transparent 1px)',
-                            backgroundSize: '20px 20px',
-                        }}
-                    />
+      {/* Controlled Templates Modal (renders live resume content + page count) */}
+      <TemplateSelector
+        resume={resume}
+        currentTemplate={resume.template || 'professional'}
+        onTemplateChange={(template) => dispatch({ type: 'SET_TEMPLATE', payload: template })}
+        isOpen={showTemplateModal}
+        onClose={() => setShowTemplateModal(false)}
+        hideTrigger
+      />
 
-                    <div className="flex-1 min-h-0 pt-2 sm:pt-4 z-10 relative print:p-0 print:min-h-0">
-                        <PreviewContainer
-                            className="h-full w-full"
-                            showZoomControls={true}
-                            enableDirectEdit={true}
-                            onFocusSection={handleJumpToSection}
-                        />
-                    </div>
-                </main>
-
-                {/* Mobile Bottom Sheets */}
-                <BottomSheet isOpen={activeSheet === 'content'} onClose={() => setActiveSheet(null)} title="Edit Content">
-                    <EditorSidebar hideAtsPanel={true} focusSectionRequest={focusSectionRequest} />
-                </BottomSheet>
-
-                <BottomSheet isOpen={activeSheet === 'design'} onClose={() => setActiveSheet(null)} title="Design & Layout">
-                    <LayoutControls />
-                </BottomSheet>
-
-                <BottomSheet isOpen={activeSheet === 'ats'} onClose={() => setActiveSheet(null)} title="ATS Check">
-                    <div className="p-4 bg-gray-50/70 min-h-full">
-                        <ATSScorePanel
-                            validation={atsValidation}
-                            defaultExpanded={true}
-                            onJumpToSection={handleJumpToSection}
-                        />
-                    </div>
-                </BottomSheet>
-
-                {/* Mobile Bottom Navigation */}
-                <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200 px-2 py-1.5 flex items-center justify-around z-40 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] print:hidden safe-area-bottom">
-                    <button
-                        type="button"
-                        onClick={() => setActiveSheet('content')}
-                        className={`flex flex-col items-center gap-0.5 flex-1 py-1 transition-all relative ${
-                            activeSheet === 'content' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-900'
-                        }`}
-                    >
-                        {activeSheet === 'content' && <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-8 h-1 bg-blue-600 rounded-b-full" />}
-                        <Edit2 className="w-4 h-4" />
-                        <span className="text-[10px] font-semibold">Edit</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveSheet(null)}
-                        className={`flex flex-col items-center gap-0.5 flex-1 py-1 transition-all relative ${
-                            activeSheet === null ? 'text-blue-600' : 'text-gray-500 hover:text-gray-900'
-                        }`}
-                    >
-                        {activeSheet === null && <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-8 h-1 bg-blue-600 rounded-b-full" />}
-                        <Eye className="w-4 h-4" />
-                        <span className="text-[10px] font-semibold">Preview</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveSheet('design')}
-                        className={`flex flex-col items-center gap-0.5 flex-1 py-1 transition-all relative ${
-                            activeSheet === 'design' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-900'
-                        }`}
-                    >
-                        {activeSheet === 'design' && <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-8 h-1 bg-blue-600 rounded-b-full" />}
-                        <Palette className="w-4 h-4" />
-                        <span className="text-[10px] font-semibold">Design</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveSheet('ats')}
-                        className={`flex flex-col items-center gap-0.5 flex-1 py-1 transition-all relative ${
-                            activeSheet === 'ats' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-900'
-                        }`}
-                    >
-                        {activeSheet === 'ats' && <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-8 h-1 bg-blue-600 rounded-b-full" />}
-                        <div className="relative">
-                            <ShieldCheck className="w-4 h-4" />
-                        </div>
-                        <span className="text-[10px] font-semibold">ATS ({atsValidation.score})</span>
-                    </button>
-                </nav>
-            </div>
-        </div>
-    );
+      {/* Data Management Modal (JSON Import / Export & Reset) */}
+      <Modal
+        isOpen={showDataModal}
+        onClose={() => setShowDataModal(false)}
+        title="Import & export data"
+        size="sm"
+      >
+        <DataManagement />
+      </Modal>
+    </div>
+  );
 };
 
 export const EditorPage: React.FC = () => {
-    return (
-        <PDFExportProvider>
-            <EditorPageContent />
-        </PDFExportProvider>
-    );
+  return (
+    <PDFExportProvider>
+      <EditorPageContent />
+    </PDFExportProvider>
+  );
 };

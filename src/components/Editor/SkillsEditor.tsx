@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
-import { Button, Input } from "../UI";
+import { Button, Input, Modal } from "../UI";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { Skill, SkillCategory } from "../../types/resume.types";
@@ -53,10 +53,10 @@ export interface SkillTagInputProps {
  * Skill level options
  */
 const SKILL_LEVELS = [
-    { value: "beginner", label: "Beginner", color: "bg-gray-100 text-gray-800" },
-    { value: "intermediate", label: "Intermediate", color: "bg-blue-100 text-blue-800" },
-    { value: "advanced", label: "Advanced", color: "bg-green-100 text-green-800" },
-    { value: "expert", label: "Expert", color: "bg-purple-100 text-purple-800" },
+    { value: "beginner", label: "Beginner", color: "bg-canvas text-ink-muted border border-border-ui" },
+    { value: "intermediate", label: "Intermediate", color: "bg-surface text-ink border border-border-ui-strong" },
+    { value: "advanced", label: "Advanced", color: "bg-success-soft text-success border border-success/20" },
+    { value: "expert", label: "Expert", color: "bg-accent-soft text-accent border border-accent-border/50" },
 ];
 
 /**
@@ -159,17 +159,21 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
     const popularSkills = getPopularSkillsForCategory(categoryName);
 
     return (
-        <div className="space-y-2">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-1">
-                <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Skills</h5>
+        <div className="space-y-2.5">
+            <div className="flex items-center justify-between border-b border-border-ui pb-1.5">
+                <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">Skills</h5>
                 <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-500">
+                    <span className="text-xs text-ink-muted">
                         {skills.length}/{maxSkills} skills
                     </span>
                     <button
                         type="button"
                         onClick={() => setShowBulkInput(!showBulkInput)}
-                        className="px-2 py-1 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                            showBulkInput
+                                ? "bg-accent-soft text-accent"
+                                : "text-ink-subtle hover:text-ink hover:bg-canvas"
+                        }`}
                     >
                         Bulk Add
                     </button>
@@ -178,7 +182,7 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
 
             {/* Bulk Input */}
             {showBulkInput && (
-                <div className="p-3 bg-gray-50 rounded-lg space-y-3">
+                <div className="p-3.5 bg-canvas border border-border-ui rounded-card space-y-3">
                     <Input
                         label="Add Multiple Skills"
                         value={bulkInput}
@@ -186,15 +190,17 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
                         placeholder="Enter skills separated by commas (e.g., React, Node.js, Python)"
                         helperText="Separate skills with commas"
                     />
-                    <div className="flex justify-end space-x-2">
+                    <div className="flex justify-end gap-2">
                         <Button
-                            variant="ghost"
+                            type="button"
+                            variant="secondary"
                             size="sm"
                             onClick={() => setShowBulkInput(false)}
                         >
                             Cancel
                         </Button>
                         <Button
+                            type="button"
                             variant="primary"
                             size="sm"
                             onClick={handleBulkAdd}
@@ -207,20 +213,20 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
             )}
 
             {/* Skill Tags */}
-            <div className="flex flex-wrap gap-1.5 p-2 border border-gray-300 rounded-md min-h-[36px] bg-white">
+            <div className="flex flex-wrap items-center gap-1.5 p-2.5 border border-border-ui-strong rounded-control min-h-[44px] bg-surface focus-within:ring-2 focus-within:ring-accent/25 focus-within:border-accent transition-colors">
                 {skills.map((skill) => {
                     const levelInfo = SKILL_LEVELS.find(l => l.value === skill.level) || SKILL_LEVELS[1];
                     return (
                         <div
                             key={skill.id}
-                            className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs ${levelInfo.color} group`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-control text-xs font-medium ${levelInfo.color} group`}
                         >
                             <span>{skill.name}</span>
                             {allowLevels && (
                                 <select
                                     value={skill.level}
                                     onChange={(e) => updateSkillLevel(skill.id, e.target.value as Skill["level"])}
-                                    className="ml-1 text-xs bg-transparent border-none outline-none cursor-pointer"
+                                    className="ml-1 text-xs bg-transparent border-none outline-none cursor-pointer text-current"
                                     title="Skill level"
                                 >
                                     {SKILL_LEVELS.map(level => (
@@ -233,8 +239,9 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
                             <button
                                 type="button"
                                 onClick={() => removeSkill(skill.id)}
-                                className="ml-1 text-current hover:text-red-600 opacity-70 group-hover:opacity-100"
+                                className="ml-1 text-current hover:text-danger opacity-70 group-hover:opacity-100 transition-colors"
                                 title="Remove skill"
+                                aria-label={`Remove ${skill.name}`}
                             >
                                 ×
                             </button>
@@ -261,7 +268,7 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
                             setTimeout(() => setShowSuggestions(false), 200);
                         }}
                         placeholder={skills.length === 0 ? "Add skills (e.g., React, Python)" : "Add more..."}
-                        className="flex-1 min-w-[100px] outline-none bg-transparent text-xs"
+                        className="flex-1 min-w-[110px] outline-none bg-transparent text-[13px] text-ink placeholder-[#8A95AA]"
                     />
                 )}
             </div>
@@ -269,13 +276,13 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
             {/* Suggestions Dropdown */}
             {showSuggestions && suggestions.length > 0 && (
                 <div className="relative">
-                    <div className="absolute top-0 left-0 right-0 bg-white border border-gray-300 rounded-md shadow-lg z-10 max-h-48 overflow-y-auto">
+                    <div className="absolute top-0 left-0 right-0 bg-surface border border-border-ui rounded-card shadow-lg z-10 max-h-48 overflow-y-auto py-1">
                         {suggestions.map((suggestion, index) => (
                             <button
                                 key={index}
                                 type="button"
                                 onClick={() => addSkill(suggestion)}
-                                className="w-full text-left px-3 py-2 text-sm hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
+                                className="w-full text-left px-3 py-2 text-[13px] text-ink hover:bg-canvas focus:bg-canvas focus:outline-none transition-colors"
                             >
                                 {suggestion}
                             </button>
@@ -287,15 +294,15 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
             {/* Popular Skills */}
             {popularSkills.length > 0 && skills.length === 0 && (
                 <div className="text-xs">
-                    <span className="text-gray-600 font-medium">Popular {categoryName} skills:</span>
-                    <div className="flex flex-wrap gap-1 mt-1">
+                    <span className="text-ink-muted font-semibold">Popular {categoryName} skills:</span>
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
                         {popularSkills.map((skill) => (
                             <button
                                 key={skill}
                                 type="button"
                                 onClick={() => addSkill(skill)}
                                 disabled={skills.some(s => s.name.toLowerCase() === skill.toLowerCase()) || skills.length >= maxSkills}
-                                className="px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="px-2.5 py-1 text-xs font-medium bg-canvas border border-border-ui text-ink-subtle rounded-control hover:bg-accent-soft hover:text-accent hover:border-accent-border/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {skill}
                             </button>
@@ -305,13 +312,13 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
             )}
 
             {skills.length === 0 && (
-                <p className="text-xs text-gray-500 text-center py-1.5">
+                <p className="text-xs text-ink-muted text-center py-1.5">
                     No skills added yet. Start typing to add skills or use popular suggestions above.
                 </p>
             )}
 
             {skills.length >= maxSkills && (
-                <p className="text-xs text-orange-600">
+                <p className="text-xs text-warning">
                     Maximum {maxSkills} skills reached. Remove some to add more.
                 </p>
             )}
@@ -371,24 +378,24 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
     };
 
     return (
-        <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
+        <div className="bg-surface border border-border-ui rounded-card p-4 space-y-3">
             {/* Category Header */}
             <div className="flex items-start justify-between gap-2">
                 <button
                     type="button"
                     onClick={() => onToggleEdit(categoryIndex)}
-                    className="flex items-start space-x-2.5 flex-1 min-w-0 text-left group"
+                    className="flex items-start space-x-2.5 flex-1 min-w-0 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
                 >
-                    <div className="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <svg className="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div className="w-9 h-9 bg-accent-soft text-accent rounded-control flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                         </svg>
                     </div>
                     <div className="flex-1 min-w-0">
-                        <h4 className="text-xs font-bold text-gray-800 group-hover:text-blue-600 transition-colors truncate">
+                        <h4 className="text-[14px] font-semibold text-ink group-hover:text-accent transition-colors truncate">
                             {category.categoryName || "New Category"}
                         </h4>
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-ink-muted mt-0.5">
                             {category.skills.length} {category.skills.length === 1 ? "skill" : "skills"}
                         </p>
                     </div>
@@ -399,8 +406,9 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
                     <button
                         type="button"
                         onClick={() => onMoveUp(categoryIndex)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         title="Move up"
+                        aria-label="Move up"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
@@ -409,8 +417,9 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
                     <button
                         type="button"
                         onClick={() => onMoveDown(categoryIndex)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         title="Move down"
+                        aria-label="Move down"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -421,15 +430,20 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
                     <button
                         type="button"
                         onClick={() => onToggleEdit(categoryIndex)}
-                        className="px-2 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
+                        className={`px-2.5 py-1.5 text-xs font-semibold rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                            isEditing
+                                ? "bg-accent-soft text-accent"
+                                : "text-ink-subtle hover:text-ink hover:bg-canvas"
+                        }`}
                     >
                         {isEditing ? "Done" : "Edit"}
                     </button>
                     <button
                         type="button"
                         onClick={() => onDuplicate(categoryIndex)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         title="Duplicate category"
+                        aria-label="Duplicate category"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -438,8 +452,9 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
                     <button
                         type="button"
                         onClick={() => setShowDeleteConfirm(true)}
-                        className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded"
+                        className="p-1.5 text-danger hover:bg-danger-soft rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
                         title="Delete category"
+                        aria-label="Delete category"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -452,11 +467,11 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
             {isEditing && (
                 <div className="flex flex-wrap gap-1.5">
                     {hasValidationErrors(validationErrors) ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-danger-soft text-danger">
                             ⚠ Issues
                         </span>
                     ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-soft text-success">
                             ✓ Valid
                         </span>
                     )}
@@ -464,34 +479,34 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
             )}
 
             {/* Delete Confirmation Modal */}
-            {showDeleteConfirm && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Category</h3>
-                        <p className="text-gray-600 mb-4">
-                            Are you sure you want to delete this skill category and all its skills? This action cannot be undone.
-                        </p>
-                        <div className="flex justify-end space-x-3">
-                            <Button
-                                variant="secondary"
-                                onClick={() => setShowDeleteConfirm(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                variant="danger"
-                                onClick={handleDeleteConfirm}
-                            >
-                                Delete
-                            </Button>
-                        </div>
-                    </div>
+            <Modal
+                isOpen={showDeleteConfirm}
+                onClose={() => setShowDeleteConfirm(false)}
+                title="Delete Category"
+                size="sm"
+            >
+                <p className="text-[14px] text-ink-muted mb-5">
+                    Are you sure you want to delete this skill category and all its skills? This action cannot be undone.
+                </p>
+                <div className="flex justify-end gap-2.5">
+                    <Button
+                        variant="secondary"
+                        onClick={() => setShowDeleteConfirm(false)}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        variant="danger"
+                        onClick={handleDeleteConfirm}
+                    >
+                        Delete
+                    </Button>
                 </div>
-            )}
+            </Modal>
 
             {/* Category Form */}
             {isEditing && (
-                <div className="space-y-3 border-t border-gray-200 pt-3">
+                <div className="space-y-4 border-t border-border-ui pt-4">
                     <Input
                         label="Category Name"
                         value={category.categoryName}
@@ -509,14 +524,14 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
                     />
 
                     {validationErrors.general && (
-                        <p className="text-xs text-red-600">{validationErrors.general}</p>
+                        <p className="text-xs text-danger">{validationErrors.general}</p>
                     )}
                 </div>
             )}
 
             {/* Summary View (when not editing) */}
             {!isEditing && (
-                <div className="space-y-2 border-t border-gray-200 pt-3">
+                <div className="space-y-2 border-t border-border-ui pt-3">
                     {category.skills.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
                             {category.skills.map((skill) => {
@@ -524,7 +539,7 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
                                 return (
                                     <span
                                         key={skill.id}
-                                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs ${levelInfo.color}`}
+                                        className={`inline-flex items-center px-2 py-0.5 rounded-control text-xs font-medium ${levelInfo.color}`}
                                         title={`${skill.name} - ${levelInfo.label}`}
                                     >
                                         {skill.name}
@@ -533,7 +548,7 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
                             })}
                         </div>
                     ) : (
-                        <p className="text-xs text-gray-500 italic">No skills added to this category yet.</p>
+                        <p className="text-xs text-ink-muted italic">No skills added to this category yet.</p>
                     )}
                 </div>
             )}
@@ -628,6 +643,9 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const backendSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+    const pendingLocalFlushRef = useRef<(() => void) | null>(null);
+    const pendingBackendFlushRef = useRef<(() => void) | null>(null);
+
     /**
      * Debounced update function
      */
@@ -636,7 +654,9 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
             if (debounceTimerRef.current) {
                 clearTimeout(debounceTimerRef.current);
             }
-            debounceTimerRef.current = setTimeout(() => {
+            const commit = () => {
+                pendingLocalFlushRef.current = null;
+                debounceTimerRef.current = null;
                 // Convert categories back to flat skills array
                 const flatSkills: Skill[] = [];
                 const skillToCategoryMap: Record<string, string> = {}; // Map skill ID to category name
@@ -669,19 +689,25 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                         },
                     });
                 }
-            }, 300);
+            };
+            pendingLocalFlushRef.current = commit;
+            debounceTimerRef.current = setTimeout(commit, 300);
         },
         [dispatch, skillsSection]
     );
 
-    // Cleanup debounce timer on unmount
+    // Flush pending timers on unmount so navigating away never drops skill edits
     useEffect(() => {
         return () => {
             if (debounceTimerRef.current) {
                 clearTimeout(debounceTimerRef.current);
+                debounceTimerRef.current = null;
+                pendingLocalFlushRef.current?.();
             }
             if (backendSaveTimerRef.current) {
                 clearTimeout(backendSaveTimerRef.current);
+                backendSaveTimerRef.current = null;
+                pendingBackendFlushRef.current?.();
             }
         };
     }, []);
@@ -753,9 +779,13 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
         if (backendSaveTimerRef.current) {
             clearTimeout(backendSaveTimerRef.current);
         }
-        backendSaveTimerRef.current = setTimeout(() => {
+        const commitBackend = () => {
+            pendingBackendFlushRef.current = null;
+            backendSaveTimerRef.current = null;
             saveToBackend(updatedCategories);
-        }, 1000);
+        };
+        pendingBackendFlushRef.current = commitBackend;
+        backendSaveTimerRef.current = setTimeout(commitBackend, 1000);
     };
 
     /**
@@ -897,40 +927,46 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
         <div className={className}>
             <div className="space-y-3">
                 {/* Header Section */}
-                <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                        <p className="text-xs text-gray-500">
+                <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-[13px] text-ink-muted">
                             {skillCategories.length} {skillCategories.length === 1 ? "category" : "categories"}, {totalSkills} skills
                         </p>
-                        <button
+                        <Button
+                            type="button"
+                            variant={showTemplates ? "soft" : "secondary"}
+                            size="sm"
                             onClick={() => setShowTemplates(!showTemplates)}
-                            className="px-2 py-1 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
                         >
                             Templates
-                        </button>
+                        </Button>
                     </div>
 
                     <div className="flex items-center justify-between gap-2">
                         {/* ATS Status */}
                         {atsCheck.isCompliant ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-soft text-success">
                                 ✓ ATS-Friendly
                             </span>
                         ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-warning-soft text-warning">
                                 ⚠ ATS Issues
                             </span>
                         )}
 
-                        <button
+                        <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
                             onClick={addCategory}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gray-700 hover:bg-gray-800 rounded-md transition-colors"
+                            leftIcon={
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                                </svg>
+                            }
                         >
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                            </svg>
                             Add Category
-                        </button>
+                        </Button>
                     </div>
                 </div>
 
@@ -938,24 +974,28 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                 <div className="space-y-3">
                     {/* Templates */}
                     {showTemplates && (
-                        <div className="bg-blue-50 rounded-lg p-4 space-y-3">
-                            <h4 className="text-sm font-semibold text-blue-900">Category Templates</h4>
-                            <p className="text-xs text-blue-700">
-                                Choose a template to quickly set up skill categories for your role. Templates will merge with existing skills.
-                            </p>
+                        <div className="bg-canvas border border-border-ui rounded-card p-4 space-y-3">
+                            <div>
+                                <h4 className="text-[14px] font-semibold text-ink">Category Templates</h4>
+                                <p className="text-xs text-ink-muted mt-1">
+                                    Choose a template to quickly set up skill categories for your role. Templates will merge with existing skills.
+                                </p>
+                            </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {Object.entries(CATEGORY_TEMPLATES).map(([id, template]) => (
-                                    <div key={id} className="bg-white rounded p-3 border border-blue-200">
-                                        <h5 className="font-medium text-sm text-gray-900">{template.name}</h5>
-                                        <p className="text-xs text-gray-600 mb-2">{template.description}</p>
-                                        <div className="text-xs text-gray-500 mb-2">
+                                    <div key={id} className="bg-surface rounded-control p-3.5 border border-border-ui space-y-2">
+                                        <div>
+                                            <h5 className="font-semibold text-[13px] text-ink">{template.name}</h5>
+                                            <p className="text-xs text-ink-muted mt-0.5">{template.description}</p>
+                                        </div>
+                                        <div className="text-xs text-ink-subtle">
                                             Categories: {template.categories.map(cat => cat.categoryName).join(", ")}
                                         </div>
                                         <Button
-                                            variant="ghost"
+                                            type="button"
+                                            variant="soft"
                                             size="sm"
                                             onClick={() => applyTemplate(id)}
-                                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-100"
                                         >
                                             Apply Template
                                         </Button>
@@ -963,10 +1003,10 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                                 ))}
                             </div>
                             <Button
+                                type="button"
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => setShowTemplates(false)}
-                                className="text-blue-600"
                             >
                                 Close Templates
                             </Button>
@@ -975,40 +1015,50 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
 
                     {/* Skill Categories */}
                     {skillCategories.length === 0 ? (
-                        <div className="text-center py-8 text-gray-500 border-2 border-dashed border-gray-200 rounded-lg">
-                            <svg
-                                className="w-10 h-10 mx-auto mb-3 text-gray-300"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
-                                />
-                            </svg>
-                            <h4 className="text-sm font-medium text-gray-900 mb-1">No skill categories added</h4>
-                            <p className="text-xs text-gray-500 mb-3">
-                                Organize your technical skills into categories to showcase your expertise effectively.
-                            </p>
-                            <div className="flex justify-center gap-2">
-                                <button
+                        <div className="rounded-card bg-canvas border border-border-ui p-6 text-center space-y-3">
+                            <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center mx-auto">
+                                <svg
+                                    className="w-5 h-5"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
+                                    />
+                                </svg>
+                            </div>
+                            <div>
+                                <h4 className="text-[15px] font-semibold text-ink">No skill categories added</h4>
+                                <p className="text-[13px] text-ink-muted mt-1">
+                                    Organize your technical skills into categories to showcase your expertise effectively.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap justify-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
                                     onClick={() => setShowTemplates(true)}
-                                    className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-md"
                                 >
                                     Use Template
-                                </button>
-                                <button
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="primary"
+                                    size="sm"
                                     onClick={addCategory}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gray-700 hover:bg-gray-800 rounded-md transition-colors"
+                                    leftIcon={
+                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                                        </svg>
+                                    }
                                 >
-                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                    </svg>
                                     Add Your First Category
-                                </button>
+                                </Button>
                             </div>
                         </div>
                     ) : (
@@ -1030,12 +1080,12 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
 
                     {/* ATS Issues */}
                     {!atsCheck.isCompliant && atsCheck.issues.length > 0 && (
-                        <div className="bg-orange-50 rounded-lg p-4">
-                            <h4 className="text-sm font-semibold text-orange-900 mb-2">ATS Compliance Issues</h4>
-                            <ul className="text-sm text-orange-800 space-y-1">
+                        <div className="bg-warning-soft border border-warning/20 rounded-card p-4">
+                            <h4 className="text-[13px] font-semibold text-warning mb-2">ATS Compliance Issues</h4>
+                            <ul className="text-xs text-warning space-y-1">
                                 {atsCheck.issues.map((issue, index) => (
                                     <li key={index} className="flex items-start">
-                                        <span className="text-orange-600 mr-2">•</span>
+                                        <span className="text-warning mr-2">•</span>
                                         <span>{issue}</span>
                                     </li>
                                 ))}
@@ -1045,12 +1095,12 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
 
                     {/* ATS Suggestions */}
                     {atsCheck.suggestions.length > 0 && (
-                        <div className="bg-blue-50 rounded-lg p-4">
-                            <h4 className="text-sm font-semibold text-blue-900 mb-2">Suggestions</h4>
-                            <ul className="text-sm text-blue-800 space-y-1">
+                        <div className="bg-accent-soft border border-accent-border/40 rounded-card p-4">
+                            <h4 className="text-[13px] font-semibold text-accent mb-2">Suggestions</h4>
+                            <ul className="text-xs text-ink-subtle space-y-1">
                                 {atsCheck.suggestions.map((suggestion, index) => (
                                     <li key={index} className="flex items-start">
-                                        <span className="text-blue-600 mr-2">•</span>
+                                        <span className="text-accent mr-2">•</span>
                                         <span>{suggestion}</span>
                                     </li>
                                 ))}

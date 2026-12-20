@@ -32,12 +32,18 @@ export function useTemplates(category?: string) {
   );
 
   const templates = useMemo(() => {
-    if (query.data && query.data.length > 0) {
-      return query.data;
-    }
-    return category
-      ? FALLBACK_API_TEMPLATES.filter((t) => t.category === category)
-      : FALLBACK_API_TEMPLATES;
+    const rawList =
+      query.data && query.data.length > 0
+        ? query.data
+        : category
+        ? FALLBACK_API_TEMPLATES.filter((t) => t.category === category)
+        : FALLBACK_API_TEMPLATES;
+
+    return rawList.map((t) =>
+      t.slug === 'professional-sample-1' && t.name === 'Professional Sample 1'
+        ? { ...t, name: 'Technical' }
+        : t
+    );
   }, [query.data, category]);
 
   return {

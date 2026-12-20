@@ -29,3 +29,9 @@ export { TemplateSelector } from './TemplateSelector';
 export { Modal } from './Modal';
 
 export { ImportExportModal } from './ImportExportModal';
+
+export { BrandMark } from './BrandMark';
+export type { BrandMarkProps } from './BrandMark';
+
+export { CreateResumeWizardModal } from './CreateResumeWizardModal';
+export type { CreateResumeWizardModalProps } from './CreateResumeWizardModal';

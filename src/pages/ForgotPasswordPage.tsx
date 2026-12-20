@@ -1,173 +1,122 @@
 /**
  * Forgot Password Page
- * Password reset request page
  */
 
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AuthSplitLayout } from '../components/Layout/AuthSplitLayout';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 import { authService } from '../services/auth.service';
 import { SEO } from '../components/common/SEO';
+import { Check } from 'lucide-react';
 
 export const ForgotPasswordPage: React.FC = () => {
-    const [email, setEmail] = useState('');
-    const [isLoading, setIsLoading] = useState(false);
-    const [isSuccess, setIsSuccess] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [validationError, setValidationError] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setEmail(e.target.value);
-        setValidationError(null);
-        setError(null);
-    };
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setEmail(e.target.value);
+    setValidationError(null);
+    setError(null);
+  };
 
-    const validate = (): boolean => {
-        if (!email.trim()) {
-            setValidationError('Email is required');
-            return false;
-        }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            setValidationError('Invalid email format');
-            return false;
-        }
-        return true;
-    };
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        if (!validate()) return;
-
-        setIsLoading(true);
-        setError(null);
-
-        try {
-            await authService.resetPassword(email);
-
-            setIsSuccess(true);
-        } catch (err: any) {
-            setError(err.message || 'Failed to send reset email. Please try again.');
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    if (isSuccess) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-                <SEO title="Forgot Password" noindex />
-                <div className="max-w-md w-full space-y-8">
-                    <div>
-                        <h2 className="mt-6 text-center text-3xl font-bold text-gray-900">
-                            Check your email
-                        </h2>
-                        <div className="mt-4 rounded-md bg-green-50 p-4">
-                            <div className="flex">
-                                <div className="flex-shrink-0">
-                                    <svg
-                                        className="h-5 w-5 text-green-400"
-                                        viewBox="0 0 20 20"
-                                        fill="currentColor"
-                                    >
-                                        <path
-                                            fillRule="evenodd"
-                                            d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                                            clipRule="evenodd"
-                                        />
-                                    </svg>
-                                </div>
-                                <div className="ml-3">
-                                    <p className="text-sm font-medium text-green-800">
-                                        We've sent a password reset link to {email}
-                                    </p>
-                                    <p className="mt-2 text-sm text-green-700">
-                                        Please check your inbox and follow the instructions to reset your password.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="mt-6 text-center">
-                            <Link
-                                to="/login"
-                                className="font-medium text-blue-600 hover:text-blue-500"
-                            >
-                                Back to sign in
-                            </Link>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        );
+  const validate = (): boolean => {
+    if (!email.trim()) {
+      setValidationError('Email address is required');
+      return false;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setValidationError('Enter a valid email address');
+      return false;
+    }
+    return true;
+  };
 
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-            <SEO title="Forgot Password" noindex />
-            <div className="max-w-md w-full space-y-8">
-                {/* Header */}
-                <div>
-                    <h2 className="mt-6 text-center text-3xl font-bold text-gray-900">
-                        Reset your password
-                    </h2>
-                    <p className="mt-2 text-center text-sm text-gray-600">
-                        Enter your email address and we'll send you a link to reset your password.
-                    </p>
-                </div>
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validate()) return;
+    setIsLoading(true);
+    setError(null);
+    try {
+      await authService.resetPassword(email);
+      setIsSuccess(true);
+    } catch (err: any) {
+      setError(err.message || 'Failed to send reset email. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-                {/* Form */}
-                <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-                    {/* Error Message */}
-                    {error && (
-                        <div className="rounded-md bg-red-50 p-4">
-                            <div className="flex">
-                                <div className="ml-3">
-                                    <h3 className="text-sm font-medium text-red-800">{error}</h3>
-                                </div>
-                            </div>
-                        </div>
-                    )}
+  return (
+    <AuthSplitLayout singleColumn>
+      <SEO title="Reset password" noindex />
 
-                    <div>
-                        <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                            Email address
-                        </label>
-                        <Input
-                            id="email"
-                            type="email"
-                            value={email}
-                            onChange={handleChange}
-                            placeholder="you@example.com"
-                            className="mt-1"
-                            disabled={isLoading}
-                        />
-                        {validationError && (
-                            <p className="mt-1 text-sm text-red-600">{validationError}</p>
-                        )}
-                    </div>
-
-                    {/* Submit Button */}
-                    <Button
-                        type="submit"
-                        variant="primary"
-                        className="w-full"
-                        disabled={isLoading}
-                    >
-                        {isLoading ? 'Sending...' : 'Send reset link'}
-                    </Button>
-
-                    {/* Back to Login */}
-                    <div className="text-center">
-                        <Link
-                            to="/login"
-                            className="font-medium text-blue-600 hover:text-blue-500"
-                        >
-                            Back to sign in
-                        </Link>
-                    </div>
-                </form>
-            </div>
+      {isSuccess ? (
+        <div className="space-y-5">
+          <div className="w-11 h-11 rounded-control bg-success-soft text-success flex items-center justify-center">
+            <Check className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-[24px] font-bold text-ink">Check your email</h1>
+            <p className="text-[14px] text-ink-muted mt-1.5 leading-relaxed">
+              We sent a password reset link to <span className="font-semibold text-ink">{email}</span>.
+              Follow the instructions in your inbox to set a new password.
+            </p>
+          </div>
+          <Link
+            to="/login"
+            className="inline-block text-[14px] font-semibold text-accent hover:underline"
+          >
+            ← Back to sign in
+          </Link>
         </div>
-    );
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+          <div>
+            <h1 className="text-[24px] font-bold text-ink">Reset your password</h1>
+            <p className="text-[14px] text-ink-muted mt-1.5 leading-relaxed">
+              Enter your email address and we&apos;ll send you a password reset link.
+            </p>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="rounded-control bg-danger-soft border border-danger/25 px-4 py-3 text-[13px] font-medium text-danger"
+            >
+              {error}
+            </div>
+          )}
+
+          <Input
+            id="email"
+            label="Email address"
+            type="email"
+            value={email}
+            onChange={handleChange}
+            placeholder="you@example.com"
+            error={validationError || undefined}
+            disabled={isLoading}
+          />
+
+          <Button type="submit" variant="primary" fullWidth loading={isLoading}>
+            Send reset link
+          </Button>
+
+          <div className="pt-1">
+            <Link
+              to="/login"
+              className="text-[14px] font-semibold text-accent hover:underline"
+            >
+              ← Back to sign in
+            </Link>
+          </div>
+        </form>
+      )}
+    </AuthSplitLayout>
+  );
 };

@@ -19,7 +19,7 @@ import type { User, AuthState } from "../types/auth.types";
 interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string, fullName?: string) => Promise<void>;
-  logout: () => Promise<void>;
+  logout: (options?: { localOnly?: boolean }) => Promise<void>;
   refreshAuth: () => Promise<void>;
   clearError: () => void;
   loginWithOAuth: (provider: 'google' | 'github') => Promise<void>;
@@ -199,10 +199,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   /**
    * Logout user
    */
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (options?: { localOnly?: boolean }) => {
     try {
       setIsLoading(true);
-      await authService.signOut();
+      if (options?.localOnly) {
+        await authService.clearLocalSession();
+      } else {
+        await authService.signOut();
+      }
       setUser(null);
       setError(null);
     } catch (err: any) {

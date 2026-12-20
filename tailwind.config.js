@@ -4,32 +4,66 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: {
-          50: "#f8fafc",
-          100: "#f1f5f9",
-          200: "#e2e8f0",
-          300: "#cbd5e1",
-          400: "#94a3b8",
-          500: "#64748b",
-          600: "#475569",
-          700: "#334155",
-          800: "#1e293b",
-          900: "#0f172a",
-          DEFAULT: "#2c3e50",
+        ink: {
+          DEFAULT: "#182139",
+          muted: "#58657D",
+          subtle: "#344663",
         },
-        secondary: "#555555",
-        text: "#333333",
-        success: "#10b981",
-        warning: "#f59e0b",
-        error: "#ef4444",
+        accent: {
+          DEFAULT: "#5742CE",
+          hover: "#4834B8",
+          soft: "#EEEBFF",
+          border: "#8072DA",
+          "on-dark": "#C3BAFF",
+        },
+        surface: "#FFFFFF",
+        canvas: "#F6F7FB",
+        "border-ui": {
+          DEFAULT: "#DEE2EC",
+          strong: "#CBD1DF",
+        },
+        primary: {
+          50: "#F4F2FF",
+          100: "#EEEBFF",
+          200: "#DDD6FE",
+          300: "#C3BAFF",
+          400: "#8072DA",
+          500: "#5742CE",
+          600: "#4834B8",
+          700: "#3B289B",
+          800: "#2F207C",
+          900: "#182139",
+          DEFAULT: "#5742CE",
+        },
+        secondary: "#58657D",
+        text: "#182139",
+        success: {
+          DEFAULT: "#09755C",
+          soft: "#E0F6ED",
+        },
+        warning: {
+          DEFAULT: "#75492E",
+          soft: "#FFF1DE",
+        },
+        danger: {
+          DEFAULT: "#A73543",
+          soft: "#FDF2F3",
+        },
+        error: "#A73543",
         // Enhanced brand colors
         brand: {
-          primary: "#4F46E5",
-          secondary: "#7C3AED",
-          accent: "#EC4899",
+          primary: "#5742CE",
+          secondary: "#8072DA",
+          accent: "#EEEBFF",
         },
       },
+      borderRadius: {
+        control: "10px",
+        card: "14px",
+        hero: "18px",
+      },
       fontFamily: {
+        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
         "ats-safe": [
           "Arial",
           "Helvetica",

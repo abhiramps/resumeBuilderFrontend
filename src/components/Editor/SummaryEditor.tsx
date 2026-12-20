@@ -146,6 +146,8 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
     }
   };
 
+  const pendingUpdateRef = useRef<(() => void) | null>(null);
+
   /**
    * Debounced update function
    */
@@ -155,7 +157,9 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
         clearTimeout(debounceTimerRef.current);
       }
 
-      debounceTimerRef.current = setTimeout(() => {
+      const commit = () => {
+        pendingUpdateRef.current = null;
+        debounceTimerRef.current = null;
         if (summarySection) {
           lastDispatchedSummaryRef.current = value;
           // 1. Update local context
@@ -168,20 +172,25 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
               },
             },
           });
-          
+
           // 2. Persist to backend
           saveToBackend(value);
         }
-      }, 1000); // 1 second debounce for backend
+      };
+
+      pendingUpdateRef.current = commit;
+      debounceTimerRef.current = setTimeout(commit, 1000); // 1 second debounce for backend
     },
     [dispatch, summarySection, resume, currentResume, updateResume]
   );
 
-  // Cleanup debounce timer on unmount
+  // Flush pending summary edits on unmount so navigating away never loses text
   useEffect(() => {
     return () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+        pendingUpdateRef.current?.();
       }
     };
   }, []);
@@ -203,6 +212,7 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
   const insertSample = (sample: string) => {
     // Update local state immediately
     setLocalSummary(sample);
+    lastDispatchedSummaryRef.current = sample;
 
     // Update parent
     if (summarySection) {
@@ -235,6 +245,7 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
 
       // Update local state immediately
       setLocalSummary(newText);
+      lastDispatchedSummaryRef.current = newText;
 
       // Update parent
       dispatch({
@@ -262,9 +273,9 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
    * Get character count color based on length
    */
   const getCharCountColor = () => {
-    if (charCount < 150) return "text-orange-600";
-    if (charCount > 300) return "text-red-600";
-    return "text-green-600";
+    if (charCount < 150) return "text-warning";
+    if (charCount > 300) return "text-danger";
+    return "text-success";
   };
 
   // Don't render if no summary section exists
@@ -302,23 +313,23 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
 
           {/* Stats */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-gray-600">
-                Words: <span className="font-medium">{wordCount}</span>
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="text-ink-muted">
+                Words: <span className="font-semibold text-ink">{wordCount}</span>
               </span>
-              <span className="text-gray-600">
-                Characters: <span className={`font-medium ${getCharCountColor()}`}>{charCount}</span>
+              <span className="text-ink-muted">
+                Characters: <span className={`font-semibold ${getCharCountColor()}`}>{charCount}</span>
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {isOptimalLength && (
-                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                  ✓ Optimal Length
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-soft text-success">
+                  ✓ Optimal length
                 </span>
               )}
               {isValidFormat && (
-                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                  ✓ ATS-Friendly
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-accent-soft text-accent">
+                  ✓ ATS-friendly
                 </span>
               )}
             </div>
@@ -327,7 +338,7 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
           {/* Action Buttons */}
           <div className="flex flex-wrap gap-2">
             <Button
-              variant="ghost"
+              variant={showSamples ? "soft" : "secondary"}
               size="sm"
               onClick={() => setShowSamples(!showSamples)}
               leftIcon={
@@ -336,10 +347,10 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
                 </svg>
               }
             >
-              Sample Summaries
+              Sample summaries
             </Button>
             <Button
-              variant="ghost"
+              variant={showKeywords ? "soft" : "secondary"}
               size="sm"
               onClick={() => setShowKeywords(!showKeywords)}
               leftIcon={
@@ -348,10 +359,10 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
                 </svg>
               }
             >
-              ATS Keywords
+              ATS keywords
             </Button>
             <Button
-              variant="ghost"
+              variant={showTips ? "soft" : "secondary"}
               size="sm"
               onClick={() => setShowTips(!showTips)}
               leftIcon={
@@ -360,7 +371,7 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
                 </svg>
               }
             >
-              Writing Tips
+              Writing tips
             </Button>
           </div>
         </div>
@@ -369,17 +380,17 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
         <div className="space-y-3">
           {/* Writing Tips */}
           {showTips && (
-            <div className="bg-blue-50 rounded-lg p-3">
-              <h4 className="text-xs font-semibold text-blue-900 mb-2 flex items-center">
-                <svg className="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="bg-canvas border border-border-ui rounded-card p-3.5">
+              <h4 className="text-[12px] font-semibold text-ink mb-2 flex items-center">
+                <svg className="w-3.5 h-3.5 mr-1.5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                Writing Tips
+                Writing tips
               </h4>
-              <ul className="space-y-1.5 text-xs text-blue-800">
+              <ul className="space-y-1.5 text-[12px] text-ink-muted">
                 {SUMMARY_TIPS.map((tip, index) => (
                   <li key={index} className="flex items-start">
-                    <span className="text-blue-600 mr-1.5 flex-shrink-0">•</span>
+                    <span className="text-accent mr-1.5 flex-shrink-0">•</span>
                     <span>{tip}</span>
                   </li>
                 ))}
@@ -389,25 +400,26 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
 
           {/* ATS Keywords */}
           {showKeywords && (
-            <div className="bg-green-50 rounded-lg p-3">
-              <h4 className="text-xs font-semibold text-green-900 mb-2 flex items-center">
-                <svg className="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="bg-canvas border border-border-ui rounded-card p-3.5">
+              <h4 className="text-[12px] font-semibold text-ink mb-2 flex items-center">
+                <svg className="w-3.5 h-3.5 mr-1.5 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                 </svg>
-                ATS Keywords
+                ATS keywords
               </h4>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {Object.entries(ATS_KEYWORDS).map(([category, keywords]) => (
                   <div key={category}>
-                    <h5 className="text-xs font-medium text-green-800 mb-1 capitalize">
+                    <h5 className="text-[11px] font-semibold text-ink-muted mb-1.5 capitalize">
                       {category}
                     </h5>
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1.5">
                       {keywords.slice(0, 6).map((keyword) => (
                         <button
+                          type="button"
                           key={keyword}
                           onClick={() => insertKeyword(keyword)}
-                          className="inline-flex items-center px-1.5 py-0.5 rounded text-xs bg-green-100 text-green-700 hover:bg-green-200 transition-colors"
+                          className="inline-flex items-center px-2 py-0.5 rounded-control text-[12px] font-medium bg-surface border border-border-ui text-ink hover:border-accent-border hover:bg-accent-soft hover:text-accent transition-colors"
                         >
                           {keyword}
                         </button>
@@ -421,26 +433,25 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
 
           {/* Sample Summaries */}
           {showSamples && (
-            <div className="bg-purple-50 rounded-lg p-3">
-              <h4 className="text-xs font-semibold text-purple-900 mb-2 flex items-center">
-                <svg className="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="bg-accent-soft/50 border border-accent-border rounded-card p-3.5">
+              <h4 className="text-[12px] font-semibold text-ink mb-2.5 flex items-center">
+                <svg className="w-3.5 h-3.5 mr-1.5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                Sample Summaries
+                Sample summaries
               </h4>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {SAMPLE_SUMMARIES.map((sample, index) => (
-                  <div key={index} className="bg-white rounded p-2 border border-purple-200">
-                    <p className="text-xs text-gray-700 mb-2 leading-relaxed">
+                  <div key={index} className="bg-surface rounded-control p-3 border border-border-ui">
+                    <p className="text-[12px] text-ink-muted mb-2 leading-relaxed">
                       {sample}
                     </p>
                     <Button
-                      variant="ghost"
+                      variant="soft"
                       size="sm"
                       onClick={() => insertSample(sample)}
-                      className="text-purple-600 hover:text-purple-700 hover:bg-purple-100 text-xs"
                     >
-                      Use This Sample
+                      Use this sample
                     </Button>
                   </div>
                 ))}

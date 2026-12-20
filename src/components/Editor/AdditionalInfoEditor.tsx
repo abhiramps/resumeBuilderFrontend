@@ -2,7 +2,7 @@ import React, { FC, useState, useCallback, useRef, useEffect } from "react";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { frontendResumeToBackendContent } from "../../utils/resumeConverter";
-import { Button, Input } from "../UI";
+import { Button, Input, Modal, Textarea } from "../UI";
 import {
   DndContext,
   closestCenter,
@@ -40,42 +40,41 @@ const SortableItem: FC<{ item: any; onUpdate: any; onDelete: any }> = ({ item, o
     <div
       ref={setNodeRef}
       style={style}
-      className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm"
+      className="bg-surface p-4 rounded-card border border-border-ui"
     >
-      <div className="flex justify-between items-start mb-3">
+      <div className="flex justify-between items-start gap-2">
         <div
           {...attributes}
           {...listeners}
-          className="mt-2 mr-2 cursor-move text-gray-400 hover:text-gray-600"
+          className="mt-2 cursor-move text-ink-subtle hover:text-ink transition-colors"
+          title="Drag to reorder"
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
           </svg>
         </div>
-        <div className="flex-1 space-y-3">
+        <div className="flex-1 space-y-3 min-w-0">
           <Input
             label="Category / Title"
             value={item.title}
             onChange={(e) => onUpdate(item.id, "title", e.target.value)}
             placeholder="e.g. Languages, Volunteering"
           />
-          <div>
-            <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">
-              Details (One per line)
-            </label>
-            <textarea
-              value={Array.isArray(item.content) ? item.content.join('\n') : item.content}
-              onChange={(e) => onUpdate(item.id, "content", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 min-h-[100px] text-sm"
-              placeholder="e.g. English (Native)\nSpanish (Conversational)"
-            />
-          </div>
+          <Textarea
+            label="Details (one per line)"
+            value={Array.isArray(item.content) ? item.content.join("\n") : item.content}
+            onChange={(e) => onUpdate(item.id, "content", e.target.value)}
+            rows={4}
+            placeholder={"e.g. English (Native)\nSpanish (Conversational)"}
+          />
         </div>
         <button
+          type="button"
           onClick={() => onDelete(item.id)}
-          className="ml-4 text-red-500 hover:text-red-700 p-1"
+          className="text-danger hover:bg-danger-soft p-1.5 rounded-control transition-colors flex-shrink-0"
+          title="Delete item"
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
           </svg>
         </button>
@@ -87,10 +86,10 @@ const SortableItem: FC<{ item: any; onUpdate: any; onDelete: any }> = ({ item, o
 export const AdditionalInfoEditor: React.FC = () => {
   const { resume, dispatch } = useResumeContext();
   const { currentResume, updateResume } = useResumeBackend();
-  
-  // Autosave status state
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+
+  const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSaveRef = useRef<(() => void) | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -105,6 +104,8 @@ export const AdditionalInfoEditor: React.FC = () => {
     return () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+        pendingSaveRef.current?.();
       }
     };
   }, []);
@@ -116,17 +117,11 @@ export const AdditionalInfoEditor: React.FC = () => {
     if (!currentResume) return;
 
     try {
-      setSaveStatus("saving");
       const content = frontendResumeToBackendContent(resume);
       content.additionalInfo = updatedItems;
       await updateResume({ content });
-      setSaveStatus("saved");
-      
-      // Reset to idle after delay
-      setTimeout(() => setSaveStatus("idle"), 2000);
     } catch (err) {
       console.error("Autosave failed:", err);
-      setSaveStatus("error");
     }
   }, [currentResume, resume, updateResume]);
 
@@ -138,12 +133,14 @@ export const AdditionalInfoEditor: React.FC = () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
-      
-      setSaveStatus("saving");
-      
-      debounceTimerRef.current = setTimeout(() => {
+
+      const commit = () => {
+        pendingSaveRef.current = null;
+        debounceTimerRef.current = null;
         saveToBackend(updatedItems);
-      }, 1000);
+      };
+      pendingSaveRef.current = commit;
+      debounceTimerRef.current = setTimeout(commit, 1000);
     },
     [saveToBackend]
   );
@@ -203,22 +200,25 @@ export const AdditionalInfoEditor: React.FC = () => {
   };
 
   const handleDeleteItem = (id: string) => {
-    if (window.confirm("Are you sure you want to delete this item?")) {
-      const updatedItems = items.filter((item: any) => item.id !== id);
-      dispatch({
-        type: "UPDATE_SECTION",
-        payload: {
-          id: section.id,
-          updates: {
-            content: {
-              additionalInfo: updatedItems,
-            },
+    setItemToDelete(id);
+  };
+
+  const confirmDeleteItem = () => {
+    if (!itemToDelete) return;
+    const updatedItems = items.filter((item: any) => item.id !== itemToDelete);
+    dispatch({
+      type: "UPDATE_SECTION",
+      payload: {
+        id: section.id,
+        updates: {
+          content: {
+            additionalInfo: updatedItems,
           },
         },
-      });
-
-      debouncedSave(updatedItems);
-    }
+      },
+    });
+    setItemToDelete(null);
+    debouncedSave(updatedItems);
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -247,40 +247,16 @@ export const AdditionalInfoEditor: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center mb-4">
+    <div className="space-y-4">
+      <div className="flex justify-between items-center gap-3">
         <div>
-            <h3 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-1.5 mb-1">Additional Information</h3>
-            <p className="text-[10px] text-gray-500 italic">Languages, Interests, or Volunteer work</p>
+          <p className="text-[13px] font-medium text-ink-muted">
+            Languages, interests, or volunteer work
+          </p>
         </div>
-        <div className="flex items-center gap-4">
-            {/* Autosave Status Indicator */}
-            {saveStatus === "saving" && (
-                <span className="text-xs text-gray-400 flex items-center">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mr-1.5 animate-pulse"></div>
-                    Saving...
-                </span>
-            )}
-            {saveStatus === "saved" && (
-                <span className="text-xs text-green-600 flex items-center">
-                    <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Saved
-                </span>
-            )}
-            {saveStatus === "error" && (
-                <span className="text-xs text-red-500 flex items-center">
-                    <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    Error saving
-                </span>
-            )}
-            <Button onClick={handleAddItem} size="sm">
-            Add Item
-            </Button>
-        </div>
+        <Button variant="primary" onClick={handleAddItem} size="sm">
+          Add item
+        </Button>
       </div>
 
       <DndContext
@@ -306,13 +282,36 @@ export const AdditionalInfoEditor: React.FC = () => {
       </DndContext>
 
       {items.length === 0 && (
-        <div className="text-center py-8 bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
-          <p className="text-gray-500">No additional information added yet.</p>
-          <Button onClick={handleAddItem} variant="secondary" className="mt-4">
-            Add Your First Item
+        <div className="text-center py-8 px-4 bg-canvas rounded-card border border-dashed border-border-ui-strong space-y-3">
+          <p className="text-[14px] font-medium text-ink-muted">
+            No additional information added yet.
+          </p>
+          <Button onClick={handleAddItem} variant="primary" size="sm">
+            Add your first item
           </Button>
         </div>
       )}
+
+      <Modal
+        isOpen={!!itemToDelete}
+        onClose={() => setItemToDelete(null)}
+        title="Delete item"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-[14px] text-ink-muted leading-relaxed">
+            Are you sure you want to remove this entry? This action cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <Button variant="secondary" onClick={() => setItemToDelete(null)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={confirmDeleteItem}>
+              Delete
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

@@ -71,10 +71,10 @@ export const EmailVerificationBanner: React.FC<EmailVerificationBannerProps> = (
         return false;
     }, [onVerificationComplete]);
 
-    // Poll for verification status every 30 seconds
+    // Poll for verification status every 30 seconds only when polling is enabled
     useEffect(() => {
+        if (!isPolling) return;
         const pollInterval = setInterval(async () => {
-            if (!isPolling) return;
             const isVerified = await checkVerificationStatus();
             if (isVerified) {
                 setIsPolling(false);

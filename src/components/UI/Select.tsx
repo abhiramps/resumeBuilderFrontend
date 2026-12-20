@@ -197,14 +197,14 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
     }, [focusedIndex]);
 
     return (
-      <div ref={setContainerRef} className={`space-y-1 ${containerClassName}`}>
+      <div ref={setContainerRef} className={`space-y-1.5 ${containerClassName}`}>
         {label && (
           <label
             htmlFor={selectId}
-            className="flex items-center text-xs font-medium text-gray-700"
+            className="flex items-center text-[13px] font-semibold text-ink"
           >
             <span>{label}</span>
-            {required && <span className="text-red-500 ml-1">*</span>}
+            {required && <span className="text-danger ml-1">*</span>}
           </label>
         )}
 
@@ -214,16 +214,16 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
             id={selectId}
             type="button"
             className={`
-              relative w-full px-2 py-1.5 text-sm text-left border rounded-md shadow-sm
-              focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent
-              transition-colors duration-200
+              relative w-full px-3.5 py-2.5 min-h-[44px] text-[14px] text-left border rounded-control
+              focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent
+              transition-colors duration-150
               ${hasError
-                ? "border-red-300 focus:ring-red-500 focus:border-red-500"
-                : "border-gray-300 focus:ring-primary focus:border-primary"
+                ? "border-danger focus:ring-danger/20 focus:border-danger"
+                : "border-border-ui-strong hover:border-[#B2BBD0]"
               }
               ${disabled
-                ? "bg-gray-50 text-gray-500 cursor-not-allowed"
-                : "bg-white text-gray-900 cursor-pointer"
+                ? "bg-canvas text-ink-muted cursor-not-allowed"
+                : "bg-surface text-ink cursor-pointer"
               }
               ${className}
             `}
@@ -242,13 +242,13 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
             }
           >
             <span
-              className={`block truncate ${selectedOption ? "text-gray-900" : "text-gray-500"}`}
+              className={`block truncate pr-6 ${selectedOption ? "text-ink" : "text-[#8A95AA]"}`}
             >
               {selectedOption ? selectedOption.label : placeholder}
             </span>
-            <span className="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
+            <span className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
               <svg
-                className={`h-5 w-5 text-gray-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""
+                className={`h-4 w-4 text-ink-muted transition-transform duration-150 ${isOpen ? "rotate-180" : ""
                   }`}
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 20 20"
@@ -264,13 +264,13 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
           </button>
 
           {isOpen && (
-            <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg">
+            <div className="absolute z-50 w-full mt-1.5 bg-surface border border-border-ui rounded-control shadow-lg overflow-hidden">
               {searchable && (
-                <div className="p-2 border-b border-gray-200">
+                <div className="p-2 border-b border-border-ui">
                   <input
                     ref={searchRef}
                     type="text"
-                    className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="w-full px-3 py-1.5 text-[13px] border border-border-ui-strong rounded-control focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                     placeholder="Search..."
                     value={searchTerm}
                     onChange={handleSearchChange}
@@ -286,7 +286,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
                 aria-label={label}
               >
                 {filteredOptions.length === 0 ? (
-                  <li className="px-3 py-2 text-sm text-gray-500">
+                  <li className="px-3.5 py-2 text-[14px] text-ink-muted">
                     No options found
                   </li>
                 ) : (
@@ -294,10 +294,10 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
                     <li
                       key={option.value}
                       className={`
-                        px-3 py-2 text-sm cursor-pointer transition-colors duration-150
-                        ${index === focusedIndex
-                          ? "bg-primary text-white"
-                          : "text-gray-900 hover:bg-gray-100"
+                        px-3.5 py-2.5 text-[14px] cursor-pointer transition-colors duration-100
+                        ${index === focusedIndex || option.value === value
+                          ? "bg-accent-soft text-accent font-medium"
+                          : "text-ink hover:bg-canvas"
                         }
                         ${option.disabled ? "opacity-50 cursor-not-allowed" : ""
                         }
@@ -320,7 +320,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
         {error && (
           <p
             id={`${selectId}-error`}
-            className="text-sm text-red-600"
+            className="text-[13px] text-danger"
             role="alert"
           >
             {error}
@@ -328,7 +328,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
         )}
 
         {helperText && !error && (
-          <p id={`${selectId}-helper`} className="text-sm text-gray-500">
+          <p id={`${selectId}-helper`} className="text-[13px] text-ink-muted">
             {helperText}
           </p>
         )}
