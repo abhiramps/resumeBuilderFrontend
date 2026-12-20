@@ -1,12 +1,19 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useResumeContext } from '../../contexts/ResumeContext';
 import { useResumeBackend } from '../../contexts/ResumeBackendContext';
-import { Ruler, Space, RotateCcw, Link2, Unlink, Type, Palette, ChevronDown, ChevronRight } from 'lucide-react';
-import { TemplateCustomization } from './TemplateCustomization';
+import { useTemplates } from '../../hooks/useTemplates';
 import { LayoutSettings } from '../../types/resume.types';
 import { frontendResumeToBackendContent } from '../../utils/resumeConverter';
+import { Button } from '../UI/Button';
+import { Modal } from '../UI/Modal';
+import { Check, ArrowRight, ChevronUp, RotateCcw } from 'lucide-react';
 
 type Unit = 'inches' | 'mm';
+
+export interface LayoutControlsProps {
+  /** Opens the Templates picker modal */
+  onOpenTemplates?: () => void;
+}
 
 const MARGIN_PRESETS = {
   narrow: { top: 0.5, right: 0.5, bottom: 0.5, left: 0.5 },
@@ -14,25 +21,20 @@ const MARGIN_PRESETS = {
   wide: { top: 1.0, right: 1.0, bottom: 1.0, left: 1.0 },
 };
 
-const DEFAULT_LAYOUT = {
-  pageMargins: { top: 0.75, right: 0.75, bottom: 0.75, left: 0.75 },
-  sectionSpacing: 16,
-  lineHeight: 1.5,
-  fontSize: {
-    name: 24,
-    title: 12,
-    sectionHeader: 12,
-    body: 11,
-  },
-  fontFamily: 'Arial',
-  colors: {
-    primary: '#2c3e50',
-    secondary: '#555555',
-    text: '#333333',
-  },
+const FONT_SIZE_PRESETS = {
+  small: { name: 20, title: 11, sectionHeader: 11, body: 9.5 },
+  medium: { name: 24, title: 12, sectionHeader: 12, body: 10.5 },
+  large: { name: 28, title: 14, sectionHeader: 13, body: 11.5 },
 };
 
-const ATS_SAFE_FONTS = [
+const LINE_SPACING_PRESETS = {
+  tight: 1.25,
+  standard: 1.4,
+  airy: 1.6,
+};
+
+const TYPEFACES = [
+  'Inter',
   'Arial',
   'Helvetica',
   'Times New Roman',
@@ -40,256 +42,114 @@ const ATS_SAFE_FONTS = [
   'Calibri',
 ];
 
-const FONT_SIZE_PRESETS = {
-  small: { name: 20, title: 11, sectionHeader: 11, body: 9 },
-  medium: { name: 24, title: 12, sectionHeader: 12, body: 11 },
-  large: { name: 28, title: 14, sectionHeader: 13, body: 12 },
-};
+const COLOR_PRESETS = [
+  { key: 'slate', label: 'Ink', primary: '#182139', secondary: '#58657D', text: '#182139' },
+  { key: 'professional', label: 'Classic Slate', primary: '#2c3e50', secondary: '#555555', text: '#333333' },
+  { key: 'indigo', label: 'Accent Indigo', primary: '#5742CE', secondary: '#58657D', text: '#182139' },
+  { key: 'emerald', label: 'Deep Pine', primary: '#09755C', secondary: '#4B5563', text: '#1F2937' },
+];
 
-const COLOR_PRESETS = {
-  professional: {
+const DEFAULT_LAYOUT: LayoutSettings = {
+  pageMargins: { top: 0.75, right: 0.75, bottom: 0.75, left: 0.75 },
+  sectionSpacing: 16,
+  lineHeight: 1.4,
+  fontSize: {
+    name: 24,
+    title: 12,
+    sectionHeader: 12,
+    body: 10.5,
+  },
+  fontFamily: 'Inter',
+  colors: {
     primary: '#2c3e50',
     secondary: '#555555',
     text: '#333333',
   },
-  modern: {
-    primary: '#1a73e8',
-    secondary: '#5f6368',
-    text: '#202124',
-  },
-  vibrant: {
-    primary: '#d32f2f',
-    secondary: '#757575',
-    text: '#212121',
-  },
 };
 
-export const LayoutControls: React.FC = () => {
+export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates }) => {
   const { resume, dispatch } = useResumeContext();
   const { currentResume, updateResume } = useResumeBackend();
-  const [unit, setUnit] = useState<Unit>('inches');
-  const [linkedMargins, setLinkedMargins] = useState(true);
-  const [expandedSections, setExpandedSections] = useState<Set<string>>(
-    new Set(['typography', 'margins', 'colors'])
-  );
-  
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const toggleSection = (sectionId: string) => {
-    setExpandedSections((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(sectionId)) {
-        newSet.delete(sectionId);
-      } else {
-        newSet.add(sectionId);
-      }
-      return newSet;
-    });
-  };
-
-  const isSectionExpanded = (sectionId: string) => expandedSections.has(sectionId);
+  const { templates } = useTemplates();
 
   const { pageMargins, sectionSpacing, lineHeight, fontSize, fontFamily, colors } = resume.layout;
 
-  /**
-   * Save to backend helper
-   */
-  const saveToBackend = async (updatedLayout?: LayoutSettings) => {
-    if (!currentResume) return;
+  const marginsEqual =
+    Math.abs(pageMargins.top - pageMargins.right) < 0.01 &&
+    Math.abs(pageMargins.top - pageMargins.bottom) < 0.01 &&
+    Math.abs(pageMargins.top - pageMargins.left) < 0.01;
 
-    try {
-      const content = frontendResumeToBackendContent({
-        ...resume,
-        layout: updatedLayout || resume.layout,
-      });
-      await updateResume({ content });
-    } catch (err) {
-      console.error("Autosave failed:", err);
-    }
-  };
+  const [linkedMargins, setLinkedMargins] = useState(marginsEqual);
+  const [unit, setUnit] = useState<Unit>('inches');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
 
-  /**
-   * Debounced save function
-   */
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastLayoutRef = useRef(resume.layout);
+
   const debouncedSave = useCallback(
-    (updatedLayout?: LayoutSettings) => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-
+    (updatedLayout: LayoutSettings) => {
+      if (!currentResume) return;
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = setTimeout(() => {
-        saveToBackend(updatedLayout);
-      }, 1000);
+        const content = frontendResumeToBackendContent({
+          ...resume,
+          layout: updatedLayout,
+        });
+        Promise.resolve(updateResume({ content })).catch(() => {});
+      }, 900);
     },
     [currentResume, resume, updateResume]
   );
 
-  // Watch for layout changes to trigger autosave
-  // This handles all layout updates including those from presets or child components
-  const lastLayoutRef = useRef(resume.layout);
   useEffect(() => {
     if (JSON.stringify(lastLayoutRef.current) !== JSON.stringify(resume.layout)) {
-      // Check if the new layout matches the backend (avoid auto-save on initial sync)
-      const isSyncedWithBackend = currentResume?.content?.layout && 
-          JSON.stringify(resume.layout) === JSON.stringify(currentResume.content.layout);
-
+      const isSyncedWithBackend =
+        currentResume?.content?.layout &&
+        JSON.stringify(resume.layout) === JSON.stringify(currentResume.content.layout);
       if (!isSyncedWithBackend) {
-          debouncedSave(resume.layout);
+        debouncedSave(resume.layout);
       }
-      
       lastLayoutRef.current = resume.layout;
     }
   }, [resume.layout, debouncedSave, currentResume]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
   }, []);
 
-  // Convert inches to mm and vice versa
-  const convertToDisplay = (inches: number): number => {
-    return unit === 'inches' ? inches : inches * 25.4;
-  };
+  const currentTemplateName =
+    templates.find((t) => t.slug === resume.template)?.name ||
+    (resume.template === 'professional-sample-1'
+      ? 'Technical'
+      : (resume.template || 'Professional').replace(/^./, (c) => c.toUpperCase()));
 
-  const convertFromDisplay = (value: number): number => {
-    return unit === 'inches' ? value : value / 25.4;
-  };
+  // Resolve active presets
+  const activeTextSize: 'small' | 'medium' | 'large' | null =
+    fontSize.body <= 9.8 ? 'small' : fontSize.body >= 11.2 ? 'large' : 'medium';
 
-  const handleMarginChange = (side: keyof typeof pageMargins, value: number) => {
-    const inchValue = convertFromDisplay(value);
+  const activeMarginPreset: 'narrow' | 'normal' | 'wide' | null =
+    marginsEqual
+      ? Math.abs(pageMargins.top - 0.5) < 0.05
+        ? 'narrow'
+        : Math.abs(pageMargins.top - 0.75) < 0.05
+        ? 'normal'
+        : Math.abs(pageMargins.top - 1.0) < 0.05
+        ? 'wide'
+        : null
+      : null;
 
-    if (linkedMargins) {
-      dispatch({
-        type: 'UPDATE_MARGINS',
-        payload: {
-          top: inchValue,
-          right: inchValue,
-          bottom: inchValue,
-          left: inchValue,
-        },
-      });
-    } else {
-      dispatch({
-        type: 'UPDATE_MARGINS',
-        payload: { [side]: inchValue },
-      });
-    }
-  };
+  const activeLineSpacing: 'tight' | 'standard' | 'airy' =
+    lineHeight <= 1.3 ? 'tight' : lineHeight >= 1.5 ? 'airy' : 'standard';
 
-  const handleSpacingChange = (value: number) => {
-    dispatch({
-      type: 'UPDATE_SPACING',
-      payload: { sectionSpacing: value },
-    });
-  };
+  const primaryTypeface =
+    TYPEFACES.find((f) => (fontFamily || '').toLowerCase().includes(f.toLowerCase())) || 'Inter';
 
-  const handleLineHeightChange = (value: number) => {
-    dispatch({
-      type: 'UPDATE_SPACING',
-      payload: { lineHeight: value },
-    });
-  };
-
-  const applyPreset = (preset: keyof typeof MARGIN_PRESETS) => {
-    dispatch({
-      type: 'UPDATE_MARGINS',
-      payload: MARGIN_PRESETS[preset],
-    });
-  };
-
-  const handleFontSizeChange = (field: keyof typeof fontSize, value: number) => {
-    dispatch({
-      type: 'UPDATE_FONT_SIZES',
-      payload: { [field]: value },
-    });
-  };
-
-  const handleFontFamilyChange = (value: string) => {
-    dispatch({
-      type: 'UPDATE_FONT_FAMILY',
-      payload: value,
-    });
-  };
-
-  const handleColorChange = (field: keyof typeof colors, value: string) => {
-    dispatch({
-      type: 'UPDATE_COLORS',
-      payload: { [field]: value },
-    });
-  };
-
-  const applyFontSizePreset = (preset: keyof typeof FONT_SIZE_PRESETS) => {
-    dispatch({
-      type: 'UPDATE_FONT_SIZES',
-      payload: FONT_SIZE_PRESETS[preset],
-    });
-  };
-
-  const applyColorPreset = (preset: keyof typeof COLOR_PRESETS) => {
-    dispatch({
-      type: 'UPDATE_COLORS',
-      payload: COLOR_PRESETS[preset],
-    });
-  };
-
-  // Calculate contrast ratio between two colors
-  const getContrastRatio = (color1: string, color2: string): number => {
-    const getLuminance = (hex: string): number => {
-      let clean = hex.replace('#', '');
-      if (clean.length === 3) {
-        clean = clean.split('').map(ch => ch + ch).join('');
-      }
-      const rgb = parseInt(clean, 16);
-      const r = ((rgb >> 16) & 0xff) / 255;
-      const g = ((rgb >> 8) & 0xff) / 255;
-      const b = (rgb & 0xff) / 255;
-
-      const [rs, gs, bs] = [r, g, b].map(c =>
-        c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
-      );
-
-      return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
-    };
-
-    const l1 = getLuminance(color1);
-    const l2 = getLuminance(color2);
-    const lighter = Math.max(l1, l2);
-    const darker = Math.min(l1, l2);
-
-    return (lighter + 0.05) / (darker + 0.05);
-  };
-
-  const contrastRatio = getContrastRatio(colors.text, '#ffffff');
-  const meetsWCAG = contrastRatio >= 4.5;
-
-  const resetToDefaults = () => {
-    dispatch({
-      type: 'UPDATE_MARGINS',
-      payload: DEFAULT_LAYOUT.pageMargins,
-    });
-    dispatch({
-      type: 'UPDATE_SPACING',
-      payload: {
-        sectionSpacing: DEFAULT_LAYOUT.sectionSpacing,
-        lineHeight: DEFAULT_LAYOUT.lineHeight,
-      },
-    });
-    dispatch({
-      type: 'UPDATE_FONT_SIZES',
-      payload: DEFAULT_LAYOUT.fontSize,
-    });
-    dispatch({
-      type: 'UPDATE_FONT_FAMILY',
-      payload: DEFAULT_LAYOUT.fontFamily,
-    });
-    dispatch({
-      type: 'UPDATE_COLORS',
-      payload: DEFAULT_LAYOUT.colors,
-    });
+  const formatCombinedMargin = (inches: number) => {
+    const mm = Math.round(inches * 25.4);
+    return `${Number(inches.toFixed(2))} in / ${mm} mm`;
   };
 
   const getMinMax = () => {
@@ -299,531 +159,469 @@ export const LayoutControls: React.FC = () => {
     return { min: 2.54, max: 50.8, step: 1.27 };
   };
 
-  const activeMarginPreset = (Object.keys(MARGIN_PRESETS) as Array<keyof typeof MARGIN_PRESETS>).find(
-    (key) => {
-      const p = MARGIN_PRESETS[key];
-      return (
-        Math.abs(pageMargins.top - p.top) < 0.01 &&
-        Math.abs(pageMargins.right - p.right) < 0.01 &&
-        Math.abs(pageMargins.bottom - p.bottom) < 0.01 &&
-        Math.abs(pageMargins.left - p.left) < 0.01
-      );
-    }
-  );
-
-  const activeFontSizePreset = (Object.keys(FONT_SIZE_PRESETS) as Array<keyof typeof FONT_SIZE_PRESETS>).find(
-    (key) => {
-      const p = FONT_SIZE_PRESETS[key];
-      return (
-        fontSize.name === p.name &&
-        fontSize.title === p.title &&
-        fontSize.sectionHeader === p.sectionHeader &&
-        fontSize.body === p.body
-      );
-    }
-  );
-
-  const activeColorPreset = (Object.keys(COLOR_PRESETS) as Array<keyof typeof COLOR_PRESETS>).find(
-    (key) => {
-      const p = COLOR_PRESETS[key];
-      return (
-        colors.primary.toLowerCase() === p.primary.toLowerCase() &&
-        colors.secondary.toLowerCase() === p.secondary.toLowerCase() &&
-        colors.text.toLowerCase() === p.text.toLowerCase()
-      );
-    }
-  );
-
   const marginLimits = getMinMax();
 
+  const toUnitDisplay = (inches: number) =>
+    unit === 'inches' ? inches : inches * 25.4;
+
+  const fromUnitDisplay = (val: number) =>
+    unit === 'inches'
+      ? Math.max(0.1, Math.min(2.0, val))
+      : Math.max(0.1, Math.min(2.0, val / 25.4));
+
+  const handleToggleLinked = () => {
+    const next = !linkedMargins;
+    setLinkedMargins(next);
+    if (next) {
+      dispatch({
+        type: 'UPDATE_MARGINS',
+        payload: {
+          top: pageMargins.top,
+          right: pageMargins.top,
+          bottom: pageMargins.top,
+          left: pageMargins.top,
+        },
+      });
+    }
+  };
+
+  const handleSingleMarginChange = (side: keyof typeof pageMargins, rawVal: number) => {
+    if (Number.isNaN(rawVal)) return;
+    const inches = fromUnitDisplay(rawVal);
+    if (linkedMargins) {
+      dispatch({
+        type: 'UPDATE_MARGINS',
+        payload: { top: inches, right: inches, bottom: inches, left: inches },
+      });
+    } else {
+      dispatch({
+        type: 'UPDATE_MARGINS',
+        payload: { [side]: inches },
+      });
+    }
+  };
+
+  const handleConfirmResetAll = () => {
+    dispatch({ type: 'UPDATE_LAYOUT', payload: DEFAULT_LAYOUT });
+    setLinkedMargins(true);
+    setShowResetConfirm(false);
+  };
+
+  const segmentedBtnClass = (isActive: boolean) =>
+    `min-h-[44px] rounded-control text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+      isActive
+        ? 'bg-accent-soft text-accent border border-transparent'
+        : 'bg-surface text-ink border border-border-ui hover:border-border-ui-strong hover:bg-canvas'
+    }`;
+
   return (
-    <div className="h-full flex flex-col overflow-y-auto custom-scrollbar bg-white">
-      {/* Design Controls Header */}
-      <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-gray-50/70">
-        <div>
-          <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wider">Appearance & Layout</h3>
-          <p className="text-[11px] text-gray-500">Customize fonts, colors, spacing, and margins</p>
+    <div className="h-full overflow-y-auto px-5 py-5 custom-scrollbar pb-24 lg:pb-8 bg-surface">
+      <div className="space-y-6">
+        <h2 className="text-[24px] font-bold tracking-tight text-ink">Design</h2>
+
+        {/* Current Template Row */}
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[13px] text-ink-muted">Current template</p>
+            <p className="text-[18px] font-bold text-ink mt-0.5">{currentTemplateName}</p>
+          </div>
+          {onOpenTemplates && (
+            <Button variant="soft" size="sm" onClick={onOpenTemplates} className="px-5">
+              Templates
+            </Button>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={resetToDefaults}
-          className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-200/70 rounded-md transition-colors"
-          title="Reset all layout settings to defaults"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Reset
-        </button>
-      </div>
-      {/* Template-Specific Customization - Collapsible */}
-      <div className="border-b border-gray-200">
-        <button
-          onClick={() => toggleSection('template')}
-          className="w-full p-3 sm:p-4 flex items-center justify-between hover:bg-gray-100 transition-colors"
-        >
-          <h3 className="text-xs sm:text-sm font-semibold text-gray-900 flex items-center">
-            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-primary rounded-full mr-2"></div>
-            Template Settings
-          </h3>
-          {isSectionExpanded('template') ? (
-            <ChevronDown className="w-4 h-4 text-gray-500" />
-          ) : (
-            <ChevronRight className="w-4 h-4 text-gray-500" />
-          )}
-        </button>
-        {isSectionExpanded('template') && (
-          <div className="px-3 sm:px-4 pb-3 sm:pb-4">
-            <TemplateCustomization />
+
+        {/* Typeface */}
+        <div className="space-y-1.5">
+          <label
+            htmlFor="design-typeface"
+            className="block text-[13px] font-semibold text-ink"
+          >
+            Typeface
+          </label>
+          <select
+            id="design-typeface"
+            value={primaryTypeface}
+            onChange={(e) =>
+              dispatch({ type: 'UPDATE_FONT_FAMILY', payload: e.target.value })
+            }
+            className="w-full min-h-[46px] px-3.5 bg-surface border border-border-ui-strong rounded-control text-[14px] text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent cursor-pointer"
+          >
+            {TYPEFACES.map((font) => (
+              <option key={font} value={font}>
+                {font}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Text Size */}
+        <div className="space-y-2">
+          <span className="block text-[13px] font-semibold text-ink">Text size</span>
+          <div className="grid grid-cols-3 gap-2.5" role="group" aria-label="Text size">
+            {(['small', 'medium', 'large'] as const).map((size) => (
+              <button
+                key={size}
+                type="button"
+                aria-pressed={activeTextSize === size}
+                onClick={() =>
+                  dispatch({
+                    type: 'UPDATE_FONT_SIZES',
+                    payload: FONT_SIZE_PRESETS[size],
+                  })
+                }
+                className={segmentedBtnClass(activeTextSize === size)}
+              >
+                {size.charAt(0).toUpperCase() + size.slice(1)}
+              </button>
+            ))}
           </div>
-        )}
-      </div>
+        </div>
 
-      {/* Page Margins - Collapsible */}
-      <div className="border-b border-gray-200">
-        <button
-          onClick={() => toggleSection('margins')}
-          className="w-full p-3 sm:p-4 flex items-center justify-between hover:bg-gray-100 transition-colors"
-        >
-          <h4 className="text-xs sm:text-sm font-semibold text-gray-900 flex items-center">
-            <Ruler className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-600 mr-2" />
-            Page Margins
-          </h4>
-          {isSectionExpanded('margins') ? (
-            <ChevronDown className="w-4 h-4 text-gray-500" />
-          ) : (
-            <ChevronRight className="w-4 h-4 text-gray-500" />
-          )}
-        </button>
-        {isSectionExpanded('margins') && (
-          <div className="px-3 sm:px-4 pb-3 sm:pb-4 space-y-3 sm:space-y-4">
-            {/* Unit Toggle */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-600">Unit:</span>
-              <div className="flex bg-gray-100 rounded-md p-1">
+        {/* Page Margins */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="block text-[13px] font-semibold text-ink">Page margins</span>
+            <div className="inline-flex rounded-control border border-border-ui bg-canvas p-0.5">
+              {(['inches', 'mm'] as const).map((u) => (
                 <button
-                  onClick={() => setUnit('inches')}
-                  className={`px-2 py-1 text-xs rounded transition-colors ${unit === 'inches'
-                    ? 'bg-white text-gray-800 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-800'
-                    }`}
-                >
-                  Inches
-                </button>
-                <button
-                  onClick={() => setUnit('mm')}
-                  className={`px-2 py-1 text-xs rounded transition-colors ${unit === 'mm'
-                    ? 'bg-white text-gray-800 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-800'
-                    }`}
-                >
-                  mm
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <button
-                onClick={() => setLinkedMargins(!linkedMargins)}
-                className={`flex items-center gap-1 px-2 py-1 text-xs rounded transition-colors ${linkedMargins
-                  ? 'bg-blue-50 text-blue-600'
-                  : 'bg-gray-100 text-gray-600'
-                  }`}
-                title={linkedMargins ? 'Unlink margins' : 'Link margins'}
-              >
-                {linkedMargins ? (
-                  <>
-                    <Link2 className="w-3 h-3" />
-                    Linked
-                  </>
-                ) : (
-                  <>
-                    <Unlink className="w-3 h-3" />
-                    Unlinked
-                  </>
-                )}
-              </button>
-              <button
-                onClick={resetToDefaults}
-                className="flex items-center gap-1 px-2 py-1 text-xs text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded transition-colors"
-                title="Reset to defaults"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reset
-              </button>
-            </div>
-
-            {/* Margin Presets */}
-            <div className="flex gap-2">
-              {(['narrow', 'normal', 'wide'] as const).map((preset) => (
-                <button
-                  key={preset}
+                  key={u}
                   type="button"
-                  onClick={() => applyPreset(preset)}
-                  className={`flex-1 px-2 py-1.5 text-xs font-medium capitalize border rounded-md transition-colors ${
-                    activeMarginPreset === preset
-                      ? 'bg-blue-50 text-blue-700 border-blue-400 ring-1 ring-blue-400'
-                      : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'
+                  onClick={() => setUnit(u)}
+                  className={`px-2.5 py-0.5 rounded-[7px] text-[12px] font-semibold transition-colors ${
+                    unit === u
+                      ? 'bg-surface text-accent shadow-xs'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  {preset}
+                  {u === 'inches' ? 'in' : 'mm'}
                 </button>
               ))}
             </div>
-
-            {/* Individual Margin Controls */}
-            <div className="space-y-3">
-              {(['top', 'right', 'bottom', 'left'] as const).map((side) => (
-                <div key={side} className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-medium text-gray-600 capitalize">
-                      {side}
-                    </label>
-                    <span className="text-xs text-gray-500">
-                      {convertToDisplay(pageMargins[side]).toFixed(unit === 'inches' ? 2 : 1)}
-                      {unit === 'inches' ? '"' : 'mm'}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={marginLimits.min}
-                    max={marginLimits.max}
-                    step={marginLimits.step}
-                    value={convertToDisplay(pageMargins[side])}
-                    onChange={(e) => handleMarginChange(side, parseFloat(e.target.value))}
-                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                  />
-                </div>
-              ))}
-            </div>
           </div>
-        )}
-      </div>
 
-      {/* Spacing - Collapsible */}
-      <div className="border-b border-gray-200">
-        <button
-          onClick={() => toggleSection('spacing')}
-          className="w-full p-3 sm:p-4 flex items-center justify-between hover:bg-gray-100 transition-colors"
-        >
-          <h4 className="text-xs sm:text-sm font-semibold text-gray-900 flex items-center">
-            <Space className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-600 mr-2" />
-            Spacing
-          </h4>
-          {isSectionExpanded('spacing') ? (
-            <ChevronDown className="w-4 h-4 text-gray-500" />
-          ) : (
-            <ChevronRight className="w-4 h-4 text-gray-500" />
-          )}
-        </button>
-        {isSectionExpanded('spacing') && (
-          <div className="px-3 sm:px-4 pb-3 sm:pb-4 space-y-3 sm:space-y-4">
-            {/* Section Spacing */}
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-gray-600">Section Spacing</label>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-gray-500">Space between sections</span>
-                  <span className="text-xs text-gray-500">{sectionSpacing}px</span>
-                </div>
-                <input
-                  type="range"
-                  min={5}
-                  max={30}
-                  step={1}
-                  value={sectionSpacing}
-                  onChange={(e) => handleSpacingChange(parseInt(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                />
-              </div>
-            </div>
-
-            {/* Line Height */}
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-gray-600">Line Height</label>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-gray-500">Text line spacing</span>
-                  <span className="text-xs text-gray-500">{lineHeight.toFixed(1)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={1.0}
-                  max={2.0}
-                  step={0.1}
-                  value={lineHeight}
-                  onChange={(e) => handleLineHeightChange(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                />
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Typography - Collapsible */}
-      <div className="border-b border-gray-200">
-        <button
-          onClick={() => toggleSection('typography')}
-          className="w-full p-3 sm:p-4 flex items-center justify-between hover:bg-gray-100 transition-colors"
-        >
-          <h4 className="text-xs sm:text-sm font-semibold text-gray-900 flex items-center">
-            <Type className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-600 mr-2" />
-            Typography
-          </h4>
-          {isSectionExpanded('typography') ? (
-            <ChevronDown className="w-4 h-4 text-gray-500" />
-          ) : (
-            <ChevronRight className="w-4 h-4 text-gray-500" />
-          )}
-        </button>
-        {isSectionExpanded('typography') && (
-          <div className="px-3 sm:px-4 pb-3 sm:pb-4 space-y-3 sm:space-y-4">
-            {/* Font Size Presets */}
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-gray-600">Size Presets</label>
-              <div className="flex gap-2">
-                {(['small', 'medium', 'large'] as const).map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => applyFontSizePreset(preset)}
-                    className={`flex-1 px-2 py-1.5 text-xs font-medium capitalize border rounded-md transition-colors ${
-                      activeFontSizePreset === preset
-                        ? 'bg-blue-50 text-blue-700 border-blue-400 ring-1 ring-blue-400'
-                        : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Font Family */}
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-gray-600">Font Family</label>
-              <select
-                value={fontFamily}
-                onChange={(e) => handleFontFamilyChange(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                style={{ fontFamily }}
+          <div className="grid grid-cols-3 gap-2.5" role="group" aria-label="Page margins">
+            {(['narrow', 'normal', 'wide'] as const).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                aria-pressed={activeMarginPreset === preset}
+                onClick={() => {
+                  setLinkedMargins(true);
+                  dispatch({
+                    type: 'UPDATE_MARGINS',
+                    payload: MARGIN_PRESETS[preset],
+                  });
+                }}
+                className={segmentedBtnClass(activeMarginPreset === preset)}
               >
-                {ATS_SAFE_FONTS.map((font) => (
-                  <option key={font} value={font} style={{ fontFamily: font }}>
-                    {font}
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-green-600">✓ ATS-safe</span>
-              </div>
-            </div>
-
-            {/* Font Sizes */}
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-gray-600">Name Size</label>
-                  <span className="text-xs text-gray-500">{fontSize.name}pt</span>
-                </div>
-                <input
-                  type="range"
-                  min={18}
-                  max={32}
-                  step={1}
-                  value={fontSize.name}
-                  onChange={(e) => handleFontSizeChange('name', parseInt(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-gray-600">Title Size</label>
-                  <span className="text-xs text-gray-500">{fontSize.title}pt</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={16}
-                  step={1}
-                  value={fontSize.title}
-                  onChange={(e) => handleFontSizeChange('title', parseInt(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-gray-600">Section Header</label>
-                  <span className="text-xs text-gray-500">{fontSize.sectionHeader}pt</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={16}
-                  step={1}
-                  value={fontSize.sectionHeader}
-                  onChange={(e) => handleFontSizeChange('sectionHeader', parseInt(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-gray-600">Body Text</label>
-                  <span className="text-xs text-gray-500">{fontSize.body}pt</span>
-                </div>
-                <input
-                  type="range"
-                  min={9}
-                  max={14}
-                  step={1}
-                  value={fontSize.body}
-                  onChange={(e) => handleFontSizeChange('body', parseInt(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                />
-              </div>
-            </div>
+                {preset.charAt(0).toUpperCase() + preset.slice(1)}
+              </button>
+            ))}
           </div>
-        )}
-      </div>
 
-      {/* Colors - Collapsible */}
-      <div className="border-b border-gray-200">
-        <button
-          onClick={() => toggleSection('colors')}
-          className="w-full p-3 sm:p-4 flex items-center justify-between hover:bg-gray-100 transition-colors"
-        >
-          <h4 className="text-xs sm:text-sm font-semibold text-gray-900 flex items-center">
-            <Palette className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-600 mr-2" />
-            Colors
-          </h4>
-          {isSectionExpanded('colors') ? (
-            <ChevronDown className="w-4 h-4 text-gray-500" />
-          ) : (
-            <ChevronRight className="w-4 h-4 text-gray-500" />
-          )}
-        </button>
-        {isSectionExpanded('colors') && (
-          <div className="px-3 sm:px-4 pb-3 sm:pb-4 space-y-3 sm:space-y-4">
-            {/* Color Presets */}
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-gray-600">Color Schemes</label>
-              <div className="flex gap-2">
-                {(
-                  [
-                    { key: 'professional', label: 'Professional', swatch: '#2c3e50' },
-                    { key: 'modern', label: 'Modern', swatch: '#1a73e8' },
-                    { key: 'vibrant', label: 'Vibrant', swatch: '#d32f2f' },
-                  ] as const
-                ).map(({ key, label, swatch }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => applyColorPreset(key)}
-                    className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium border rounded-md transition-colors ${
-                      activeColorPreset === key
-                        ? 'bg-blue-50 text-blue-700 border-blue-400 ring-1 ring-blue-400'
-                        : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'
-                    }`}
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: swatch }}
+          {/* Range Adjuster(s) below Narrow / Normal / Wide */}
+          <div className="p-3.5 rounded-card bg-canvas border border-border-ui space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleToggleLinked}
+                aria-pressed={linkedMargins}
+                className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent hover:underline min-h-[32px] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                {linkedMargins && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                <span>{linkedMargins ? 'Link all margins' : 'Unlinked margins'}</span>
+              </button>
+
+              {linkedMargins && (
+                <span className="text-[12px] font-semibold text-ink-muted">
+                  {formatCombinedMargin(pageMargins.top)}
+                </span>
+              )}
+            </div>
+
+            {linkedMargins ? (
+              <div className="space-y-1">
+                <input
+                  type="range"
+                  aria-label="All page margins"
+                  min={marginLimits.min}
+                  max={marginLimits.max}
+                  step={marginLimits.step}
+                  value={toUnitDisplay(pageMargins.top)}
+                  onChange={(e) =>
+                    handleSingleMarginChange('top', parseFloat(e.target.value))
+                  }
+                  className="w-full h-2 bg-border-ui rounded-lg appearance-none cursor-pointer accent-accent"
+                />
+                <div className="flex justify-between text-[11px] text-ink-muted">
+                  <span>{unit === 'inches' ? '0.10"' : '2.5 mm'}</span>
+                  <span>{unit === 'inches' ? '2.00"' : '50.8 mm'}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {(['top', 'right', 'bottom', 'left'] as const).map((side) => (
+                  <div key={side} className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <label
+                        htmlFor={`margin-${side}`}
+                        className="text-[12px] font-semibold text-ink capitalize"
+                      >
+                        {side}
+                      </label>
+                      <span className="text-[12px] font-medium text-ink-muted">
+                        {toUnitDisplay(pageMargins[side]).toFixed(unit === 'inches' ? 2 : 1)}
+                        {unit === 'inches' ? '"' : ' mm'}
+                      </span>
+                    </div>
+                    <input
+                      id={`margin-${side}`}
+                      type="range"
+                      min={marginLimits.min}
+                      max={marginLimits.max}
+                      step={marginLimits.step}
+                      value={toUnitDisplay(pageMargins[side])}
+                      onChange={(e) =>
+                        handleSingleMarginChange(side, parseFloat(e.target.value))
+                      }
+                      className="w-full h-2 bg-border-ui rounded-lg appearance-none cursor-pointer accent-accent"
                     />
-                    <span>{label}</span>
-                  </button>
+                  </div>
                 ))}
               </div>
-            </div>
-
-            {/* Primary Color */}
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-gray-600">Primary Color</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={colors.primary}
-                  onChange={(e) => handleColorChange('primary', e.target.value)}
-                  className="w-12 h-10 rounded border border-gray-300 cursor-pointer"
-                />
-                <input
-                  type="text"
-                  value={colors.primary}
-                  onChange={(e) => handleColorChange('primary', e.target.value)}
-                  className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="#2c3e50"
-                />
-              </div>
-              <p className="text-xs text-gray-500">Used for headers and name</p>
-            </div>
-
-            {/* Secondary Color */}
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-gray-600">Secondary Color</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={colors.secondary}
-                  onChange={(e) => handleColorChange('secondary', e.target.value)}
-                  className="w-12 h-10 rounded border border-gray-300 cursor-pointer"
-                />
-                <input
-                  type="text"
-                  value={colors.secondary}
-                  onChange={(e) => handleColorChange('secondary', e.target.value)}
-                  className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="#555555"
-                />
-              </div>
-              <p className="text-xs text-gray-500">Used for subtitles and dates</p>
-            </div>
-
-            {/* Text Color */}
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-gray-600">Text Color</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={colors.text}
-                  onChange={(e) => handleColorChange('text', e.target.value)}
-                  className="w-12 h-10 rounded border border-gray-300 cursor-pointer"
-                />
-                <input
-                  type="text"
-                  value={colors.text}
-                  onChange={(e) => handleColorChange('text', e.target.value)}
-                  className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="#333333"
-                />
-              </div>
-              <p className="text-xs text-gray-500">Used for body text</p>
-            </div>
-
-            {/* Contrast Checker */}
-            <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-gray-700">Contrast Ratio</span>
-                <span className="text-xs font-mono text-gray-600">{contrastRatio.toFixed(2)}:1</span>
-              </div>
-              <div className="flex items-center gap-2">
-                {meetsWCAG ? (
-                  <>
-                    <span className="text-xs text-green-600">✓ WCAG AA Compliant</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-xs text-orange-600">⚠ Low Contrast</span>
-                  </>
-                )}
-              </div>
-              <p className="text-xs text-gray-500 mt-1">
-                Minimum 4.5:1 recommended for readability
-              </p>
-            </div>
+            )}
           </div>
-        )}
+        </div>
+
+        {/* Line Spacing */}
+        <div className="space-y-2">
+          <span className="block text-[13px] font-semibold text-ink">Line spacing</span>
+          <div className="grid grid-cols-3 gap-2.5" role="group" aria-label="Line spacing">
+            {(['tight', 'standard', 'airy'] as const).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                aria-pressed={activeLineSpacing === preset}
+                onClick={() =>
+                  dispatch({
+                    type: 'UPDATE_SPACING',
+                    payload: { lineHeight: LINE_SPACING_PRESETS[preset] },
+                  })
+                }
+                className={segmentedBtnClass(activeLineSpacing === preset)}
+              >
+                {preset.charAt(0).toUpperCase() + preset.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Advanced Typography and Spacing Toggle */}
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            aria-expanded={showAdvanced}
+            className="w-full min-h-[46px] px-4 rounded-control bg-surface border border-border-ui hover:border-border-ui-strong text-[14px] font-semibold text-ink flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <span>Advanced typography and spacing</span>
+            {showAdvanced ? (
+              <ChevronUp className="w-4 h-4 text-ink-muted" />
+            ) : (
+              <ArrowRight className="w-4 h-4 text-ink-muted" />
+            )}
+          </button>
+
+          {showAdvanced && (
+            <div className="mt-4 p-4 rounded-card bg-canvas border border-border-ui space-y-5">
+              {/* Individual Type Scales */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted">
+                    Type scale (pt)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      dispatch({
+                        type: 'UPDATE_FONT_SIZES',
+                        payload: DEFAULT_LAYOUT.fontSize,
+                      })
+                    }
+                    className="text-[12px] font-semibold text-accent hover:underline"
+                  >
+                    Reset sizes
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {(
+                    [
+                      ['name', 'Name', 16, 36],
+                      ['title', 'Title', 10, 20],
+                      ['sectionHeader', 'Headings', 10, 18],
+                      ['body', 'Body', 8.5, 14],
+                    ] as const
+                  ).map(([key, label, min, max]) => (
+                    <label key={key} className="block space-y-1">
+                      <span className="text-[12px] font-medium text-ink-muted">
+                        {label} ({fontSize[key]} pt)
+                      </span>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={min}
+                        max={max}
+                        value={fontSize[key]}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          if (!Number.isNaN(v)) {
+                            dispatch({
+                              type: 'UPDATE_FONT_SIZES',
+                              payload: { [key]: v },
+                            });
+                          }
+                        }}
+                        className="w-full min-h-[40px] px-3 bg-surface border border-border-ui-strong rounded-control text-[14px] text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Section Spacing */}
+              <div className="space-y-2 pt-2 border-t border-border-ui">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="section-spacing" className="text-[13px] font-semibold text-ink">
+                    Section spacing
+                  </label>
+                  <span className="text-[13px] text-ink-muted">{sectionSpacing} px</span>
+                </div>
+                <input
+                  id="section-spacing"
+                  type="range"
+                  min={8}
+                  max={32}
+                  step={2}
+                  value={sectionSpacing}
+                  onChange={(e) =>
+                    dispatch({
+                      type: 'UPDATE_SPACING',
+                      payload: { sectionSpacing: Number(e.target.value) },
+                    })
+                  }
+                  className="w-full accent-accent cursor-pointer"
+                />
+              </div>
+
+              {/* Accent Color Palette */}
+              <div className="space-y-2.5 pt-2 border-t border-border-ui">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] font-semibold text-ink">Accent color</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      dispatch({
+                        type: 'UPDATE_COLORS',
+                        payload: DEFAULT_LAYOUT.colors,
+                      })
+                    }
+                    className="text-[12px] font-semibold text-accent hover:underline"
+                  >
+                    Reset colors
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {COLOR_PRESETS.map((preset) => {
+                    const active = colors.primary.toLowerCase() === preset.primary.toLowerCase();
+                    return (
+                      <button
+                        key={preset.key}
+                        type="button"
+                        onClick={() =>
+                          dispatch({
+                            type: 'UPDATE_COLORS',
+                            payload: {
+                              primary: preset.primary,
+                              secondary: preset.secondary,
+                              text: preset.text,
+                            },
+                          })
+                        }
+                        className={`inline-flex items-center gap-2 px-3 min-h-[38px] rounded-control text-[13px] font-medium border transition-colors ${
+                          active
+                            ? 'bg-accent-soft border-accent-border text-accent'
+                            : 'bg-surface border-border-ui text-ink hover:border-border-ui-strong'
+                        }`}
+                      >
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-black/10"
+                          style={{ backgroundColor: preset.primary }}
+                        />
+                        <span>{preset.label}</span>
+                      </button>
+                    );
+                  })}
+
+                  <label className="inline-flex items-center gap-1.5 px-2.5 min-h-[38px] rounded-control bg-surface border border-border-ui text-[13px] font-medium text-ink cursor-pointer">
+                    <input
+                      type="color"
+                      value={colors.primary}
+                      onChange={(e) =>
+                        dispatch({
+                          type: 'UPDATE_COLORS',
+                          payload: { primary: e.target.value },
+                        })
+                      }
+                      aria-label="Custom accent color"
+                      className="w-5 h-5 rounded border-0 bg-transparent cursor-pointer"
+                    />
+                    <span>Custom</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Scoped Reset All Button (confirmed via modal) */}
+              <div className="pt-2 border-t border-border-ui">
+                <button
+                  type="button"
+                  onClick={() => setShowResetConfirm(true)}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-danger hover:underline min-h-[36px]"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset all design settings…</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* Confirm Reset All Modal */}
+      <Modal
+        isOpen={showResetConfirm}
+        onClose={() => setShowResetConfirm(false)}
+        title="Reset design settings"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-[14px] text-ink-muted leading-relaxed">
+            This restores typeface, text sizes, page margins, spacing, and accent colors
+            back to defaults. Your resume text and sections will not be affected.
+          </p>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <Button variant="secondary" onClick={() => setShowResetConfirm(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={handleConfirmResetAll}>
+              Reset design
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

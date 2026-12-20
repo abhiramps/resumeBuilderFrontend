@@ -13,17 +13,43 @@ import type {
     PaginatedResponse,
 } from '../types/api.types';
 
+export type BackendSaveStatus = 'saved' | 'saving' | 'unsaved' | 'error';
+
+const LOCAL_DRAFT_PREFIX = 'rb_local_draft_';
+
+const saveLocalDraft = (resumeId: string, data: UpdateResumeRequest) => {
+    try {
+        localStorage.setItem(
+            `${LOCAL_DRAFT_PREFIX}${resumeId}`,
+            JSON.stringify({ data, savedAt: new Date().toISOString() })
+        );
+    } catch {
+        // Ignore storage quota errors
+    }
+};
+
+const clearLocalDraft = (resumeId: string) => {
+    try {
+        localStorage.removeItem(`${LOCAL_DRAFT_PREFIX}${resumeId}`);
+    } catch {
+        // Ignore
+    }
+};
+
 interface ResumeBackendContextType {
     currentResume: ResumeResponse | null;
     resumes: ResumeResponse[];
     isLoading: boolean;
     isSaving: boolean;
+    saveStatus: BackendSaveStatus;
+    lastSavedAt: string | null;
     error: string | null;
     pagination: PaginatedResponse<ResumeResponse>['pagination'] | null;
 
     // CRUD operations
     loadResume: (id: string) => Promise<void>;
-    updateResume: (data: UpdateResumeRequest) => void;
+    updateResume: (data: UpdateResumeRequest) => Promise<void>;
+    retrySave: () => Promise<void>;
     createResume: (data: CreateResumeRequest) => Promise<ResumeResponse>;
     deleteResume: (id: string) => Promise<void>;
     duplicateResume: (id: string) => Promise<ResumeResponse>;
@@ -42,7 +68,10 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     const [pagination, setPagination] = useState<PaginatedResponse<ResumeResponse>['pagination'] | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    const [saveStatus, setSaveStatus] = useState<BackendSaveStatus>('saved');
+    const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const pendingPayloadRef = useRef<UpdateResumeRequest | null>(null);
 
     // Mirror currentResume in a ref so callbacks that need its id don't have to
     // depend on it — keeps their identity stable for downstream memoization.
@@ -57,9 +86,12 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     const loadResume = useCallback(async (id: string) => {
         setIsLoading(true);
         setError(null);
+        pendingPayloadRef.current = null;
         try {
             const resume = await resumeService.getResume(id);
             setCurrentResume(resume);
+            setSaveStatus('saved');
+            setLastSavedAt(resume.updatedAt || null);
         } catch (err: any) {
             const errorMessage = err.message || 'Failed to load resume';
             setError(errorMessage);
@@ -70,19 +102,30 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     }, []);
 
     /**
-     * Update resume (manual save)
+     * Update resume with local draft fallback on failure
      */
     const updateResume = useCallback(async (data: UpdateResumeRequest) => {
         const current = currentResumeRef.current;
         if (!current) return;
 
+        pendingPayloadRef.current = {
+            ...(pendingPayloadRef.current || {}),
+            ...data,
+        };
         setIsSaving(true);
+        setSaveStatus('saving');
         setError(null);
         try {
             const updated = await resumeService.updateResume(current.id, data);
             setCurrentResume(updated);
+            pendingPayloadRef.current = null;
+            clearLocalDraft(current.id);
+            setSaveStatus('saved');
+            setLastSavedAt(updated.updatedAt || new Date().toISOString());
         } catch (err: any) {
             const errorMessage = err.message || 'Failed to save resume';
+            saveLocalDraft(current.id, pendingPayloadRef.current || data);
+            setSaveStatus('error');
             setError(errorMessage);
             console.error('Save failed:', err);
             throw new Error(errorMessage);
@@ -90,6 +133,14 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             setIsSaving(false);
         }
     }, []);
+
+    /**
+     * Retry the last failed save payload
+     */
+    const retrySave = useCallback(async () => {
+        if (!pendingPayloadRef.current) return;
+        await updateResume(pendingPayloadRef.current);
+    }, [updateResume]);
 
     /**
      * Create a new resume
@@ -194,10 +245,13 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             resumes,
             isLoading,
             isSaving,
+            saveStatus,
+            lastSavedAt,
             error,
             pagination,
             loadResume,
             updateResume,
+            retrySave,
             createResume,
             deleteResume,
             duplicateResume,
@@ -210,10 +264,13 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             resumes,
             isLoading,
             isSaving,
+            saveStatus,
+            lastSavedAt,
             error,
             pagination,
             loadResume,
             updateResume,
+            retrySave,
             createResume,
             deleteResume,
             duplicateResume,

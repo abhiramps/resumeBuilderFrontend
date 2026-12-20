@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Lock, Printer, FileText } from 'lucide-react';
+import { Lock, Printer } from 'lucide-react';
 import { usePublicResume } from '../hooks/useSharing';
 import { backendToFrontendResume } from '../utils/resumeConverter';
 import { ResumePreview } from '../components/Preview/ResumePreview';
+import { BrandMark } from '../components/UI/BrandMark';
+import { Button } from '../components/UI/Button';
 import { SEO } from '../components/common/SEO';
 
 export const PublicResumePage: React.FC = () => {
@@ -21,70 +23,64 @@ export const PublicResumePage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600" />
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
+        <div className="animate-spin rounded-full h-10 w-10 border-2 border-accent border-t-transparent" />
       </div>
     );
   }
 
   if (isError || !data || !frontendResume) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <SEO title="Resume Not Found" noindex />
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 max-w-md w-full text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
-            <Lock className="w-7 h-7" />
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
+        <SEO title="Resume unavailable" noindex />
+        <div className="bg-surface rounded-card border border-border-ui p-8 max-w-md w-full text-center space-y-4">
+          <div className="w-12 h-12 mx-auto rounded-control bg-accent-soft text-accent flex items-center justify-center">
+            <Lock className="w-6 h-6" />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">Resume Unavailable</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="text-[20px] font-bold text-ink">Resume unavailable</h1>
+          <p className="text-[14px] text-ink-muted leading-relaxed">
             This resume link may have been revoked, set to private, or does not exist.
           </p>
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
-          >
-            Build Your Own Resume
-          </Link>
+          <div className="pt-1">
+            <Link to="/">
+              <Button variant="primary">Build your own resume</Button>
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <SEO title={data.title || 'Shared Resume'} noindex />
+    <div className="min-h-screen bg-canvas">
+      <SEO title={data.title || 'Shared resume'} noindex />
 
-      {/* Top Bar (hidden when printing) */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-20 print:hidden">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <FileText className="w-5 h-5 text-blue-600 flex-shrink-0" />
-            <h1 className="text-sm sm:text-base font-semibold text-slate-900 truncate">
-              {data.title || 'Shared Resume'}
+      <header className="h-16 bg-surface border-b border-border-ui sticky top-0 z-20 print:hidden">
+        <div className="max-w-5xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link to="/">
+              <BrandMark size="sm" showText={false} />
+            </Link>
+            <h1 className="text-[15px] sm:text-[16px] font-bold text-ink truncate">
+              {data.title || 'Shared resume'}
             </h1>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium rounded-lg transition-colors"
-            >
-              <Printer className="w-4 h-4" />
-              Print / Save PDF
-            </button>
-          </div>
+          <Button variant="primary" size="sm" onClick={() => window.print()}>
+            <Printer className="w-4 h-4 mr-1.5" />
+            Print / Save PDF
+          </Button>
         </div>
       </header>
 
-      {/* Rendered Resume */}
-      <main className="py-6 sm:py-10 px-2 sm:px-4 print:p-0">
-        <div className="mx-auto max-w-[8.5in] bg-white shadow-lg rounded-sm overflow-hidden print:shadow-none print:max-w-none">
+      <main className="py-6 sm:py-10 px-3 sm:px-6 print:p-0">
+        <div className="mx-auto max-w-[8.5in] bg-white shadow-[0_6px_28px_rgba(24,33,57,0.08)] ring-1 ring-[#182139]/5 overflow-hidden print:shadow-none print:ring-0 print:max-w-none">
           <ResumePreview resume={frontendResume} />
         </div>
       </main>
 
-      <footer className="pb-8 text-center text-xs text-slate-500 print:hidden">
+      <footer className="pb-8 text-center text-[13px] text-ink-muted print:hidden">
         Built with{' '}
-        <Link to="/" className="text-blue-600 hover:underline font-medium">
+        <Link to="/" className="text-accent hover:underline font-semibold">
           ResumeBuildr
         </Link>
       </footer>

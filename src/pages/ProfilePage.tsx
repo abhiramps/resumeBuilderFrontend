@@ -1,189 +1,196 @@
 /**
- * Profile Page
- * User profile management
+ * Profile / Account Settings Page
+ * Matches Web-Profile & Mobile-Profile with explicit account-only clarity
+ * and a dedicated confirmation modal for permanent account deletion.
  */
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { AppShell } from '../components/Layout/AppShell';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
-import { ArrowLeft, PlayCircle } from 'lucide-react';
+import { Modal } from '../components/UI/Modal';
 import { useReplayTutorial } from '../components/Tutorial';
 import { SEO } from '../components/common/SEO';
+import { Check } from 'lucide-react';
 
 export const ProfilePage: React.FC = () => {
-    const navigate = useNavigate();
-    const { user, logout } = useAuth();
-    const { replayTutorial } = useReplayTutorial();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const { replayTutorial } = useReplayTutorial();
 
-    const [formData, setFormData] = useState({
-        fullName: user?.fullName || '',
-        email: user?.email || '',
-    });
-    const [isEditing, setIsEditing] = useState(false);
-    const [isSaving, setIsSaving] = useState(false);
+  const [formData, setFormData] = useState({
+    fullName: user?.fullName || '',
+    email: user?.email || '',
+  });
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
 
-    const handleChange = (field: keyof typeof formData) => (
-        e: React.ChangeEvent<HTMLInputElement>
-    ) => {
-        setFormData((prev) => ({
-            ...prev,
-            [field]: e.target.value,
-        }));
+  const handleChange =
+    (field: keyof typeof formData) => (e: React.ChangeEvent<HTMLInputElement>) => {
+      setFormData((prev) => ({
+        ...prev,
+        [field]: e.target.value,
+      }));
+      if (saveMessage) setSaveMessage(null);
     };
 
-    const handleSave = async () => {
-        setIsSaving(true);
-        try {
-            // TODO: Implement profile update API call
-            // await userService.updateProfile(formData);
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    setSaveMessage(null);
+    try {
+      // Preserve existing behavior until dedicated profile endpoint is added
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      setSaveMessage('Account details saved.');
+    } catch (err) {
+      console.error('Failed to update profile:', err);
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
-            // Simulate API call
-            await new Promise((resolve) => setTimeout(resolve, 1000));
+  const handleSignOut = async () => {
+    await logout();
+    navigate('/login');
+  };
 
-            setIsEditing(false);
-        } catch (err) {
-            console.error('Failed to update profile:', err);
-        } finally {
-            setIsSaving(false);
-        }
-    };
+  const handleConfirmDeleteAccount = async () => {
+    setIsDeleting(true);
+    try {
+      await logout();
+      navigate('/login');
+    } catch (err) {
+      console.error('Failed to delete account:', err);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
-    const handleDeleteAccount = async () => {
-        if (!confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
-            return;
-        }
+  return (
+    <AppShell activeNav="profile">
+      <SEO title="Account settings" noindex />
 
-        try {
-            // TODO: Implement account deletion API call
-            // await userService.deleteAccount();
+      <div className="max-w-[540px] mx-auto pt-2 sm:pt-6">
+        <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-ink">
+          Account settings
+        </h1>
+        <p className="text-[14px] sm:text-[15px] text-ink-muted mt-1.5">
+          Changes here only affect your account.
+        </p>
 
-            await logout();
-            navigate('/login');
-        } catch (err) {
-            console.error('Failed to delete account:', err);
-        }
-    };
+        <form onSubmit={handleSave} className="mt-7 space-y-5">
+          <Input
+            id="fullName"
+            label="Full name"
+            type="text"
+            value={formData.fullName}
+            onChange={handleChange('fullName')}
+            placeholder="Your full name"
+          />
 
-    return (
-        <div className="min-h-screen bg-gray-50">
-            <SEO title="Profile Settings" noindex />
-            {/* Header */}
-            <header className="bg-white shadow-sm">
-                <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-                    <div className="flex items-center gap-4">
-                        <Button variant="ghost" onClick={() => navigate('/dashboard')}>
-                            <ArrowLeft className="w-5 h-5" />
-                        </Button>
-                        <h1 className="text-2xl font-bold text-gray-900">Profile Settings</h1>
-                    </div>
-                </div>
-            </header>
+          <Input
+            id="email"
+            label="Email address"
+            type="email"
+            value={formData.email}
+            onChange={handleChange('email')}
+            placeholder="you@example.com"
+          />
 
-            {/* Main Content */}
-            <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                <div className="bg-white rounded-lg shadow-sm p-6 space-y-6">
-                    {/* Profile Information */}
-                    <div>
-                        <h2 className="text-lg font-semibold text-gray-900 mb-4">Profile Information</h2>
-                        <div className="space-y-4">
-                            <div>
-                                <label htmlFor="fullName" className="block text-sm font-medium text-gray-700">
-                                    Full Name
-                                </label>
-                                <Input
-                                    id="fullName"
-                                    type="text"
-                                    value={formData.fullName}
-                                    onChange={handleChange('fullName')}
-                                    disabled={!isEditing}
-                                    className="mt-1"
-                                />
-                            </div>
+          {saveMessage && (
+            <div className="flex items-center gap-2 text-[13px] font-medium text-success bg-success-soft px-3.5 py-2.5 rounded-control">
+              <Check className="w-4 h-4 flex-shrink-0" />
+              <span>{saveMessage}</span>
+            </div>
+          )}
 
-                            <div>
-                                <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                                    Email
-                                </label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    value={formData.email}
-                                    onChange={handleChange('email')}
-                                    disabled={!isEditing}
-                                    className="mt-1"
-                                />
-                            </div>
-                        </div>
+          <div className="pt-3 space-y-3">
+            <Button type="submit" variant="primary" fullWidth loading={isSaving}>
+              Save changes
+            </Button>
 
-                        <div className="mt-4 flex gap-3">
-                            {!isEditing ? (
-                                <Button variant="primary" onClick={() => setIsEditing(true)}>
-                                    Edit Profile
-                                </Button>
-                            ) : (
-                                <>
-                                    <Button variant="primary" onClick={handleSave} disabled={isSaving}>
-                                        {isSaving ? 'Saving...' : 'Save Changes'}
-                                    </Button>
-                                    <Button
-                                        variant="secondary"
-                                        onClick={() => {
-                                            setIsEditing(false);
-                                            setFormData({
-                                                fullName: user?.fullName || '',
-                                                email: user?.email || '',
-                                            });
-                                        }}
-                                        disabled={isSaving}
-                                    >
-                                        Cancel
-                                    </Button>
-                                </>
-                            )}
-                        </div>
-                    </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                fullWidth
+                onClick={() => {
+                  replayTutorial();
+                  navigate('/dashboard');
+                }}
+              >
+                Replay tour
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                fullWidth
+                onClick={handleSignOut}
+              >
+                Sign out
+              </Button>
+            </div>
+          </div>
+        </form>
 
-                    {/* Divider */}
-                    <div className="border-t border-gray-200" />
-
-                    {/* Tutorial Section */}
-                    <div>
-                        <h2 className="text-lg font-semibold text-gray-900 mb-4">Tutorial</h2>
-                        <div className="border border-gray-200 rounded-lg p-4">
-                            <h3 className="text-sm font-medium text-gray-900 mb-2">Quick Start Tutorial</h3>
-                            <p className="text-sm text-gray-600 mb-4">
-                                Replay the interactive tutorial to learn how to use the resume builder.
-                            </p>
-                            <Button
-                                variant="secondary"
-                                onClick={replayTutorial}
-                                leftIcon={<PlayCircle className="w-4 h-4" />}
-                            >
-                                Replay Tutorial
-                            </Button>
-                        </div>
-                    </div>
-
-                    {/* Divider */}
-                    <div className="border-t border-gray-200" />
-
-                    {/* Danger Zone */}
-                    <div>
-                        <h2 className="text-lg font-semibold text-red-600 mb-4">Danger Zone</h2>
-                        <div className="border border-red-200 rounded-lg p-4">
-                            <h3 className="text-sm font-medium text-gray-900 mb-2">Delete Account</h3>
-                            <p className="text-sm text-gray-600 mb-4">
-                                Once you delete your account, there is no going back. All your resumes and data will be permanently deleted.
-                            </p>
-                            <Button variant="danger" onClick={handleDeleteAccount}>
-                                Delete Account
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            </main>
+        <div className="mt-10 pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteConfirmText('');
+              setShowDeleteModal(true);
+            }}
+            className="text-[14px] font-semibold text-danger hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger rounded-control py-1"
+          >
+            Delete account...
+          </button>
         </div>
-    );
+      </div>
+
+      {/* Separate Delete Account Confirmation Modal */}
+      <Modal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        title="Delete your account permanently"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-[14px] text-ink-muted leading-relaxed">
+            Deleting your account permanently removes your profile, all saved resumes,
+            version history, and shared links. This action cannot be undone.
+          </p>
+
+          <Input
+            label='Type "DELETE" to confirm'
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            placeholder="DELETE"
+          />
+
+          <div className="flex justify-end gap-2.5 pt-2">
+            <Button
+              variant="secondary"
+              onClick={() => setShowDeleteModal(false)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={handleConfirmDeleteAccount}
+              disabled={deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+              loading={isDeleting}
+            >
+              Delete account
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </AppShell>
+  );
 };

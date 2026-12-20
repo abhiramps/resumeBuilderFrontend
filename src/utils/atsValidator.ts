@@ -1,9 +1,10 @@
-import { Resume, ATSValidation, ATSIssue } from '../types/resume.types';
+import { Resume, ATSValidation, ATSIssue, ATSCheckItem } from '../types/resume.types';
 
 /**
  * ATS-safe fonts that are widely supported by Applicant Tracking Systems
  */
 const ATS_SAFE_FONTS = [
+  'Inter',
   'Arial',
   'Helvetica',
   'Times New Roman',
@@ -149,8 +150,9 @@ const validateContactInfo = (resume: Resume): ATSIssue[] => {
 const validateFont = (resume: Resume): ATSIssue[] => {
   const issues: ATSIssue[] = [];
   const { fontFamily } = resume.layout;
+  const primaryFont = (fontFamily || '').split(',')[0].replace(/['"]/g, '').trim();
 
-  if (!ATS_SAFE_FONTS.includes(fontFamily)) {
+  if (primaryFont && !ATS_SAFE_FONTS.some((f) => f.toLowerCase() === primaryFont.toLowerCase())) {
     issues.push({
       id: 'unsafe-font',
       type: 'warning',
@@ -430,9 +432,83 @@ export const validateATS = (resume: Resume): ATSValidation => {
   // Ensure score is between 0 and 100
   score = Math.max(0, Math.min(100, score));
 
+  // Build transparent, actionable checklist separating contact details from formatting checks
+  const { personalInfo, sections, layout } = resume;
+  const hasEmail = Boolean(personalInfo.email?.trim() && isValidEmail(personalInfo.email.trim()));
+  const hasPhone = Boolean(personalInfo.phone?.trim() && isValidPhone(personalInfo.phone.trim()));
+
+  const nonStandardSection = sections.find((section) => {
+    if (!section.enabled) return false;
+    const normalizedTitle = section.title.toLowerCase().trim();
+    return !STANDARD_SECTION_HEADERS.some(
+      (header) => normalizedTitle.includes(header) || header.includes(normalizedTitle)
+    );
+  });
+
+  const dateIssues = validateDateFormats(resume);
+  const primaryFont = (layout?.fontFamily || 'Inter').split(',')[0].replace(/['"]/g, '').trim();
+  const isSafeFont = ATS_SAFE_FONTS.some((f) => f.toLowerCase() === primaryFont.toLowerCase());
+
+  const checks: ATSCheckItem[] = [
+    {
+      id: 'contact-phone',
+      category: 'contact',
+      label: hasPhone ? 'Phone number added' : 'Phone number missing',
+      passed: hasPhone,
+      detail: hasPhone
+        ? 'Recruiters can reach you directly by phone.'
+        : 'Add a phone number so recruiters can contact you quickly.',
+      fixSection: 'personal-info',
+      fixField: 'phone',
+    },
+    {
+      id: 'contact-email',
+      category: 'contact',
+      label: hasEmail ? 'Contact email found' : 'Valid email address missing',
+      passed: hasEmail,
+      detail: hasEmail
+        ? 'Your email address is readable by automated parsers.'
+        : 'Add a valid email address in Personal details.',
+      fixSection: 'personal-info',
+      fixField: 'email',
+    },
+    {
+      id: 'formatting-headings',
+      category: 'formatting',
+      label: nonStandardSection ? `Non-standard heading: "${nonStandardSection.title}"` : 'Standard section headings',
+      passed: !nonStandardSection,
+      detail: nonStandardSection
+        ? 'Common titles like Experience, Education, and Skills parse more reliably.'
+        : 'Section titles use familiar headings recognized by ATS parsers.',
+      fixSection: nonStandardSection?.id || 'outline',
+    },
+    {
+      id: 'formatting-dates',
+      category: 'formatting',
+      label: dateIssues.length === 0 ? 'Consistent date format' : 'Check date formats',
+      passed: dateIssues.length === 0,
+      detail:
+        dateIssues.length === 0
+          ? 'Dates follow a consistent month/year format.'
+          : 'Use consistent formats like Jan 2023 or 01/2023 across entries.',
+      fixSection: 'experience',
+    },
+    {
+      id: 'formatting-layout',
+      category: 'formatting',
+      label: isSafeFont ? 'Single-column ATS layout' : `Typeface "${primaryFont}" may not parse cleanly`,
+      passed: isSafeFont,
+      detail: isSafeFont
+        ? 'Clean single-column structure with standard readable typography.'
+        : 'Switch to Inter, Arial, Helvetica, Calibri, Georgia, or Times New Roman.',
+      fixSection: 'design',
+    },
+  ];
+
   return {
     score,
     issues: allIssues,
+    checks,
     lastValidated: new Date().toISOString(),
   };
 };

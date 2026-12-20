@@ -12,6 +12,7 @@ import {
   ForgotPasswordPage,
   EmailConfirmPage,
   DashboardPage,
+  TemplatesPage,
   ProfilePage,
   EditorPage,
   SharePage,
@@ -171,6 +172,14 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <DashboardPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/templates",
+    element: (
+      <ProtectedRoute>
+        <TemplatesPage />
       </ProtectedRoute>
     ),
   },

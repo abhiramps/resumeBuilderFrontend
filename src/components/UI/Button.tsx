@@ -3,7 +3,7 @@ import React, { forwardRef } from "react";
 /**
  * Button variant types
  */
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "soft" | "secondary" | "ghost" | "danger";
 
 /**
  * Button size types
@@ -67,45 +67,46 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     // Base styles
     const baseStyles = `
-      inline-flex items-center justify-center font-medium rounded-md
-      focus:outline-none focus:ring-2 focus:ring-offset-2
-      transition-colors duration-200
+      inline-flex items-center justify-center font-semibold rounded-control
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2
+      transition-colors duration-150 select-none
       ${fullWidth ? "w-full" : ""}
     `;
 
     // Variant styles
     const variantStyles = {
       primary: `
-        bg-primary text-white
-        hover:bg-primary/90 active:bg-primary/80
-        focus:ring-primary
-        disabled:bg-gray-300 disabled:text-gray-500
+        bg-accent text-white
+        hover:bg-accent-hover active:bg-primary-700
+        disabled:bg-[#CBD1DF] disabled:text-white/80 disabled:cursor-not-allowed
+      `,
+      soft: `
+        bg-accent-soft text-accent
+        hover:bg-[#E2DCFF] active:bg-[#D5CDFF]
+        disabled:bg-canvas disabled:text-ink-muted disabled:cursor-not-allowed
       `,
       secondary: `
-        bg-gray-100 text-gray-700 border border-gray-300
-        hover:bg-gray-200 active:bg-gray-300
-        focus:ring-gray-500
-        disabled:bg-gray-50 disabled:text-gray-400 disabled:border-gray-200
+        bg-surface text-ink border border-border-ui
+        hover:border-border-ui-strong hover:bg-canvas active:bg-[#ECEEF5]
+        disabled:bg-canvas disabled:text-ink-muted disabled:border-border-ui disabled:cursor-not-allowed
       `,
       ghost: `
-        bg-transparent text-gray-700
-        hover:bg-gray-100 active:bg-gray-200
-        focus:ring-gray-500
-        disabled:text-gray-400
+        bg-transparent text-ink
+        hover:bg-canvas active:bg-[#ECEEF5]
+        disabled:text-ink-muted disabled:cursor-not-allowed
       `,
       danger: `
-        bg-red-600 text-white
-        hover:bg-red-700 active:bg-red-800
-        focus:ring-red-500
-        disabled:bg-gray-300 disabled:text-gray-500
+        bg-danger text-white
+        hover:bg-[#8E2B38] active:bg-[#7A232F]
+        disabled:bg-[#CBD1DF] disabled:text-white/80 disabled:cursor-not-allowed
       `,
     };
 
     // Size styles
     const sizeStyles = {
-      sm: "px-3 py-1.5 text-sm",
-      md: "px-4 py-2 text-sm",
-      lg: "px-6 py-3 text-base",
+      sm: "px-3.5 py-2 text-[13px] min-h-[38px]",
+      md: "px-4 py-2.5 text-[14px] min-h-[44px]",
+      lg: "px-6 py-3 text-[15px] min-h-[48px]",
     };
 
     // Loading spinner component

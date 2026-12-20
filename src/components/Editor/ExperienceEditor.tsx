@@ -1,946 +1,529 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
-import { Button, Input, Select, Textarea } from "../UI";
+import { Button, Input, Textarea } from "../UI";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { WorkExperience } from "../../types/resume.types";
 import { frontendResumeToBackendContent as mapResumeToContent } from "../../utils/resumeConverter";
 import {
-    validateExperience,
-    hasValidationErrors,
-    checkATSCompliance,
-    ExperienceValidationErrors
-} from "../../utils/experienceValidation";
+  Plus,
+  ArrowRight,
+  MoreHorizontal,
+  Copy,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
+  Briefcase,
+} from "lucide-react";
 
-/**
- * Experience Editor Component Props
- */
 export interface ExperienceEditorProps {
-    className?: string;
+  className?: string;
+  /** Controlled active entry index so switching tabs preserves current position */
+  activeIndex?: number;
+  onActiveIndexChange?: (index: number) => void;
+  /** Optional button to jump back to All sections */
+  onBackToSections?: () => void;
+  /** Optional button to advance to the next section in outline order */
+  onNextSection?: () => void;
+  /** Optional next section title for tooltip */
+  nextSectionTitle?: string;
 }
 
-/**
- * Individual Experience Entry Props
- */
-export interface ExperienceEntryProps {
-    experience: WorkExperience;
-
-    isEditing: boolean;
-    onUpdate: (id: string, updates: Partial<WorkExperience>) => void;
-    onDelete: (id: string) => void;
-    onDuplicate: (id: string) => void;
-    onToggleEdit: (id: string) => void;
-    onMoveUp: (id: string) => void;
-    onMoveDown: (id: string) => void;
-}
-
-/**
- * Bullet Point Manager Props
- */
-export interface BulletPointManagerProps {
-    bulletPoints: string[];
-    onUpdate: (bulletPoints: string[]) => void;
-    maxPoints?: number;
-}
-
-/**
- * Generate month options for date selects
- */
-const MONTH_OPTIONS = [
-    { value: "01", label: "January" },
-    { value: "02", label: "February" },
-    { value: "03", label: "March" },
-    { value: "04", label: "April" },
-    { value: "05", label: "May" },
-    { value: "06", label: "June" },
-    { value: "07", label: "July" },
-    { value: "08", label: "August" },
-    { value: "09", label: "September" },
-    { value: "10", label: "October" },
-    { value: "11", label: "November" },
-    { value: "12", label: "December" },
-];
-
-/**
- * Generate year options (current year + 1 down to 1970)
- */
-const generateYearOptions = () => {
-    const currentYear = new Date().getFullYear();
-    const years = [];
-    for (let year = currentYear + 1; year >= 1970; year--) {
-        years.push({ value: year.toString(), label: year.toString() });
-    }
-    return years;
-};
-
-const formatMonthYear = (dateStr?: string): string => {
-    if (!dateStr) return "";
-    const parts = dateStr.split("-");
-    const year = Number(parts[0]);
-    const month = Number(parts[1]);
-    if (!year || !month) return dateStr;
-    return new Date(year, month - 1, 1).toLocaleDateString("en-US", {
-        month: "long",
+const formatDisplayDate = (dateStr?: string): string => {
+  if (!dateStr) return "";
+  if (/^\d{4}-\d{2}$/.test(dateStr)) {
+    const [yearStr, monthStr] = dateStr.split("-");
+    const year = Number(yearStr);
+    const month = Number(monthStr);
+    if (year && month >= 1 && month <= 12) {
+      return new Date(year, month - 1, 1).toLocaleDateString("en-US", {
+        month: "short",
         year: "numeric",
-    });
-};
-
-const YEAR_OPTIONS = generateYearOptions();
-
-/**
- * Bullet Point Manager Component
- */
-const BulletPointManager: React.FC<BulletPointManagerProps> = ({
-    bulletPoints,
-    onUpdate,
-    maxPoints = 10,
-}) => {
-    const addBulletPoint = () => {
-        if (bulletPoints.length < maxPoints) {
-            onUpdate([...bulletPoints, ""]);
-        }
-    };
-
-    const updateBulletPoint = (index: number, value: string) => {
-        const updated = [...bulletPoints];
-        updated[index] = value;
-        onUpdate(updated);
-    };
-
-    const removeBulletPoint = (index: number) => {
-        const updated = bulletPoints.filter((_, i) => i !== index);
-        onUpdate(updated);
-    };
-
-    const moveBulletPoint = (index: number, direction: "up" | "down") => {
-        if (
-            (direction === "up" && index === 0) ||
-            (direction === "down" && index === bulletPoints.length - 1)
-        ) {
-            return;
-        }
-
-        const updated = [...bulletPoints];
-        const targetIndex = direction === "up" ? index - 1 : index + 1;
-        [updated[index], updated[targetIndex]] = [updated[targetIndex], updated[index]];
-        onUpdate(updated);
-    };
-
-    return (
-        <div className="space-y-2">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-1.5">
-                <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Responsibilities & Achievements</h5>
-                <button
-                    type="button"
-                    onClick={addBulletPoint}
-                    disabled={bulletPoints.length >= maxPoints}
-                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                    </svg>
-                    Add Point
-                </button>
-            </div>
-
-            {bulletPoints.map((point, index) => (
-                <div key={index} className="flex items-start gap-1.5">
-                    <div className="flex flex-col gap-0.5 mt-2">
-                        <button
-                            type="button"
-                            onClick={() => moveBulletPoint(index, "up")}
-                            disabled={index === 0}
-                            className="p-0.5 text-gray-400 hover:text-gray-600 disabled:opacity-30"
-                            title="Move up"
-                        >
-                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                            </svg>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => moveBulletPoint(index, "down")}
-                            disabled={index === bulletPoints.length - 1}
-                            className="p-0.5 text-gray-400 hover:text-gray-600 disabled:opacity-30"
-                            title="Move down"
-                        >
-                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
-                    </div>
-
-                    <div className="flex-1">
-                        <Textarea
-                            value={point}
-                            onChange={(e) => updateBulletPoint(index, e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter" && !e.shiftKey && point.trim() && bulletPoints.length < maxPoints) {
-                                    e.preventDefault();
-                                    addBulletPoint();
-                                }
-                            }}
-                            placeholder="Describe your responsibility or achievement... (Enter to add next)"
-                            rows={2}
-                            maxLength={200}
-                            showCharCount
-                            className="text-xs"
-                        />
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={() => removeBulletPoint(index)}
-                        className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded mt-1"
-                        title="Remove bullet point"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                    </button>
-                </div>
-            ))}
-
-            {bulletPoints.length === 0 && (
-                <div className="text-center py-3 text-gray-500 text-xs border-2 border-dashed border-gray-200 rounded-lg">
-                    No responsibilities added yet. Click "Add Point" to get started.
-                </div>
-            )}
-
-            {bulletPoints.length >= maxPoints && (
-                <p className="text-xs text-gray-500">
-                    Maximum {maxPoints} bullet points reached.
-                </p>
-            )}
-        </div>
-    );
-};
-
-/**
- * Individual Experience Entry Component
- */
-const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
-    experience,
-
-    isEditing,
-    onUpdate,
-    onDelete,
-    onDuplicate,
-    onToggleEdit,
-    onMoveUp,
-    onMoveDown,
-}) => {
-    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-    const [validationErrors, setValidationErrors] = useState<ExperienceValidationErrors>({});
-
-    // Local state for immediate UI updates
-    const [localExperience, setLocalExperience] = useState(experience);
-    const localExperienceRef = useRef(experience);
-    const pendingUpdatesRef = useRef<Partial<WorkExperience>>({});
-    const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-    // Track date selections separately for better UX
-    const [startMonth, setStartMonth] = useState<string | undefined>(undefined);
-    const [startYear, setStartYear] = useState<string | undefined>(undefined);
-    const [endMonth, setEndMonth] = useState<string | undefined>(undefined);
-    const [endYear, setEndYear] = useState<string | undefined>(undefined);
-
-    // Update local state when prop changes externally (e.g., switching entries, canvas edit, or undo/redo)
-    useEffect(() => {
-        if (Object.keys(pendingUpdatesRef.current).length > 0 && localExperienceRef.current.id === experience.id) {
-            return;
-        }
-        setLocalExperience(experience);
-        localExperienceRef.current = experience;
-        pendingUpdatesRef.current = {};
-        // Parse and set date selections
-        const [sYear, sMonth] = experience.startDate ? experience.startDate.split("-") : [undefined, undefined];
-        const [eYear, eMonth] = experience.endDate ? experience.endDate.split("-") : [undefined, undefined];
-        setStartMonth(sMonth);
-        setStartYear(sYear);
-        setEndMonth(eMonth);
-        setEndYear(eYear);
-    }, [experience]);
-
-    const flushPendingUpdates = useCallback(() => {
-        if (debounceTimerRef.current) {
-            clearTimeout(debounceTimerRef.current);
-            debounceTimerRef.current = null;
-        }
-        const updates = pendingUpdatesRef.current;
-        if (Object.keys(updates).length > 0) {
-            pendingUpdatesRef.current = {};
-            onUpdate(experience.id, updates);
-        }
-    }, [experience.id, onUpdate]);
-
-    const handleFieldUpdate = (field: keyof WorkExperience, value: any) => {
-        // Update local state immediately for instant UI feedback
-        const updatedExperience = { ...localExperienceRef.current, [field]: value };
-        localExperienceRef.current = updatedExperience;
-        setLocalExperience(updatedExperience);
-        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, [field]: value };
-
-        // Validate the updated experience
-        const errors = validateExperience(updatedExperience);
-        setValidationErrors(errors);
-
-        // Debounce the parent update without dropping earlier field edits
-        if (debounceTimerRef.current) {
-            clearTimeout(debounceTimerRef.current);
-        }
-        debounceTimerRef.current = setTimeout(() => {
-            const updates = pendingUpdatesRef.current;
-            pendingUpdatesRef.current = {};
-            debounceTimerRef.current = null;
-            if (Object.keys(updates).length > 0) {
-                onUpdate(experience.id, updates);
-            }
-        }, 300);
-    };
-
-    // Cleanup on unmount
-    useEffect(() => {
-        return () => {
-            if (debounceTimerRef.current) {
-                clearTimeout(debounceTimerRef.current);
-            }
-        };
-    }, []);
-
-    const handleDateUpdate = (field: "startDate" | "endDate", month: string | undefined, year: string | undefined) => {
-        // Update the appropriate state variables
-        if (field === "startDate") {
-            if (month !== undefined) setStartMonth(month);
-            if (year !== undefined) setStartYear(year);
-
-            // Use the new values or keep existing ones
-            const finalMonth = month !== undefined ? month : startMonth;
-            const finalYear = year !== undefined ? year : startYear;
-
-            // Update if we have both parts
-            if (finalMonth && finalYear) {
-                const dateValue = `${finalYear}-${finalMonth}`;
-                handleFieldUpdate(field, dateValue);
-            }
-        } else {
-            if (month !== undefined) setEndMonth(month);
-            if (year !== undefined) setEndYear(year);
-
-            // Use the new values or keep existing ones
-            const finalMonth = month !== undefined ? month : endMonth;
-            const finalYear = year !== undefined ? year : endYear;
-
-            // Update if we have both parts
-            if (finalMonth && finalYear) {
-                const dateValue = `${finalYear}-${finalMonth}`;
-                handleFieldUpdate(field, dateValue);
-            }
-        }
-    };
-
-    const handleCurrentToggle = (current: boolean) => {
-        const nextEndDate = current ? "" : localExperienceRef.current.endDate;
-        if (current) {
-            setEndMonth(undefined);
-            setEndYear(undefined);
-        }
-        const updated = { ...localExperienceRef.current, current, endDate: nextEndDate };
-        localExperienceRef.current = updated;
-        setLocalExperience(updated);
-        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, current, endDate: nextEndDate };
-
-        if (debounceTimerRef.current) {
-            clearTimeout(debounceTimerRef.current);
-        }
-        debounceTimerRef.current = setTimeout(() => {
-            const updates = pendingUpdatesRef.current;
-            pendingUpdatesRef.current = {};
-            debounceTimerRef.current = null;
-            if (Object.keys(updates).length > 0) {
-                onUpdate(experience.id, updates);
-            }
-        }, 300);
-    };
-
-    // Use the separate state variables for display
-    const startDate = { month: startMonth, year: startYear };
-    const endDate = { month: endMonth, year: endYear };
-
-    const handleDeleteConfirm = () => {
-        onDelete(experience.id);
-        setShowDeleteConfirm(false);
-    };
-
-    return (
-        <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-            {/* Entry Header */}
-            <div className="flex items-start justify-between gap-2">
-                <button
-                    type="button"
-                    onClick={() => {
-                        if (isEditing) {
-                            flushPendingUpdates();
-                        }
-                        onToggleEdit(experience.id);
-                    }}
-                    className="flex items-start space-x-2.5 flex-1 min-w-0 text-left group"
-                >
-                    <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2-2v2m8 0V6a2 2 0 012 2v6a2 2 0 01-2 2H8a2 2 0 01-2-2V8a2 2 0 012-2V6" />
-                        </svg>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                        <h4 className="text-xs font-bold text-gray-800 group-hover:text-blue-600 transition-colors truncate">
-                            {experience.jobTitle || "New Experience"}
-                        </h4>
-                        <p className="text-xs text-gray-500 truncate">
-                            {experience.company && `${experience.company}${experience.location ? ` • ${experience.location}` : ""}`}
-                        </p>
-                    </div>
-                </button>
-
-                <div className="flex items-center gap-1 flex-shrink-0">
-                    {/* Move buttons */}
-                    <button
-                        type="button"
-                        onClick={() => onMoveUp(experience.id)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
-                        title="Move up"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onMoveDown(experience.id)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
-                        title="Move down"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </button>
-
-                    {/* Action buttons */}
-                    <button
-                        type="button"
-                        onClick={() => {
-                            if (isEditing) {
-                                flushPendingUpdates();
-                            }
-                            onToggleEdit(experience.id);
-                        }}
-                        className="px-2 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
-                    >
-                        {isEditing ? "Done" : "Edit"}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onDuplicate(experience.id)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
-                        title="Duplicate entry"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setShowDeleteConfirm(true)}
-                        className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded"
-                        title="Delete entry"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-            {/* Validation and ATS Status */}
-            {isEditing && (
-                <div className="flex flex-wrap gap-1.5">
-                    {hasValidationErrors(validationErrors) ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                            ⚠ Validation Issues
-                        </span>
-                    ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                            ✓ Valid
-                        </span>
-                    )}
-                    {(() => {
-                        const atsCheck = checkATSCompliance(experience);
-                        return atsCheck.isCompliant ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                ✓ ATS-Friendly
-                            </span>
-                        ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                                ⚠ ATS Issues
-                            </span>
-                        );
-                    })()}
-                </div>
-            )}
-
-            {/* Delete Confirmation Modal */}
-            {showDeleteConfirm && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Experience</h3>
-                        <p className="text-gray-600 mb-4">
-                            Are you sure you want to delete this work experience? This action cannot be undone.
-                        </p>
-                        <div className="flex justify-end space-x-3">
-                            <Button
-                                variant="secondary"
-                                onClick={() => setShowDeleteConfirm(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                variant="danger"
-                                onClick={handleDeleteConfirm}
-                            >
-                                Delete
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Entry Form */}
-            {isEditing && (
-                <div className="space-y-3 border-t border-gray-200 pt-3">
-                    {/* Basic Information */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input
-                            label="Job Title"
-                            value={localExperience.jobTitle}
-                            onChange={(e) => handleFieldUpdate("jobTitle", e.target.value)}
-                            error={validationErrors.jobTitle}
-                            required
-                            placeholder="e.g., Senior Software Engineer"
-                            className="text-sm"
-                        />
-                        <Input
-                            label="Company"
-                            value={localExperience.company}
-                            onChange={(e) => handleFieldUpdate("company", e.target.value)}
-                            error={validationErrors.company}
-                            required
-                            placeholder="e.g., Tech Company Inc."
-                            className="text-sm"
-                        />
-                    </div>
-
-                    <Input
-                        label="Location"
-                        value={localExperience.location}
-                        onChange={(e) => handleFieldUpdate("location", e.target.value)}
-                        error={validationErrors.location}
-                        placeholder="e.g., San Francisco, CA"
-                        className="text-sm"
-                    />
-
-                    {/* Date Range */}
-                    <div className="space-y-2">
-                        <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-1">Employment Period</h5>
-                        {validationErrors.dateRange && (
-                            <p className="text-xs text-red-600">{validationErrors.dateRange}</p>
-                        )}
-
-                        <div className="grid grid-cols-2 gap-2">
-                            <Select
-                                label="Start Month"
-                                options={MONTH_OPTIONS}
-                                value={startDate.month}
-                                onChange={(value) => handleDateUpdate("startDate", value, startDate.year)}
-                                placeholder="Month"
-                                required
-                                className="text-sm"
-                            />
-                            <Select
-                                label="Start Year"
-                                options={YEAR_OPTIONS}
-                                value={startDate.year}
-                                onChange={(value) => handleDateUpdate("startDate", startDate.month, value)}
-                                placeholder="Year"
-                                required
-                                className="text-sm"
-                            />
-
-                            {!localExperience.current && (
-                                <>
-                                    <Select
-                                        label="End Month"
-                                        options={MONTH_OPTIONS}
-                                        value={endDate.month}
-                                        onChange={(value) => handleDateUpdate("endDate", value, endDate.year)}
-                                        placeholder="Month"
-                                        className="text-sm"
-                                    />
-                                    <Select
-                                        label="End Year"
-                                        options={YEAR_OPTIONS}
-                                        value={endDate.year}
-                                        onChange={(value) => handleDateUpdate("endDate", endDate.month, value)}
-                                        placeholder="Year"
-                                        className="text-sm"
-                                    />
-                                </>
-                            )}
-                        </div>
-
-                        <label className="flex items-center space-x-2">
-                            <input
-                                type="checkbox"
-                                checked={localExperience.current}
-                                onChange={(e) => handleCurrentToggle(e.target.checked)}
-                                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                            />
-                            <span className="text-xs text-gray-700">I currently work here</span>
-                        </label>
-                    </div>
-
-                    {/* Description */}
-                    <Textarea
-                        label="Job Description (Optional)"
-                        value={localExperience.description}
-                        onChange={(e) => handleFieldUpdate("description", e.target.value)}
-                        error={validationErrors.description}
-                        placeholder="Brief description of your role and responsibilities..."
-                        rows={3}
-                        maxLength={300}
-                        showCharCount
-                        className="text-sm"
-                    />
-
-                    {/* Bullet Points */}
-                    <BulletPointManager
-                        bulletPoints={localExperience.achievements || []}
-                        onUpdate={(bulletPoints) => handleFieldUpdate("achievements", bulletPoints)}
-                    />
-                </div>
-            )}
-
-            {/* Summary View (when not editing) */}
-            {!isEditing && (
-                <div className="space-y-2 border-t border-gray-200 pt-3">
-                    {experience.description && (
-                        <p className="text-xs text-gray-600 leading-relaxed">{experience.description}</p>
-                    )}
-
-                    {(experience.achievements || []).length > 0 && (
-                        <div>
-                            <h5 className="text-xs font-medium text-gray-700 mb-1.5">Key Achievements:</h5>
-                            <ul className="space-y-1">
-                                {(experience.achievements || []).slice(0, 3).map((achievement, index) => (
-                                    <li key={index} className="text-xs text-gray-600 flex items-start">
-                                        <span className="text-blue-600 mr-1.5 flex-shrink-0">•</span>
-                                        <span className="leading-relaxed">{achievement}</span>
-                                    </li>
-                                ))}
-                                {(experience.achievements || []).length > 3 && (
-                                    <li className="text-xs text-gray-500 italic ml-3">
-                                        +{(experience.achievements || []).length - 3} more achievements
-                                    </li>
-                                )}
-                            </ul>
-                        </div>
-                    )}
-
-                    <div className="text-xs text-gray-500">
-                        {experience.startDate && (
-                            <>
-                                {formatMonthYear(experience.startDate)}
-                                {" - "}
-                                {experience.current
-                                    ? "Present"
-                                    : experience.endDate
-                                        ? formatMonthYear(experience.endDate)
-                                        : "Present"
-                                }
-                            </>
-                        )}
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-};
-
-/**
- * Work Experience Editor Component
- *
- * Provides comprehensive editing capabilities for work experience entries including:
- * - Add/remove/duplicate experience entries
- * - Reorder entries with move up/down buttons
- * - Comprehensive form fields with validation
- * - Bullet point management for achievements
- * - Collapsible entries for space efficiency
- * - Real-time auto-save integration
- */
-export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
-    className = "",
-}) => {
-    const { resume, dispatch } = useResumeContext();
-    const { updateResume } = useResumeBackend();
-    const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
-
-    // Find the experience section
-    const experienceSection = (resume.sections || []).find(
-        (section) => section.type === "experience"
-    );
-
-    const experiences = experienceSection?.content
-        ? (experienceSection.content as { experiences: WorkExperience[] }).experiences
-        : [];
-
-    /**
-     * Generate unique ID for new entries
-     */
-    const generateId = (): string => {
-        return Math.random().toString(36).substr(2, 9);
-    };
-
-    // Ref to store the debounce timer
-    const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    // Separate timer for the backend save so rapid edits collapse into one network call.
-    const backendSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-    /**
-     * Debounced update function
-     */
-    const debouncedUpdate = useCallback(
-        (updatedExperiences: WorkExperience[]) => {
-            if (debounceTimerRef.current) {
-                clearTimeout(debounceTimerRef.current);
-            }
-            debounceTimerRef.current = setTimeout(() => {
-                if (experienceSection) {
-                    dispatch({
-                        type: "UPDATE_SECTION",
-                        payload: {
-                            id: experienceSection.id,
-                            updates: {
-                                content: { experiences: updatedExperiences },
-                            },
-                        },
-                    });
-                }
-            }, 300);
-        },
-        [dispatch, experienceSection]
-    );
-
-    // Cleanup debounce timers on unmount
-    useEffect(() => {
-        return () => {
-            if (debounceTimerRef.current) {
-                clearTimeout(debounceTimerRef.current);
-            }
-            if (backendSaveTimerRef.current) {
-                clearTimeout(backendSaveTimerRef.current);
-            }
-        };
-    }, []);
-
-    /**
-     * Helper to save experiences to backend
-     */
-    const saveToBackend = (updatedExperiences: WorkExperience[]) => {
-        const contentToSave = mapResumeToContent(resume);
-        contentToSave.experience = updatedExperiences;
-
-        updateResume({
-            content: contentToSave as any
-        });
-    };
-
-    /**
-     * Add new experience entry
-     */
-    const addExperience = () => {
-        const newExperience: WorkExperience = {
-            id: generateId(),
-            jobTitle: "",
-            company: "",
-            location: "",
-            startDate: "",
-            endDate: "",
-            current: false,
-            description: "",
-            achievements: [],
-        };
-
-        const updatedExperiences = [...experiences, newExperience];
-        debouncedUpdate(updatedExperiences);
-        saveToBackend(updatedExperiences);
-        setEditingEntryId(newExperience.id);
-    };
-
-    /**
-     * Update experience entry
-     */
-    const updateExperience = (id: string, updates: Partial<WorkExperience>) => {
-        const updatedExperiences = experiences.map((exp) =>
-            exp.id === id ? { ...exp, ...updates } : exp
-        );
-        debouncedUpdate(updatedExperiences);
-
-        // Collapse rapid keystrokes into a single backend save.
-        if (backendSaveTimerRef.current) {
-            clearTimeout(backendSaveTimerRef.current);
-        }
-        backendSaveTimerRef.current = setTimeout(() => {
-            saveToBackend(updatedExperiences);
-        }, 1000);
-    };
-
-    /**
-     * Delete experience entry
-     */
-    const deleteExperience = (id: string) => {
-        const updatedExperiences = experiences.filter((exp) => exp.id !== id);
-        debouncedUpdate(updatedExperiences);
-        saveToBackend(updatedExperiences);
-        if (editingEntryId === id) {
-            setEditingEntryId(null);
-        }
-    };
-
-    /**
-     * Duplicate experience entry
-     */
-    const duplicateExperience = (id: string) => {
-        const experienceToDuplicate = experiences.find((exp) => exp.id === id);
-        if (experienceToDuplicate) {
-            const duplicatedExperience: WorkExperience = {
-                ...experienceToDuplicate,
-                id: generateId(),
-                jobTitle: `${experienceToDuplicate.jobTitle} (Copy)`,
-            };
-            const updatedExperiences = [...experiences, duplicatedExperience];
-            debouncedUpdate(updatedExperiences);
-            saveToBackend(updatedExperiences);
-            setEditingEntryId(duplicatedExperience.id);
-        }
-    };
-
-    /**
-     * Toggle edit mode for entry
-     */
-    const toggleEditEntry = (id: string) => {
-        // If we are saving (closing edit), ensure we save
-        if (editingEntryId === id) {
-             saveToBackend(experiences);
-        }
-        setEditingEntryId(editingEntryId === id ? null : id);
-    };
-
-    /**
-     * Move experience entry up
-     */
-    const moveExperienceUp = (id: string) => {
-        const currentIndex = experiences.findIndex((exp) => exp.id === id);
-        if (currentIndex > 0) {
-            const updatedExperiences = [...experiences];
-            [updatedExperiences[currentIndex - 1], updatedExperiences[currentIndex]] =
-                [updatedExperiences[currentIndex], updatedExperiences[currentIndex - 1]];
-            debouncedUpdate(updatedExperiences);
-            saveToBackend(updatedExperiences);
-        }
-    };
-
-    /**
-     * Move experience entry down
-     */
-    const moveExperienceDown = (id: string) => {
-        const currentIndex = experiences.findIndex((exp) => exp.id === id);
-        if (currentIndex < experiences.length - 1) {
-            const updatedExperiences = [...experiences];
-            [updatedExperiences[currentIndex], updatedExperiences[currentIndex + 1]] =
-                [updatedExperiences[currentIndex + 1], updatedExperiences[currentIndex]];
-            debouncedUpdate(updatedExperiences);
-            saveToBackend(updatedExperiences);
-        }
-    };
-    // Don't render if no experience section exists
-    if (!experienceSection) {
-        return null;
+      });
     }
+  }
+  return dateStr;
+};
 
-    return (
-        <div className={className}>
-            <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                    <p className="text-xs text-gray-500">
-                        {experiences.length} {experiences.length === 1 ? "entry" : "entries"}
-                    </p>
-                    <button
-                        onClick={addExperience}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gray-700 hover:bg-gray-800 rounded-md transition-colors"
-                        data-tutorial="work-experience"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                        </svg>
-                        Add Experience
-                    </button>
-                </div>
+const achievementsToMultiline = (achievements?: string[]): string => {
+  if (!achievements || achievements.length === 0) return "";
+  return achievements
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return "";
+      return trimmed.startsWith("•") ? trimmed : `• ${trimmed}`;
+    })
+    .filter(Boolean)
+    .join("\n");
+};
 
-                {/* Experience Entries */}
-                {experiences.length === 0 ? (
-                    <div className="text-center py-8 text-gray-500 border-2 border-dashed border-gray-200 rounded-lg">
-                        <svg
-                            className="w-10 h-10 mx-auto mb-3 text-gray-300"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2-2v2m8 0V6a2 2 0 012 2v6a2 2 0 01-2 2H8a2 2 0 01-2-2V8a2 2 0 012-2V6"
-                            />
-                        </svg>
-                        <h4 className="text-sm font-medium text-gray-900 mb-1">No work experience added</h4>
-                        <p className="text-xs text-gray-500 mb-3">
-                            Add your work experience to showcase your professional background.
-                        </p>
-                        <button
-                            onClick={addExperience}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gray-700 hover:bg-gray-800 rounded-md transition-colors"
-                        >
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                            </svg>
-                            Add Your First Experience
-                        </button>
-                    </div>
-                ) : (
-                    experiences.map((experience) => (
-                        <ExperienceEntry
-                            key={experience.id}
-                            experience={experience}
-                            isEditing={editingEntryId === experience.id}
-                            onUpdate={updateExperience}
-                            onDelete={deleteExperience}
-                            onDuplicate={duplicateExperience}
-                            onToggleEdit={toggleEditEntry}
-                            onMoveUp={moveExperienceUp}
-                            onMoveDown={moveExperienceDown}
-                        />
-                    ))
-                )}
-            </div>
-        </div >
+const multilineToAchievements = (text: string): string[] => {
+  return text
+    .split("\n")
+    .map((line) => line.replace(/^\s*[•\-*]\s*/, "").trim())
+    .filter((line) => line.length > 0);
+};
+
+export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
+  className = "",
+  activeIndex: controlledIndex,
+  onActiveIndexChange,
+  onBackToSections,
+  onNextSection,
+  nextSectionTitle,
+}) => {
+  const { resume, dispatch } = useResumeContext();
+  const { updateResume } = useResumeBackend();
+
+  const experienceSection = (resume.sections || []).find(
+    (section) => section.type === "experience"
+  );
+
+  const experiences: WorkExperience[] = experienceSection?.content
+    ? (experienceSection.content as { experiences: WorkExperience[] }).experiences || []
+    : [];
+
+  const [internalIndex, setInternalIndex] = useState(0);
+  const rawIndex = controlledIndex !== undefined ? controlledIndex : internalIndex;
+  const safeIndex =
+    experiences.length > 0 ? Math.min(Math.max(0, rawIndex), experiences.length - 1) : 0;
+
+  const setActiveIndex = useCallback(
+    (next: number) => {
+      if (onActiveIndexChange) {
+        onActiveIndexChange(next);
+      } else {
+        setInternalIndex(next);
+      }
+    },
+    [onActiveIndexChange]
+  );
+
+  const activeEntry = experiences[safeIndex] || null;
+
+  // Local text state for achievements textarea so typing newlines/bullets feels fluid
+  const [achievementsDraft, setAchievementsDraft] = useState<string>(() =>
+    achievementsToMultiline(activeEntry?.achievements)
+  );
+  const [showEntryMenu, setShowEntryMenu] = useState(false);
+  const lastEntryIdRef = useRef<string | null>(activeEntry?.id ?? null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const currentId = activeEntry?.id ?? null;
+    if (currentId !== lastEntryIdRef.current) {
+      lastEntryIdRef.current = currentId;
+      setAchievementsDraft(achievementsToMultiline(activeEntry?.achievements));
+    }
+  }, [activeEntry?.id, activeEntry?.achievements]);
+
+  // Close entry action menu on outside click
+  useEffect(() => {
+    if (!showEntryMenu) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setShowEntryMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [showEntryMenu]);
+
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const backendSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      if (backendSaveTimerRef.current) clearTimeout(backendSaveTimerRef.current);
+    };
+  }, []);
+
+  const persistExperiences = useCallback(
+    (updatedExperiences: WorkExperience[], immediate = false) => {
+      if (!experienceSection) return;
+
+      const commitLocal = () => {
+        dispatch({
+          type: "UPDATE_SECTION",
+          payload: {
+            id: experienceSection.id,
+            updates: {
+              content: { experiences: updatedExperiences },
+            },
+          },
+        });
+      };
+
+      const commitBackend = () => {
+        const contentToSave = mapResumeToContent({
+          ...resume,
+          sections: resume.sections.map((s) =>
+            s.id === experienceSection.id
+              ? { ...s, content: { experiences: updatedExperiences } }
+              : s
+          ),
+        });
+        Promise.resolve(updateResume({ content: contentToSave })).catch(() => {});
+      };
+
+      if (immediate) {
+        if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+        if (backendSaveTimerRef.current) clearTimeout(backendSaveTimerRef.current);
+        commitLocal();
+        commitBackend();
+        return;
+      }
+
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = setTimeout(commitLocal, 220);
+
+      if (backendSaveTimerRef.current) clearTimeout(backendSaveTimerRef.current);
+      backendSaveTimerRef.current = setTimeout(commitBackend, 900);
+    },
+    [dispatch, experienceSection, resume, updateResume]
+  );
+
+  const updateActiveEntry = (updates: Partial<WorkExperience>) => {
+    if (!activeEntry) return;
+    const updated = experiences.map((exp) =>
+      exp.id === activeEntry.id ? { ...exp, ...updates } : exp
     );
+    persistExperiences(updated);
+  };
+
+  const handleAddPosition = () => {
+    const newExp: WorkExperience = {
+      id: Math.random().toString(36).slice(2, 11),
+      jobTitle: "",
+      company: "",
+      location: "",
+      startDate: "",
+      endDate: "",
+      current: false,
+      description: "",
+      achievements: [],
+    };
+    const updated = [...experiences, newExp];
+    persistExperiences(updated, true);
+    setActiveIndex(updated.length - 1);
+    setAchievementsDraft("");
+  };
+
+  const handleDuplicateActive = () => {
+    if (!activeEntry) return;
+    setShowEntryMenu(false);
+    const clone: WorkExperience = {
+      ...activeEntry,
+      id: Math.random().toString(36).slice(2, 11),
+      jobTitle: activeEntry.jobTitle ? `${activeEntry.jobTitle} (Copy)` : "",
+    };
+    const updated = [...experiences];
+    updated.splice(safeIndex + 1, 0, clone);
+    persistExperiences(updated, true);
+    setActiveIndex(safeIndex + 1);
+  };
+
+  const handleDeleteActive = () => {
+    if (!activeEntry) return;
+    setShowEntryMenu(false);
+    const updated = experiences.filter((exp) => exp.id !== activeEntry.id);
+    persistExperiences(updated, true);
+    setActiveIndex(Math.max(0, Math.min(safeIndex, updated.length - 1)));
+  };
+
+  const handleMoveActive = (direction: "up" | "down") => {
+    if (!activeEntry) return;
+    setShowEntryMenu(false);
+    const targetIdx = direction === "up" ? safeIndex - 1 : safeIndex + 1;
+    if (targetIdx < 0 || targetIdx >= experiences.length) return;
+    const updated = [...experiences];
+    [updated[safeIndex], updated[targetIdx]] = [updated[targetIdx], updated[safeIndex]];
+    persistExperiences(updated, true);
+    setActiveIndex(targetIdx);
+  };
+
+  const handleNextPosition = () => {
+    if (experiences.length <= 1) {
+      if (onBackToSections) onBackToSections();
+      return;
+    }
+    setActiveIndex((safeIndex + 1) % experiences.length);
+  };
+
+  if (experiences.length === 0) {
+    return (
+      <div
+        data-tutorial="work-experience"
+        className={`space-y-5 ${className}`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[24px] font-bold tracking-tight text-ink">Experience</h2>
+          {onBackToSections && (
+            <Button variant="soft" size="sm" onClick={onBackToSections}>
+              All sections
+            </Button>
+          )}
+        </div>
+
+        <div className="rounded-card bg-canvas border border-border-ui p-6 text-center space-y-3">
+          <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center mx-auto">
+            <Briefcase className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-[15px] font-semibold text-ink">No positions added yet</p>
+            <p className="text-[13px] text-ink-muted mt-1">
+              Add your most recent role first, along with measurable achievements.
+            </p>
+          </div>
+          <Button variant="primary" onClick={handleAddPosition}>
+            <Plus className="w-4 h-4 mr-1.5" />
+            Add position
+          </Button>
+        </div>
+
+        {(onBackToSections || onNextSection) && (
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border-ui">
+            {onBackToSections && (
+              <Button variant="secondary" fullWidth onClick={onBackToSections}>
+                Back to sections
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              fullWidth
+              onClick={onNextSection}
+              disabled={!onNextSection}
+              title={nextSectionTitle ? `Next: ${nextSectionTitle}` : "Last section"}
+            >
+              <span>Next section</span>
+              <ArrowRight className="w-4 h-4 ml-1.5" />
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-tutorial="work-experience"
+      className={`space-y-5 ${className}`}
+    >
+      {/* Header matching Web-Experience & Mobile-Experience */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[24px] font-bold tracking-tight text-ink">Experience</h2>
+          <p className="text-[14px] text-ink-muted mt-0.5 truncate">
+            {activeEntry?.company || activeEntry?.jobTitle || "New position"} ·{" "}
+            {safeIndex + 1} of {experiences.length}{" "}
+            {experiences.length === 1 ? "position" : "positions"}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {onBackToSections && (
+            <Button variant="soft" size="sm" onClick={onBackToSections}>
+              All sections
+            </Button>
+          )}
+
+          {/* Entry actions overflow menu */}
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setShowEntryMenu((v) => !v)}
+              aria-label="Position options"
+              className="w-10 h-10 rounded-control flex items-center justify-center text-ink-subtle hover:bg-canvas transition-colors"
+            >
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
+
+            {showEntryMenu && (
+              <div className="absolute right-0 mt-1.5 w-44 bg-surface border border-border-ui rounded-card shadow-lg py-1.5 z-30">
+                <button
+                  type="button"
+                  onClick={() => handleMoveActive("up")}
+                  disabled={safeIndex === 0}
+                  className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-40 flex items-center gap-2"
+                >
+                  <ArrowUp className="w-3.5 h-3.5 text-ink-muted" />
+                  <span>Move up</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleMoveActive("down")}
+                  disabled={safeIndex === experiences.length - 1}
+                  className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-40 flex items-center gap-2"
+                >
+                  <ArrowDown className="w-3.5 h-3.5 text-ink-muted" />
+                  <span>Move down</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDuplicateActive}
+                  className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2"
+                >
+                  <Copy className="w-3.5 h-3.5 text-ink-muted" />
+                  <span>Duplicate</span>
+                </button>
+                <div className="my-1 border-t border-border-ui" />
+                <button
+                  type="button"
+                  onClick={handleDeleteActive}
+                  className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger-soft flex items-center gap-2"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove position</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Compact position switcher pills when > 1 position */}
+      {experiences.length > 1 && (
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {experiences.map((exp, idx) => (
+            <button
+              key={exp.id}
+              type="button"
+              onClick={() => setActiveIndex(idx)}
+              className={`px-3 min-h-[34px] rounded-control text-[12px] font-semibold whitespace-nowrap transition-colors ${
+                idx === safeIndex
+                  ? "bg-accent-soft text-accent"
+                  : "bg-canvas text-ink-muted hover:text-ink"
+              }`}
+            >
+              {idx + 1}. {exp.company || exp.jobTitle || "Untitled"}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Focused Single-Entry Form */}
+      {activeEntry && (
+        <div className="space-y-4">
+          <Input
+            label="Job title"
+            value={activeEntry.jobTitle || ""}
+            onChange={(e) => updateActiveEntry({ jobTitle: e.target.value })}
+            placeholder="Backend Engineer"
+          />
+
+          <Input
+            label="Company"
+            value={activeEntry.company || ""}
+            onChange={(e) => updateActiveEntry({ company: e.target.value })}
+            placeholder="Orbit Labs"
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Start date"
+              value={formatDisplayDate(activeEntry.startDate)}
+              onChange={(e) => updateActiveEntry({ startDate: e.target.value })}
+              placeholder="Jan 2023"
+            />
+            <Input
+              label="End date"
+              value={
+                activeEntry.current
+                  ? "Present"
+                  : formatDisplayDate(activeEntry.endDate)
+              }
+              onChange={(e) => {
+                const val = e.target.value;
+                const isPresent = val.trim().toLowerCase() === "present";
+                updateActiveEntry({
+                  endDate: isPresent ? "" : val,
+                  current: isPresent,
+                });
+              }}
+              placeholder="Present"
+            />
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-[13px] text-ink-muted cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={Boolean(activeEntry.current)}
+              onChange={(e) =>
+                updateActiveEntry({
+                  current: e.target.checked,
+                  endDate: e.target.checked ? "" : activeEntry.endDate,
+                })
+              }
+              className="w-4 h-4 rounded border-border-ui-strong text-accent focus:ring-accent"
+            />
+            <span>Currently work here</span>
+          </label>
+
+          <Textarea
+            label="Achievements"
+            value={achievementsDraft}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setAchievementsDraft(nextVal);
+              updateActiveEntry({
+                achievements: multilineToAchievements(nextVal),
+              });
+            }}
+            rows={5}
+            placeholder={"• Cut order lookup time by 32% with indexed PostgreSQL queries.\n• Built a queue to retry failed deliveries across six regions."}
+            helperText="Tip · Include a result and how you achieved it."
+          />
+
+          <Input
+            label="Location (optional)"
+            value={activeEntry.location || ""}
+            onChange={(e) => updateActiveEntry({ location: e.target.value })}
+            placeholder="Kochi, India"
+          />
+        </div>
+      )}
+
+      {/* Entry Action Bar matching Web-Experience & Mobile-Experience */}
+      <div className="grid grid-cols-2 gap-3 pt-2">
+        <Button variant="secondary" fullWidth onClick={handleAddPosition}>
+          <Plus className="w-4 h-4 mr-1.5" />
+          Add position
+        </Button>
+
+        <Button variant="soft" fullWidth onClick={handleNextPosition}>
+          <span>
+            {experiences.length > 1
+              ? safeIndex < experiences.length - 1
+                ? "Next position"
+                : "First position"
+              : "Done"}
+          </span>
+          <ArrowRight className="w-4 h-4 ml-1.5" />
+        </Button>
+      </div>
+
+      {/* Section Navigation: Back to sections + Next section */}
+      {(onBackToSections || onNextSection) && (
+        <div className="grid grid-cols-2 gap-3 pt-4 border-t border-border-ui">
+          {onBackToSections && (
+            <Button variant="secondary" fullWidth onClick={onBackToSections}>
+              Back to sections
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={onNextSection}
+            disabled={!onNextSection}
+            title={nextSectionTitle ? `Next: ${nextSectionTitle}` : "Last section"}
+          >
+            <span>Next section</span>
+            <ArrowRight className="w-4 h-4 ml-1.5" />
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 };
 
 export default ExperienceEditor;

@@ -9,6 +9,7 @@ export { SignupPage } from './SignupPage';
 export { ForgotPasswordPage } from './ForgotPasswordPage';
 export { EmailConfirmPage } from './EmailConfirmPage';
 export { DashboardPage } from './DashboardPage';
+export { TemplatesPage } from './TemplatesPage';
 export { ProfilePage } from './ProfilePage';
 export { EditorPage } from './EditorPage';
 export { SharePage } from './SharePage';

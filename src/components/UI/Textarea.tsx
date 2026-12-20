@@ -89,14 +89,14 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     const isOverLimit = maxLength ? currentLength > maxLength : false;
 
     return (
-      <div className={`space-y-1 ${containerClassName}`}>
+      <div className={`space-y-1.5 ${containerClassName}`}>
         {label && (
           <label
             htmlFor={textareaId}
-            className="block text-sm font-medium text-gray-700"
+            className="block text-[13px] font-semibold text-ink"
           >
             {label}
-            {required && <span className="text-red-500 ml-1">*</span>}
+            {required && <span className="text-danger ml-1">*</span>}
           </label>
         )}
 
@@ -105,18 +105,18 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             ref={combinedRef}
             id={textareaId}
             className={`
-              block w-full px-3 py-2 border rounded-md shadow-sm placeholder-gray-400
-              focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent
-              transition-colors duration-200 resize-none
+              block w-full px-3.5 py-2.5 text-[14px] leading-relaxed border rounded-control placeholder-[#8A95AA]
+              focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent
+              transition-colors duration-150 resize-y
               ${hasError
-                ? "border-red-300 focus:ring-red-500 focus:border-red-500"
-                : "border-gray-300 focus:ring-primary focus:border-primary"
+                ? "border-danger focus:ring-danger/20 focus:border-danger"
+                : "border-border-ui-strong hover:border-[#B2BBD0]"
               }
               ${props.disabled
-                ? "bg-gray-50 text-gray-500 cursor-not-allowed"
-                : "bg-white text-gray-900"
+                ? "bg-canvas text-ink-muted cursor-not-allowed"
+                : "bg-surface text-ink"
               }
-              ${autoResize ? "overflow-hidden" : ""}
+              ${autoResize ? "overflow-hidden resize-none" : ""}
               ${className}
             `}
             aria-invalid={hasError || isOverLimit}
@@ -134,12 +134,12 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           />
         </div>
 
-        <div className="flex justify-between items-center">
+        <div className="flex justify-between items-center gap-2">
           <div>
             {error && (
               <p
                 id={`${textareaId}-error`}
-                className="text-sm text-red-600"
+                className="text-[13px] text-danger"
                 role="alert"
               >
                 {error}
@@ -147,7 +147,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             )}
 
             {helperText && !error && (
-              <p id={`${textareaId}-helper`} className="text-sm text-gray-500">
+              <p id={`${textareaId}-helper`} className="text-[13px] text-ink-muted">
                 {helperText}
               </p>
             )}
@@ -156,7 +156,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           {showCharCount && maxLength && (
             <p
               id={`${textareaId}-count`}
-              className={`text-xs ${isOverLimit ? "text-red-600" : "text-gray-500"
+              className={`text-xs ${isOverLimit ? "text-danger" : "text-ink-muted"
                 }`}
             >
               {currentLength}/{maxLength}

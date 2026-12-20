@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { ChevronDown, ChevronUp, User } from "lucide-react";
-import { Input } from "../UI";
+import { ArrowRight, ChevronUp } from "lucide-react";
+import { Button, Input } from "../UI";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { PersonalInfo } from "../../types/resume.types";
@@ -8,10 +8,18 @@ import { frontendResumeToBackendContent } from "../../utils/resumeConverter";
 
 export interface PersonalInfoEditorProps {
   className?: string;
-  /** Optional controlled expanded state */
+  /** Optional controlled expanded state (legacy compat) */
   isExpanded?: boolean;
-  /** Optional controlled toggle handler */
+  /** Optional controlled toggle handler (legacy compat) */
   onToggleExpand?: () => void;
+  /** Callback to return to the Resume outline */
+  onBackToSections?: () => void;
+  /** Callback to advance to the next section in outline order */
+  onNextSection?: () => void;
+  /** Optional label for the next section (for tooltip/aria) */
+  nextSectionTitle?: string;
+  /** Optional field key to auto-focus (e.g. from ATS Fix link) */
+  focusField?: string | null;
 }
 
 interface ValidationErrors {
@@ -26,14 +34,16 @@ interface ValidationErrors {
 }
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const phoneRegex = /^[\+]?[\d]{1,16}$/;
+const phoneRegex = /^[\+]?[\d]{7,16}$/;
 const urlRegex =
   /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$/;
 
 export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
   className = "",
-  isExpanded: controlledExpanded,
-  onToggleExpand,
+  onBackToSections,
+  onNextSection,
+  nextSectionTitle,
+  focusField,
 }) => {
   const { resume, dispatch } = useResumeContext();
   const { currentResume, updateResume } = useResumeBackend();
@@ -41,23 +51,34 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
     resume.personalInfo
   );
   const [errors, setErrors] = useState<ValidationErrors>({});
-  // Default expanded so users can start typing immediately
-  const [internalExpanded, setInternalExpanded] = useState(true);
+  const [showLinks, setShowLinks] = useState(false);
 
-  const isExpanded =
-    controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
-
-  const handleToggleExpand = () => {
-    if (onToggleExpand) {
-      onToggleExpand();
-    } else {
-      setInternalExpanded((prev) => !prev);
-    }
-  };
+  const emailRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const locationRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setPersonalInfo(resume.personalInfo);
   }, [resume.personalInfo]);
+
+  // Focus target field when navigated from ATS Fix link
+  useEffect(() => {
+    if (!focusField) return;
+    const map: Record<string, React.RefObject<HTMLInputElement | null>> = {
+      email: emailRef,
+      phone: phoneRef,
+      fullName: fullNameRef,
+      location: locationRef,
+    };
+    const targetRef = map[focusField];
+    if (targetRef?.current) {
+      requestAnimationFrame(() => {
+        targetRef.current?.focus();
+        targetRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+  }, [focusField]);
 
   const isPersonalInfoValid = (info: PersonalInfo): boolean => {
     if (info.email && info.email.trim() && !emailRegex.test(info.email)) {
@@ -80,7 +101,7 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
   };
 
   const validatePhone = (phone: string): string | undefined => {
-    if (!phone.trim()) return "Phone number is required";
+    if (!phone.trim()) return "Add a phone number for recruiters.";
     const cleanPhone = phone.replace(/[\s\-\(\)]/g, "");
     if (!phoneRegex.test(cleanPhone)) return "Please enter a valid phone number";
     return undefined;
@@ -122,7 +143,7 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
         if (isPersonalInfoValid(updatedInfo)) {
           saveToBackend(updatedInfo);
         }
-      }, 600);
+      }, 500);
     },
     [dispatch, currentResume, updateResume, resume]
   );
@@ -168,159 +189,145 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
     };
   }, []);
 
-  const filledRequiredCount = [
-    personalInfo.fullName,
-    personalInfo.title,
-    personalInfo.email,
-    personalInfo.phone,
-    personalInfo.location,
+  const linksCount = [
+    personalInfo.linkedin,
+    personalInfo.github,
+    personalInfo.portfolio,
   ].filter((v) => v && v.trim().length > 0).length;
+
+  const phoneMissingHint =
+    !personalInfo.phone?.trim() && !errors.phone
+      ? "Add a phone number for recruiters."
+      : errors.phone;
 
   return (
     <div
       data-tutorial="personal-info"
       data-section-id="personal-info"
-      className={`bg-white rounded-xl border transition-all duration-200 ${
-        isExpanded
-          ? "border-blue-200 shadow-sm ring-1 ring-blue-50"
-          : "border-gray-200 hover:border-gray-300"
-      } ${className}`}
+      className={`space-y-5 ${className}`}
     >
-      {/* Header */}
-      <div
-        className={`flex items-center gap-2 px-3.5 py-2.5 transition-colors ${
-          isExpanded
-            ? "bg-blue-50/40 border-b border-gray-200 rounded-t-xl"
-            : "bg-white rounded-xl hover:bg-gray-50/80"
-        }`}
-      >
-        <button
-          type="button"
-          onClick={handleToggleExpand}
-          className="flex-1 min-w-0 text-left flex items-center gap-2 py-0.5"
-          aria-expanded={isExpanded}
-        >
-          <User className={`w-4 h-4 ${isExpanded ? "text-blue-600" : "text-gray-500"}`} />
-          <span
-            className={`text-xs font-semibold tracking-wide ${
-              isExpanded ? "text-blue-900" : "text-gray-800"
-            }`}
-          >
-            Personal Information
-          </span>
-          <span
-            className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full flex-shrink-0 ${
-              filledRequiredCount === 5
-                ? "bg-emerald-50 text-emerald-700"
-                : "bg-gray-100 text-gray-600"
-            }`}
-          >
-            {filledRequiredCount}/5
-          </span>
-          <span className="ml-auto text-gray-400">
-            {isExpanded ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
-            )}
-          </span>
-        </button>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[24px] font-bold tracking-tight text-ink">
+          Personal details
+        </h2>
       </div>
 
-      {/* Form Content */}
-      {isExpanded && (
-        <div className="p-3.5 sm:p-4 space-y-5">
-          {/* Basic Information */}
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Input
-                label="Full Name"
-                value={personalInfo.fullName || ""}
-                onChange={(e) => handleInputChange("fullName", e.target.value)}
-                error={errors.fullName}
-                required
-                placeholder="John Doe"
-              />
+      <div className="space-y-4">
+        <Input
+          ref={fullNameRef}
+          label="Full name"
+          value={personalInfo.fullName || ""}
+          onChange={(e) => handleInputChange("fullName", e.target.value)}
+          error={errors.fullName}
+          placeholder="Maya Nair"
+        />
 
-              <Input
-                label="Professional Title"
-                value={personalInfo.title || ""}
-                onChange={(e) => handleInputChange("title", e.target.value)}
-                error={errors.title}
-                required
-                placeholder="Software Engineer"
-              />
-            </div>
+        <Input
+          label="Professional title"
+          value={personalInfo.title || ""}
+          onChange={(e) => handleInputChange("title", e.target.value)}
+          error={errors.title}
+          placeholder="Backend Engineer"
+        />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Input
-                label="Email Address"
-                type="email"
-                value={personalInfo.email || ""}
-                onChange={(e) => handleInputChange("email", e.target.value)}
-                error={errors.email}
-                required
-                placeholder="john.doe@email.com"
-              />
+        <Input
+          ref={emailRef}
+          label="Email"
+          type="email"
+          value={personalInfo.email || ""}
+          onChange={(e) => handleInputChange("email", e.target.value)}
+          error={errors.email}
+          placeholder="maya@example.com"
+        />
 
-              <Input
-                label="Phone Number"
-                type="tel"
-                value={personalInfo.phone || ""}
-                onChange={(e) => handleInputChange("phone", e.target.value)}
-                error={errors.phone}
-                required
-                placeholder="+1 (555) 123-4567"
-              />
-            </div>
+        <Input
+          ref={phoneRef}
+          label="Phone number"
+          type="tel"
+          value={personalInfo.phone || ""}
+          onChange={(e) => handleInputChange("phone", e.target.value)}
+          error={phoneMissingHint}
+          placeholder="+1 (555) 123-4567"
+        />
+
+        <Input
+          ref={locationRef}
+          label="Location"
+          value={personalInfo.location || ""}
+          onChange={(e) => handleInputChange("location", e.target.value)}
+          error={errors.location}
+          placeholder="Kochi, India"
+        />
+      </div>
+
+      {/* Collapsible Online Profiles Disclosure */}
+      <div className="pt-1">
+        <button
+          type="button"
+          onClick={() => setShowLinks((prev) => !prev)}
+          aria-expanded={showLinks}
+          className="inline-flex items-center gap-1.5 min-h-[40px] text-[14px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
+        >
+          <span>
+            Online profiles · {linksCount} {linksCount === 1 ? "link" : "links"}
+          </span>
+          {showLinks ? (
+            <ChevronUp className="w-4 h-4" />
+          ) : (
+            <ArrowRight className="w-4 h-4" />
+          )}
+        </button>
+
+        {showLinks && (
+          <div className="mt-3 p-4 rounded-card bg-canvas border border-border-ui space-y-4">
+            <Input
+              label="LinkedIn URL"
+              type="url"
+              value={personalInfo.linkedin || ""}
+              onChange={(e) => handleInputChange("linkedin", e.target.value)}
+              error={errors.linkedin}
+              placeholder="https://linkedin.com/in/maya"
+            />
 
             <Input
-              label="Location"
-              value={personalInfo.location || ""}
-              onChange={(e) => handleInputChange("location", e.target.value)}
-              error={errors.location}
-              required
-              placeholder="San Francisco, CA"
+              label="GitHub URL"
+              type="url"
+              value={personalInfo.github || ""}
+              onChange={(e) => handleInputChange("github", e.target.value)}
+              error={errors.github}
+              placeholder="https://github.com/maya"
+            />
+
+            <Input
+              label="Portfolio URL"
+              type="url"
+              value={personalInfo.portfolio || ""}
+              onChange={(e) => handleInputChange("portfolio", e.target.value)}
+              error={errors.portfolio}
+              placeholder="https://maya.dev"
             />
           </div>
+        )}
+      </div>
 
-          {/* Social Links */}
-          <div className="space-y-3 pt-2 border-t border-gray-100">
-            <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-              Online Profiles (Optional)
-            </h4>
-
-            <div className="space-y-3">
-              <Input
-                label="LinkedIn URL"
-                type="url"
-                value={personalInfo.linkedin || ""}
-                onChange={(e) => handleInputChange("linkedin", e.target.value)}
-                error={errors.linkedin}
-                placeholder="https://linkedin.com/in/johndoe"
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input
-                  label="GitHub URL"
-                  type="url"
-                  value={personalInfo.github || ""}
-                  onChange={(e) => handleInputChange("github", e.target.value)}
-                  error={errors.github}
-                  placeholder="https://github.com/johndoe"
-                />
-
-                <Input
-                  label="Portfolio URL"
-                  type="url"
-                  value={personalInfo.portfolio || ""}
-                  onChange={(e) => handleInputChange("portfolio", e.target.value)}
-                  error={errors.portfolio}
-                  placeholder="https://johndoe.dev"
-                />
-              </div>
-            </div>
-          </div>
+      {/* Bottom Navigation: Back to sections + Next section */}
+      {(onBackToSections || onNextSection) && (
+        <div className="grid grid-cols-2 gap-3 pt-2">
+          {onBackToSections && (
+            <Button variant="secondary" fullWidth onClick={onBackToSections}>
+              Back to sections
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={onNextSection}
+            disabled={!onNextSection}
+            title={nextSectionTitle ? `Next: ${nextSectionTitle}` : undefined}
+          >
+            <span>Next section</span>
+            <ArrowRight className="w-4 h-4 ml-1.5" />
+          </Button>
         </div>
       )}
     </div>

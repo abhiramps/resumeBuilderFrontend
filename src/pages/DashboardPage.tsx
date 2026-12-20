@@ -1,807 +1,1046 @@
 /**
  * Dashboard Page
- * Main dashboard with resume list, search, and management
+ * Calm, visual resume workspace with Continue Editing hero, real rendered thumbnails,
+ * role-based naming, search/sort/view options, and full import/export/share management.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useResumeBackend } from '../contexts/ResumeBackendContext';
 import { useAuth } from '../contexts/AuthContext';
+import { useTemplates } from '../hooks/useTemplates';
+import { AppShell } from '../components/Layout/AppShell';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
+import { Modal } from '../components/UI/Modal';
 import { ImportExportModal } from '../components/UI/ImportExportModal';
 import { ImportResumeModal } from '../components/UI/ImportResumeModal';
 import { EmailVerificationBanner } from '../components/UI/EmailVerificationBanner';
-import { SkeletonCardGrid } from '../components/UI/SkeletonCard';
-import { Plus, Search, FileText, Copy, Trash2, Share2, MoreVertical, Download, Upload, CheckSquare, User, LogOut, Lock, ShieldCheck } from 'lucide-react';
+import { LiveResumeThumbnail, getTemplateBackdropColor } from '../components/Templates/LiveResumeThumbnail';
+import { SEO } from '../components/common/SEO';
 import { defaultSections } from '../constants/defaultResume';
 import type { ResumeResponse, ResumeContent } from '../types/api.types';
-import { TemplateThumbnail } from '../components/Templates/TemplateThumbnail';
-import { TemplateType } from '../types/resume.types';
-import { SEO } from '../components/common/SEO';
+import {
+  Plus,
+  Upload,
+  Search,
+  MoreHorizontal,
+  Copy,
+  Trash2,
+  Share2,
+  Download,
+  History,
+  LayoutGrid,
+  List,
+  CheckSquare,
+  SlidersHorizontal,
+  Lock,
+  ArrowRight,
+  FileText,
+  X,
+} from 'lucide-react';
+
+type SortOption = 'recent' | 'oldest' | 'title';
+
+const ROLE_SUGGESTIONS = [
+  'Backend Engineer',
+  'Frontend Developer',
+  'Full-Stack Engineer',
+  'Product Manager',
+  'Data Analyst',
+  'DevOps Engineer',
+];
+
+function formatRelativeDate(dateStr?: string): string {
+  if (!dateStr) return 'Recently';
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return 'Recently';
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const diffDays = Math.round((startOfToday - startOfDate) / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays > 1 && diffDays < 7) return `${diffDays} days ago`;
+
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+  });
+}
+
+function buildInitialContent(userFullName?: string, userEmail?: string): ResumeContent {
+  const initialContent: ResumeContent = {};
+  initialContent.personalInfo = {
+    fullName: userFullName?.trim() || 'Maya Nair',
+    email: userEmail?.trim() || 'you@example.com',
+    phone: '(555) 123-4567',
+    location: 'San Francisco, CA',
+    linkedin: 'https://linkedin.com/in/yourprofile',
+    github: 'https://github.com/yourhandle',
+    website: 'https://yourportfolio.com',
+  } as any;
+
+  defaultSections.forEach((section) => {
+    if (section.type === 'summary' && 'summary' in section.content) {
+      initialContent.summary = section.content.summary;
+    } else if (section.type === 'experience' && 'experiences' in section.content) {
+      initialContent.experience = section.content.experiences;
+    } else if (section.type === 'education' && 'education' in section.content) {
+      initialContent.education = section.content.education;
+    } else if (section.type === 'skills' && 'skills' in section.content) {
+      initialContent.skills = section.content.skills;
+    } else if (section.type === 'projects' && 'projects' in section.content) {
+      initialContent.projects = section.content.projects;
+    } else if (section.type === 'certifications' && 'certifications' in section.content) {
+      initialContent.certifications = section.content.certifications;
+    } else if (section.type === 'additional-info' && 'additionalInfo' in section.content) {
+      initialContent.additionalInfo = section.content.additionalInfo;
+    }
+  });
+
+  return initialContent;
+}
 
 export const DashboardPage: React.FC = () => {
-    const navigate = useNavigate();
-    const { user, logout, isEmailVerified } = useAuth();
-    const {
-        resumes,
-        isLoading,
-        error,
-        listResumes,
-        createResume,
-        deleteResume,
-        duplicateResume,
-    } = useResumeBackend();
+  const navigate = useNavigate();
+  const { user, isEmailVerified } = useAuth();
+  const { templates } = useTemplates();
+  const {
+    resumes,
+    isLoading,
+    error,
+    listResumes,
+    createResume,
+    deleteResume,
+    duplicateResume,
+  } = useResumeBackend();
 
-    const [searchQuery, setSearchQuery] = useState('');
-    const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-    const [activeMenu, setActiveMenu] = useState<string | null>(null);
-    const [showImportExportModal, setShowImportExportModal] = useState(false);
-    const [showImportResumeModal, setShowImportResumeModal] = useState(false);
-    const [showVerificationModal, setShowVerificationModal] = useState(false);
-    const [selectedResume, setSelectedResume] = useState<ResumeResponse | null>(null);
-    const [bulkSelectMode, setBulkSelectMode] = useState(false);
-    const [selectedResumes, setSelectedResumes] = useState<Set<string>>(new Set());
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOption>('recent');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [showViewOptions, setShowViewOptions] = useState(false);
+  const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const [bulkSelectMode, setBulkSelectMode] = useState(false);
+  const [selectedResumes, setSelectedResumes] = useState<Set<string>>(new Set());
 
-    // Load resumes on mount - only once
-    useEffect(() => {
-        const loadResumes = async () => {
-            try {
-                await listResumes({ search: searchQuery || undefined });
-            } catch (err) {
-                console.error('Failed to load resumes:', err);
-            }
-        };
+  // Modals
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newResumeTitle, setNewResumeTitle] = useState('Backend Engineer');
+  const [isCreating, setIsCreating] = useState(false);
+  const [resumeToDelete, setResumeToDelete] = useState<ResumeResponse | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showImportExportModal, setShowImportExportModal] = useState(false);
+  const [showImportResumeModal, setShowImportResumeModal] = useState(false);
+  const [showVerificationModal, setShowVerificationModal] = useState(false);
+  const [selectedResume, setSelectedResume] = useState<ResumeResponse | null>(null);
 
-        loadResumes();
-    }, []); // Empty dependency array - only run once on mount
+  const viewOptionsRef = useRef<HTMLDivElement>(null);
 
-    const loadResumes = async () => {
-        try {
-            await listResumes({ search: searchQuery || undefined });
-        } catch (err) {
-            console.error('Failed to load resumes:', err);
-        }
-    };
+  useEffect(() => {
+    listResumes().catch((err) => console.error('Failed to load resumes:', err));
+  }, [listResumes]);
 
-    const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setSearchQuery(e.target.value);
-    };
-
-    const handleSearchSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        loadResumes();
-    };
-
-    const handleCreateResume = async () => {
-        try {
-            // Construct initial content with profile data and dummy sections
-            const initialContent: ResumeContent = {};
-
-            // Prefill personal info with complete dummy data
-            // Backend validation requires these to be non-empty and strict URIs
-            initialContent.personalInfo = {
-                fullName: 'John Doe',
-                email: 'john.doe@example.com',
-                phone: '(555) 123-4567',
-                location: 'New York, USA',
-                linkedin: 'https://linkedin.com/in/johndoe',
-                github: 'https://github.com/johndoe',
-                website: 'https://johndoe.com',
-                // Note: 'title' and 'portfolio' are excluded as they are not allowed in the creation schema
-            } as any;
-
-            // Map default sections to API content structure
-            defaultSections.forEach(section => {
-                if (section.type === 'summary' && 'summary' in section.content) {
-                    initialContent.summary = section.content.summary;
-                } else if (section.type === 'experience' && 'experiences' in section.content) {
-                    initialContent.experience = section.content.experiences;
-                } else if (section.type === 'education' && 'education' in section.content) {
-                    initialContent.education = section.content.education;
-                } else if (section.type === 'skills' && 'skills' in section.content) {
-                    initialContent.skills = section.content.skills;
-                } else if (section.type === 'projects' && 'projects' in section.content) {
-                    initialContent.projects = section.content.projects;
-                } else if (section.type === 'certifications' && 'certifications' in section.content) {
-                    initialContent.certifications = section.content.certifications;
-                } else if (section.type === 'additional-info' && 'additionalInfo' in section.content) {
-                    initialContent.additionalInfo = section.content.additionalInfo;
-                }
-            });
-
-            const newResume = await createResume({
-                title: 'Untitled Resume',
-                templateId: 'professional',
-                content: initialContent,
-            });
-            navigate(`/editor/${newResume.id}`);
-        } catch (err) {
-            console.error('Failed to create resume:', err);
-        }
-    };
-
-    const handleEditResume = (id: string) => {
-        navigate(`/editor/${id}`);
-    };
-
-    const handleDuplicateResume = async (id: string) => {
-        try {
-            await duplicateResume(id);
-            setActiveMenu(null);
-        } catch (err) {
-            console.error('Failed to duplicate resume:', err);
-        }
-    };
-
-    const handleDeleteResume = async (id: string) => {
-        if (!confirm('Are you sure you want to delete this resume?')) return;
-
-        try {
-            await deleteResume(id);
-            setActiveMenu(null);
-        } catch (err) {
-            console.error('Failed to delete resume:', err);
-        }
-    };
-
-    const handleShareResume = (id: string) => {
-        navigate(`/share/${id}`);
+  // Close menus on outside click / Escape
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (viewOptionsRef.current && !viewOptionsRef.current.contains(e.target as Node)) {
+        setShowViewOptions(false);
+      }
+      if (activeMenu && !(e.target as HTMLElement).closest('[data-resume-menu]')) {
         setActiveMenu(null);
+      }
     };
-
-    const handleExportResume = (resume: ResumeResponse) => {
-        if (!isEmailVerified) {
-            setShowVerificationModal(true);
-            setActiveMenu(null);
-            return;
-        }
-        setSelectedResume(resume);
-        setShowImportExportModal(true);
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowViewOptions(false);
         setActiveMenu(null);
+      }
     };
-
-    const handleImportResume = () => {
-        setShowImportResumeModal(true);
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
     };
+  }, [activeMenu]);
 
-    const handleBulkExport = () => {
-        if (selectedResumes.size === 0) return;
-        if (!isEmailVerified) {
-            setShowVerificationModal(true);
-            return;
-        }
-        setShowImportExportModal(true);
-    };
+  const templateNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    templates.forEach((t) => {
+      map[t.slug] = t.name;
+    });
+    return map;
+  }, [templates]);
 
-    const handleToggleSelect = (resumeId: string) => {
-        const newSelected = new Set(selectedResumes);
-        if (newSelected.has(resumeId)) {
-            newSelected.delete(resumeId);
-        } else {
-            newSelected.add(resumeId);
-        }
-        setSelectedResumes(newSelected);
-    };
-
-    const handleSelectAll = () => {
-        if (selectedResumes.size === filteredResumes.length) {
-            setSelectedResumes(new Set());
-        } else {
-            setSelectedResumes(new Set(filteredResumes.map(r => r.id)));
-        }
-    };
-
-    const handleImportSuccess = (importedResume: ResumeResponse) => {
-        loadResumes();
-        setShowImportExportModal(false);
-        setShowImportResumeModal(false);
-        if (importedResume?.id) {
-            navigate(`/editor/${importedResume.id}`);
-        }
-    };
-
-    const filteredResumes = resumes.filter((resume) =>
-        resume.title.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-
+  const getTemplateLabel = (slug?: string) => {
+    if (!slug) return 'Professional';
     return (
-        <div className="min-h-screen bg-gray-50">
-            <SEO title="Dashboard" noindex />
-            {/* Header */}
-            <header className="bg-white shadow-sm sticky top-0 z-40">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-                    <div className="flex items-center justify-between gap-4">
-                        <div className="min-w-0 flex-1">
-                            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 truncate">My Resumes</h1>
-                            <p className="text-xs sm:text-sm text-gray-600 truncate">Welcome back, {user?.fullName || user?.email}</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            {(user?.role === 'admin' || user?.role === 'super_admin') && (
-                                <Button
-                                    variant="secondary"
-                                    onClick={() => navigate('/admin')}
-                                    className="p-2 sm:px-4 sm:py-2 text-blue-700 border-blue-200 bg-blue-50 hover:bg-blue-100"
-                                    title="Admin CMS"
-                                >
-                                    <ShieldCheck className="w-5 h-5 sm:mr-2" />
-                                    <span className="hidden sm:inline">Admin CMS</span>
-                                </Button>
-                            )}
-                            <Button
-                                variant="secondary"
-                                onClick={() => navigate('/profile')}
-                                className="p-2 sm:px-4 sm:py-2"
-                                title="Profile"
-                            >
-                                <User className="w-5 h-5 sm:mr-2" />
-                                <span className="hidden sm:inline">Profile</span>
-                            </Button>
-                            <Button
-                                variant="secondary"
-                                onClick={logout}
-                                className="p-2 sm:px-4 sm:py-2"
-                                title="Sign out"
-                            >
-                                <LogOut className="w-5 h-5 sm:mr-2" />
-                                <span className="hidden sm:inline">Sign out</span>
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            </header>
+      templateNameMap[slug] ||
+      (slug === 'professional-sample-1'
+        ? 'Technical'
+        : slug.charAt(0).toUpperCase() + slug.slice(1))
+    );
+  };
 
-            {/* Verification Banner */}
-            {!isEmailVerified && user && (
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-                    <EmailVerificationBanner 
-                        email={user.email} 
-                        className="rounded-lg shadow-sm"
-                    />
-                </div>
-            )}
+  // Most recently updated resume for Continue Editing hero
+  const latestResume = useMemo(() => {
+    if (resumes.length === 0) return null;
+    return [...resumes].sort(
+      (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
+    )[0];
+  }, [resumes]);
 
-            {/* Verification Required Modal */}
-            {showVerificationModal && user && (
-                 <div className="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-                    <div className="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-                        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true" onClick={() => setShowVerificationModal(false)}></div>
-                        <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-                        <div className="inline-block align-bottom bg-white rounded-lg px-4 pt-5 pb-4 text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full sm:p-6">
-                            <div className="sm:flex sm:items-start">
-                                <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-blue-100 sm:mx-0 sm:h-10 sm:w-10">
-                                    <Lock className="h-6 w-6 text-blue-600" />
-                                </div>
-                                <div className="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
-                                    <h3 className="text-lg leading-6 font-medium text-gray-900" id="modal-title">
-                                        Verification Required
-                                    </h3>
-                                    <div className="mt-2">
-                                        <p className="text-sm text-gray-500">
-                                            To prevent spam and ensure quality, please verify your email address to export resumes.
-                                        </p>
-                                        <div className="mt-4">
-                                            <EmailVerificationBanner 
-                                                email={user.email} 
-                                                className="rounded-md border-0 bg-blue-50"
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-                                <Button
-                                    variant="ghost"
-                                    onClick={() => setShowVerificationModal(false)}
-                                    className="w-full sm:w-auto"
-                                >
-                                    Close
-                                </Button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+  const filteredAndSortedResumes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = q
+      ? resumes.filter(
+          (r) =>
+            r.title.toLowerCase().includes(q) ||
+            getTemplateLabel(r.templateId).toLowerCase().includes(q)
+        )
+      : [...resumes];
 
-            {/* Main Content */}
-            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                {/* Actions Bar */}
-                <div className="flex flex-col gap-3 sm:gap-4 mb-6">
-                    {/* Top Row: Search and Primary Actions */}
-                    <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-                        {/* Search */}
-                        <form onSubmit={handleSearchSubmit} className="flex-1 min-w-0">
-                            <div className="relative">
-                                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 sm:w-5 sm:h-5" />
-                                <Input
-                                    type="text"
-                                    placeholder="Search resumes..."
-                                    value={searchQuery}
-                                    onChange={handleSearch}
-                                    className="pl-9 sm:pl-10 text-sm"
-                                />
-                            </div>
-                        </form>
+    filtered.sort((a, b) => {
+      if (sortBy === 'title') {
+        return a.title.localeCompare(b.title);
+      }
+      const timeA = new Date(a.updatedAt || a.createdAt).getTime();
+      const timeB = new Date(b.updatedAt || b.createdAt).getTime();
+      return sortBy === 'oldest' ? timeA - timeB : timeB - timeA;
+    });
 
-                        {/* Create Button - Always visible */}
-                        <Button variant="primary" onClick={handleCreateResume} className="w-full sm:w-auto whitespace-nowrap">
-                            <Plus className="w-4 h-4 sm:w-5 sm:h-5 sm:mr-2" />
-                            <span className="hidden sm:inline">New Resume</span>
-                            <span className="sm:hidden">New</span>
-                        </Button>
-                    </div>
+    return filtered;
+  }, [resumes, searchQuery, sortBy, templateNameMap]);
 
-                    {/* Bottom Row: Secondary Actions */}
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                        {/* View Toggle */}
-                        <div className="flex gap-2 border border-gray-200 rounded-lg p-1">
-                            <Button
-                                variant={viewMode === 'grid' ? 'primary' : 'ghost'}
-                                onClick={() => setViewMode('grid')}
-                                className="px-3 py-1.5 text-xs sm:text-sm"
-                            >
-                                <span className="hidden sm:inline">Grid</span>
-                                <span className="sm:hidden">G</span>
-                            </Button>
-                            <Button
-                                variant={viewMode === 'list' ? 'primary' : 'ghost'}
-                                onClick={() => setViewMode('list')}
-                                className="px-3 py-1.5 text-xs sm:text-sm"
-                            >
-                                <span className="hidden sm:inline">List</span>
-                                <span className="sm:hidden">L</span>
-                            </Button>
-                        </div>
+  const openCreateDialog = () => {
+    const existingLower = new Set(resumes.map((r) => r.title.toLowerCase()));
+    const suggestion =
+      ROLE_SUGGESTIONS.find((role) => !existingLower.has(role.toLowerCase())) ||
+      `Software Engineer ${resumes.length + 1}`;
+    setNewResumeTitle(suggestion);
+    setShowCreateModal(true);
+  };
 
-                        {/* Bulk Select Toggle */}
-                        {filteredResumes.length > 0 && (
-                            <Button
-                                variant={bulkSelectMode ? 'primary' : 'secondary'}
-                                onClick={() => {
-                                    setBulkSelectMode(!bulkSelectMode);
-                                    setSelectedResumes(new Set());
-                                }}
-                                className="text-xs sm:text-sm"
-                            >
-                                <CheckSquare className="w-4 h-4 sm:w-5 sm:h-5 sm:mr-2" />
-                                <span className="hidden sm:inline">Select</span>
-                            </Button>
-                        )}
+  const handleConfirmCreate = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const title = newResumeTitle.trim() || 'Backend Engineer';
+    setIsCreating(true);
+    try {
+      const created = await createResume({
+        title,
+        templateId: 'professional',
+        content: buildInitialContent(user?.fullName, user?.email),
+      });
+      setShowCreateModal(false);
+      navigate(`/editor/${created.id}`);
+    } catch (err) {
+      console.error('Failed to create resume:', err);
+    } finally {
+      setIsCreating(false);
+    }
+  };
 
-                        {/* Import Button */}
-                        <Button
-                            variant="secondary"
-                            onClick={handleImportResume}
-                            className="text-xs sm:text-sm"
-                            title="Import an existing resume (PDF, DOCX, TXT, JSON)"
-                        >
-                            <Upload className="w-4 h-4 sm:w-5 sm:h-5 sm:mr-2" />
-                            <span className="hidden sm:inline">Import</span>
-                        </Button>
-                    </div>
-                </div>
+  const handleDuplicateResume = async (id: string) => {
+    setActiveMenu(null);
+    try {
+      await duplicateResume(id);
+    } catch (err) {
+      console.error('Failed to duplicate resume:', err);
+    }
+  };
 
-                {/* Bulk Actions Bar */}
-                {bulkSelectMode && (
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 p-4 mb-6 bg-blue-50 border border-blue-200 rounded-lg">
-                        <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
-                            <Button variant="secondary" size="sm" onClick={handleSelectAll} className="text-xs sm:text-sm">
-                                {selectedResumes.size === filteredResumes.length ? 'Deselect All' : 'Select All'}
-                            </Button>
-                            <span className="text-xs sm:text-sm text-gray-700">
-                                {selectedResumes.size} of {filteredResumes.length} selected
-                            </span>
-                        </div>
-                        <div className="flex gap-2">
-                            <Button
-                                variant="primary"
-                                size="sm"
-                                onClick={handleBulkExport}
-                                disabled={selectedResumes.size === 0}
-                                className="text-xs sm:text-sm w-full sm:w-auto"
-                            >
-                                <Download className="w-4 h-4 sm:mr-2" />
-                                <span className="hidden sm:inline">Export Selected</span>
-                                <span className="sm:hidden">Export</span>
-                            </Button>
-                        </div>
-                    </div>
-                )}
+  const handleConfirmDelete = async () => {
+    if (!resumeToDelete) return;
+    setIsDeleting(true);
+    try {
+      await deleteResume(resumeToDelete.id);
+      setResumeToDelete(null);
+    } catch (err) {
+      console.error('Failed to delete resume:', err);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
-                {/* Error Message */}
-                {error && (
-                    <div className="mb-6 rounded-md bg-red-50 p-4">
-                        <p className="text-sm text-red-800">{error}</p>
-                    </div>
-                )}
+  const handleExportResume = (resume: ResumeResponse) => {
+    setActiveMenu(null);
+    if (!isEmailVerified) {
+      setShowVerificationModal(true);
+      return;
+    }
+    setSelectedResume(resume);
+    setShowImportExportModal(true);
+  };
 
-                {/* Loading State with Skeleton */}
-                {isLoading && (
-                    <SkeletonCardGrid count={6} />
-                )}
+  const handleBulkExport = () => {
+    if (selectedResumes.size === 0) return;
+    if (!isEmailVerified) {
+      setShowVerificationModal(true);
+      return;
+    }
+    setShowImportExportModal(true);
+  };
 
-                {/* Empty State */}
-                {!isLoading && filteredResumes.length === 0 && (
-                    <div className="text-center py-12">
-                        <FileText className="mx-auto h-12 w-12 text-gray-400" />
-                        <h3 className="mt-2 text-sm font-medium text-gray-900">No resumes</h3>
-                        <p className="mt-1 text-sm text-gray-500">
-                            {searchQuery ? 'No resumes match your search.' : 'Get started by creating a new resume.'}
-                        </p>
-                        {!searchQuery && (
-                            <div className="mt-6">
-                                <Button 
-                                    variant="primary" 
-                                    onClick={handleCreateResume}
-                                    leftIcon={<Plus className="w-5 h-5" />}
-                                >
-                                    <span>Create your first resume</span>
-                                </Button>
-                            </div>
-                        )}
-                    </div>
-                )}
+  const handleToggleSelect = (id: string) => {
+    setSelectedResumes((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
-                {/* Resume Grid */}
-                {!isLoading && filteredResumes.length > 0 && viewMode === 'grid' && (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-                        {filteredResumes.map((resume) => (
-                            <ResumeCard
-                                key={resume.id}
-                                resume={resume}
-                                onEdit={handleEditResume}
-                                onDuplicate={handleDuplicateResume}
-                                onDelete={handleDeleteResume}
-                                onShare={handleShareResume}
-                                onExport={handleExportResume}
-                                activeMenu={activeMenu}
-                                setActiveMenu={setActiveMenu}
-                                bulkSelectMode={bulkSelectMode}
-                                isSelected={selectedResumes.has(resume.id)}
-                                onToggleSelect={handleToggleSelect}
-                            />
-                        ))}
-                    </div>
-                )}
+  const handleSelectAll = () => {
+    if (selectedResumes.size === filteredAndSortedResumes.length) {
+      setSelectedResumes(new Set());
+    } else {
+      setSelectedResumes(new Set(filteredAndSortedResumes.map((r) => r.id)));
+    }
+  };
 
-                {/* Resume List */}
-                {!isLoading && filteredResumes.length > 0 && viewMode === 'list' && (
-                    <div className="bg-white/80 backdrop-blur-md shadow-sm rounded-xl border border-white/50 overflow-hidden">
-                        <ul className="divide-y divide-gray-100">
-                            {filteredResumes.map((resume) => (
-                                <ResumeListItem
-                                    key={resume.id}
-                                    resume={resume}
-                                    onEdit={handleEditResume}
-                                    onDuplicate={handleDuplicateResume}
-                                    onDelete={handleDeleteResume}
-                                    onShare={handleShareResume}
-                                    onExport={handleExportResume}
-                                    activeMenu={activeMenu}
-                                    setActiveMenu={setActiveMenu}
-                                    bulkSelectMode={bulkSelectMode}
-                                    isSelected={selectedResumes.has(resume.id)}
-                                    onToggleSelect={handleToggleSelect}
-                                />
-                            ))}
-                        </ul>
-                    </div>
-                )}
-            </main>
+  const handleImportSuccess = (importedResume: ResumeResponse) => {
+    listResumes().catch(() => {});
+    setShowImportExportModal(false);
+    setShowImportResumeModal(false);
+    if (importedResume?.id) {
+      navigate(`/editor/${importedResume.id}`);
+    }
+  };
 
-            {/* Import/Export Modal (Export / Bulk Export) */}
-            <ImportExportModal
-                isOpen={showImportExportModal}
-                onClose={() => {
-                    setShowImportExportModal(false);
-                    setSelectedResume(null);
-                }}
-                resume={selectedResume || undefined}
-                resumes={selectedResumes.size > 0 ? filteredResumes.filter(r => selectedResumes.has(r.id)) : []}
-                mode={selectedResumes.size > 0 ? 'bulk' : 'single'}
-                onImportSuccess={handleImportSuccess}
-            />
+  return (
+    <AppShell activeNav="resumes">
+      <SEO title="My resumes" noindex />
 
-            {/* Resume Import Wizard Modal (PDF, DOCX, TXT, JSON + Review & Remap) */}
-            <ImportResumeModal
-                isOpen={showImportResumeModal}
-                onClose={() => setShowImportResumeModal(false)}
-                onImportSuccess={handleImportSuccess}
-            />
+      {/* Email Verification Banner */}
+      {!isEmailVerified && user && (
+        <div className="mb-6">
+          <EmailVerificationBanner
+            email={user.email}
+            className="rounded-card border border-border-ui shadow-none"
+          />
         </div>
-    );
-};
+      )}
 
-// Resume Card Component
-interface ResumeCardProps {
-    resume: ResumeResponse;
-    onEdit: (id: string) => void;
-    onDuplicate: (id: string) => void;
-    onDelete: (id: string) => void;
-    onShare: (id: string) => void;
-    onExport: (resume: ResumeResponse) => void;
-    activeMenu: string | null;
-    setActiveMenu: (id: string | null) => void;
-    bulkSelectMode: boolean;
-    isSelected: boolean;
-    onToggleSelect: (id: string) => void;
-}
+      {/* Page Title & Primary Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+        <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-ink leading-tight">
+          My resumes
+        </h1>
 
-const ResumeCard: React.FC<ResumeCardProps> = ({
-    resume,
-    onEdit,
-    onDuplicate,
-    onDelete,
-    onShare,
-    onExport,
-    activeMenu,
-    setActiveMenu,
-    bulkSelectMode,
-    isSelected,
-    onToggleSelect,
-}) => {
-    // Helper to safely get template type (supports any backend-defined template slug)
-    const getTemplateType = (id: string): TemplateType => {
-        return id && id.trim() ? id : 'professional';
-    };
+        <div className="grid grid-cols-2 sm:flex items-center gap-3">
+          <Button
+            variant="secondary"
+            onClick={() => setShowImportResumeModal(true)}
+            className="w-full sm:w-auto px-5"
+          >
+            <Upload className="w-4 h-4 mr-2" />
+            <span>Import</span>
+          </Button>
+          <Button
+            variant="primary"
+            onClick={openCreateDialog}
+            className="w-full sm:w-auto px-5"
+          >
+            <Plus className="w-4 h-4 mr-1.5" />
+            <span>New resume</span>
+          </Button>
+        </div>
+      </div>
 
-    return (
-        <div className={`
-            group relative flex flex-col
-            bg-white/70 backdrop-blur-xl supports-[backdrop-filter]:bg-white/60
-            rounded-2xl border border-white/50 shadow-sm
-            hover:shadow-xl hover:shadow-blue-500/10 hover:border-blue-200/50 hover:bg-white/80
-            transition-all duration-300 ease-out
-            ${bulkSelectMode && isSelected ? 'ring-2 ring-blue-500 shadow-blue-500/20 bg-blue-50/50' : ''}
-        `}>
-            {/* Checkbox for bulk select */}
-            {bulkSelectMode && (
-                <div className="absolute top-3 left-3 z-20">
-                    <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => onToggleSelect(resume.id)}
-                        className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 bg-white/80 border-gray-300 shadow-sm cursor-pointer"
-                    />
-                </div>
-            )}
+      {/* Continue Editing Hero Card (or Zero-Documents Onboarding Card) */}
+      {!isLoading && latestResume ? (
+        <section
+          aria-label="Continue editing"
+          className="relative overflow-hidden rounded-hero bg-ink text-white px-6 py-7 sm:px-9 sm:py-8 mb-8"
+        >
+          {/* Subtle decorative concentric circles on desktop */}
+          <svg
+            className="hidden md:block absolute right-6 top-1/2 -translate-y-1/2 w-[340px] h-[200px] pointer-events-none opacity-65"
+            viewBox="0 0 340 200"
+            fill="none"
+            aria-hidden="true"
+          >
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
+              <ellipse
+                key={i}
+                cx={110 + i * 14}
+                cy="100"
+                rx="82"
+                ry="88"
+                stroke="#8072DA"
+                strokeWidth="1"
+                strokeOpacity={0.22 + i * 0.04}
+              />
+            ))}
+          </svg>
 
-            {/* Menu Button */}
-            {!bulkSelectMode && (
-                <button
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveMenu(activeMenu === resume.id ? null : resume.id)
-                    }}
-                    className={`
-                        absolute top-3 right-3 p-1.5 rounded-full z-10 transition-all duration-200
-                        ${activeMenu === resume.id
-                            ? 'bg-white shadow-md text-gray-900 opacity-100 scale-100'
-                            : 'bg-white/80 text-gray-600 opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100 hover:bg-white hover:text-blue-600 shadow-sm backdrop-blur-sm'
-                        }
-                    `}
+          <div className="relative z-10 max-w-xl">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent-on-dark mb-1.5">
+              Continue editing
+            </p>
+            <h2 className="text-[24px] sm:text-[28px] font-bold tracking-tight text-white truncate mb-5">
+              {latestResume.title}
+            </h2>
+            <div className="flex flex-wrap items-center gap-4 sm:gap-5">
+              <button
+                type="button"
+                onClick={() => navigate(`/editor/${latestResume.id}`)}
+                className="inline-flex items-center justify-center gap-2 px-6 min-h-[44px] rounded-control bg-surface text-ink text-[14px] font-semibold hover:bg-accent-soft transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+              >
+                <span>Open editor</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`/editor/${latestResume.id}?tab=ats`)}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-2 text-[14px] font-semibold text-white/90 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-control"
+              >
+                <span>Review ATS</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : !isLoading && resumes.length === 0 ? (
+        <section
+          aria-label="Get started"
+          className="rounded-hero bg-surface border border-border-ui px-6 py-8 sm:px-9 sm:py-10 mb-8"
+        >
+          <div className="max-w-xl space-y-4">
+            <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center">
+              <FileText className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-[22px] sm:text-[24px] font-bold text-ink">
+                Create your first ATS-ready resume
+              </h2>
+              <p className="text-[14px] text-ink-muted mt-1.5 leading-relaxed">
+                Start fresh with a role-based resume, import an existing PDF or DOCX, or compare templates with sample content.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Button variant="primary" onClick={openCreateDialog}>
+                <Plus className="w-4 h-4 mr-1.5" />
+                Create resume
+              </Button>
+              <Button variant="secondary" onClick={() => setShowImportResumeModal(true)}>
+                <Upload className="w-4 h-4 mr-2" />
+                Import existing
+              </Button>
+              <Button variant="soft" onClick={() => navigate('/templates')}>
+                Browse templates
+              </Button>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Error Message */}
+      {error && (
+        <div className="mb-6 rounded-card bg-danger-soft border border-danger/20 px-4 py-3 text-[14px] text-danger">
+          {error}
+        </div>
+      )}
+
+      {/* All Resumes Section Header & Controls */}
+      {resumes.length > 0 && (
+        <>
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[18px] font-bold text-ink">
+                All resumes · {filteredAndSortedResumes.length}
+              </h2>
+
+              {/* Mobile Search Toggle */}
+              <button
+                type="button"
+                onClick={() => setShowMobileSearch((prev) => !prev)}
+                className="md:hidden text-[14px] font-semibold text-accent min-h-[40px] px-2 rounded-control hover:bg-accent-soft transition-colors"
+              >
+                {showMobileSearch ? 'Close' : 'Search'}
+              </button>
+            </div>
+
+            {/* Desktop Search, Sort & View Options */}
+            <div className={`${showMobileSearch ? 'flex' : 'hidden md:flex'} flex-col sm:flex-row items-stretch sm:items-center gap-2.5`}>
+              <div className="relative flex-1 sm:w-[230px]">
+                <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search resumes..."
+                  aria-label="Search resumes"
+                  className="w-full min-h-[42px] pl-10 pr-8 bg-surface border border-border-ui rounded-control text-[14px] text-ink placeholder-[#8A95AA] focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-ink-muted hover:text-ink"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  aria-label="Sort resumes"
+                  className="flex-1 sm:flex-none min-h-[42px] px-3.5 bg-surface border border-border-ui rounded-control text-[14px] font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent cursor-pointer"
                 >
-                    <MoreVertical className="w-4 h-4" />
-                </button>
-            )}
+                  <option value="recent">Recent first ↓</option>
+                  <option value="oldest">Oldest first ↑</option>
+                  <option value="title">Name A–Z</option>
+                </select>
 
-            {/* Dropdown Menu */}
-            {activeMenu === resume.id && !bulkSelectMode && (
-                <div className="absolute top-10 right-3 bg-white/90 backdrop-blur-xl rounded-xl shadow-2xl border border-white/50 py-1.5 z-30 min-w-[160px] animate-in fade-in zoom-in-95 duration-200 ring-1 ring-black/5">
-                    <button
-                        onClick={(e) => { e.stopPropagation(); onExport(resume); }}
-                        className="w-full text-left px-4 py-2 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 transition-colors"
-                    >
-                        <Download className="w-3.5 h-3.5" />
-                        Export
-                    </button>
-                    <button
-                        onClick={(e) => { e.stopPropagation(); onShare(resume.id); }}
-                        className="w-full text-left px-4 py-2 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 transition-colors"
-                    >
-                        <Share2 className="w-3.5 h-3.5" />
-                        Share
-                    </button>
-                    <button
-                        onClick={(e) => { e.stopPropagation(); onDuplicate(resume.id); }}
-                        className="w-full text-left px-4 py-2 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 transition-colors"
-                    >
-                        <Copy className="w-3.5 h-3.5" />
-                        Duplicate
-                    </button>
-                    <div className="h-px bg-gray-100/50 my-1" />
-                    <button
-                        onClick={(e) => { e.stopPropagation(); onDelete(resume.id); }}
-                        className="w-full text-left px-4 py-2 text-xs font-medium text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors"
-                    >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Delete
-                    </button>
+                {/* View options popover (Grid/List & Bulk Select) */}
+                <div className="relative" ref={viewOptionsRef}>
+                  <button
+                    type="button"
+                    onClick={() => setShowViewOptions((v) => !v)}
+                    aria-label="View options"
+                    aria-expanded={showViewOptions}
+                    className={`min-h-[42px] min-w-[42px] px-2.5 rounded-control border flex items-center justify-center transition-colors ${
+                      bulkSelectMode || showViewOptions
+                        ? 'bg-accent-soft text-accent border-accent-border'
+                        : 'bg-surface text-ink-subtle border-border-ui hover:border-border-ui-strong'
+                    }`}
+                    title="View & selection options"
+                  >
+                    <SlidersHorizontal className="w-4 h-4" />
+                  </button>
+
+                  {showViewOptions && (
+                    <div className="absolute right-0 mt-2 w-52 bg-surface border border-border-ui rounded-card shadow-lg py-1.5 z-30">
+                      <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                        Layout
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewMode('grid');
+                          setShowViewOptions(false);
+                        }}
+                        className={`w-full px-3.5 py-2 text-left text-[13px] font-medium flex items-center gap-2.5 ${
+                          viewMode === 'grid' ? 'text-accent bg-accent-soft/60' : 'text-ink hover:bg-canvas'
+                        }`}
+                      >
+                        <LayoutGrid className="w-4 h-4" />
+                        <span>Grid view</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewMode('list');
+                          setShowViewOptions(false);
+                        }}
+                        className={`w-full px-3.5 py-2 text-left text-[13px] font-medium flex items-center gap-2.5 ${
+                          viewMode === 'list' ? 'text-accent bg-accent-soft/60' : 'text-ink hover:bg-canvas'
+                        }`}
+                      >
+                        <List className="w-4 h-4" />
+                        <span>List view</span>
+                      </button>
+                      <div className="my-1.5 border-t border-border-ui" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBulkSelectMode((prev) => !prev);
+                          setSelectedResumes(new Set());
+                          setShowViewOptions(false);
+                        }}
+                        className={`w-full px-3.5 py-2 text-left text-[13px] font-medium flex items-center gap-2.5 ${
+                          bulkSelectMode ? 'text-accent bg-accent-soft/60' : 'text-ink hover:bg-canvas'
+                        }`}
+                      >
+                        <CheckSquare className="w-4 h-4" />
+                        <span>{bulkSelectMode ? 'Exit bulk select' : 'Select multiple'}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
-            )}
-
-            {/* Preview Section - Reduced Height / Smaller aspect */}
-            <div
-                onClick={() => !bulkSelectMode && onEdit(resume.id)}
-                className={`
-                    relative w-full aspect-[1/1.3] overflow-hidden rounded-t-2xl
-                    ${bulkSelectMode ? '' : 'cursor-pointer'}
-                `}
-            >
-                {/* Background base for thumbnail */}
-                <div className="absolute inset-0 bg-gray-100/50 transition-colors group-hover:bg-gray-100/30"></div>
-                
-                {/* Thumbnail Wrapper with nicer padding/positioning */}
-                <div className="absolute inset-2 sm:inset-4 shadow-lg rounded-sm overflow-hidden bg-white transform transition-transform duration-500 will-change-transform group-hover:scale-[1.03] group-hover:-translate-y-1">
-                    <TemplateThumbnail
-                        templateType={getTemplateType(resume.templateId)}
-                        className="w-full h-full object-cover"
-                    />
-                     {/* Inner glass sheen over the resume preview */}
-                    <div className="absolute inset-0 bg-gradient-to-tr from-blue-500/0 via-white/0 to-white/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-                </div>
-
-                {/* Bottom fading gradient for smooth transition to footer */}
-                <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-white/60 to-transparent pointer-events-none" />
+              </div>
             </div>
+          </div>
 
-            {/* Content Section - Compact Footer */}
-            <div
-                onClick={() => !bulkSelectMode && onEdit(resume.id)}
-                className={`
-                    px-2.5 sm:px-4 pb-2.5 sm:pb-4 pt-1 sm:pt-2 flex flex-col gap-0.5 sm:gap-1
-                    ${bulkSelectMode ? '' : 'cursor-pointer'}
-                `}
-            >
-                <div className="flex items-start justify-between gap-1 sm:gap-2">
-                    <h3 className="text-[12px] sm:text-sm font-semibold text-gray-800 truncate leading-tight group-hover:text-blue-600 transition-colors" title={resume.title}>
-                        {resume.title}
-                    </h3>
-                </div>
-                
-                <div className="flex items-center justify-between mt-0.5 sm:mt-1">
-                     <span className="text-[8px] sm:text-[10px] font-medium uppercase tracking-wider text-gray-400 bg-gray-100/80 px-1 sm:px-1.5 py-0.5 rounded border border-gray-100/50">
-                        {getTemplateType(resume.templateId)}
-                    </span>
-                    <span className="text-[8px] sm:text-[10px] text-gray-400 tabular-nums">
-                        {new Date(resume.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                    </span>
-                </div>
+          {/* Bulk Actions Bar */}
+          {bulkSelectMode && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-5 bg-accent-soft border border-accent-border/40 rounded-card">
+              <div className="flex items-center gap-3">
+                <Button variant="secondary" size="sm" onClick={handleSelectAll}>
+                  {selectedResumes.size === filteredAndSortedResumes.length ? 'Deselect all' : 'Select all'}
+                </Button>
+                <span className="text-[13px] font-medium text-ink">
+                  {selectedResumes.size} of {filteredAndSortedResumes.length} selected
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={handleBulkExport}
+                  disabled={selectedResumes.size === 0}
+                >
+                  <Download className="w-4 h-4 mr-1.5" />
+                  Export selected
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setBulkSelectMode(false);
+                    setSelectedResumes(new Set());
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
             </div>
+          )}
+        </>
+      )}
+
+      {/* Loading Skeletons */}
+      {isLoading && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="bg-surface border border-border-ui rounded-card p-3 animate-pulse"
+            >
+              <div className="h-64 rounded-control bg-canvas mb-4" />
+              <div className="h-5 w-40 bg-canvas rounded mb-2" />
+              <div className="h-4 w-28 bg-canvas rounded" />
+            </div>
+          ))}
         </div>
-    );
-};
+      )}
 
-// Resume List Item Component
-interface ResumeListItemProps {
-    resume: ResumeResponse;
-    onEdit: (id: string) => void;
-    onDuplicate: (id: string) => void;
-    onDelete: (id: string) => void;
-    onShare: (id: string) => void;
-    onExport: (resume: ResumeResponse) => void;
-    activeMenu: string | null;
-    setActiveMenu: (id: string | null) => void;
-    bulkSelectMode: boolean;
-    isSelected: boolean;
-    onToggleSelect: (id: string) => void;
-}
+      {/* Zero-Search Match State */}
+      {!isLoading && resumes.length > 0 && filteredAndSortedResumes.length === 0 && (
+        <div className="bg-surface border border-border-ui rounded-card py-12 px-6 text-center">
+          <p className="text-[16px] font-semibold text-ink">
+            No resumes match &ldquo;{searchQuery}&rdquo;
+          </p>
+          <p className="text-[14px] text-ink-muted mt-1 mb-5">
+            Try another title or template name, or clear your search filter.
+          </p>
+          <Button variant="soft" onClick={() => setSearchQuery('')}>
+            Clear search
+          </Button>
+        </div>
+      )}
 
-const ResumeListItem: React.FC<ResumeListItemProps> = ({
-    resume,
-    onEdit,
-    onDuplicate,
-    onDelete,
-    onShare,
-    onExport,
-    activeMenu,
-    setActiveMenu,
-    bulkSelectMode,
-    isSelected,
-    onToggleSelect,
-}) => {
-    return (
-        <li className={`px-4 sm:px-6 py-4 hover:bg-gray-50 transition-colors ${bulkSelectMode && isSelected ? 'bg-blue-50' : ''
-            }`}>
-            <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
-                    {bulkSelectMode && (
-                        <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => onToggleSelect(resume.id)}
-                            className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500"
-                        />
-                    )}
-                    <div
-                        className={`flex items-center gap-3 sm:gap-4 flex-1 min-w-0 ${bulkSelectMode ? '' : 'cursor-pointer'}`}
-                        onClick={() => !bulkSelectMode && onEdit(resume.id)}
+      {/* Resumes Grid (Desktop 3-col) & Mobile List Rows */}
+      {!isLoading && filteredAndSortedResumes.length > 0 && (
+        <>
+          {/* Mobile Compact List (matches Mobile-Dashboard.svg) */}
+          <div className={`${viewMode === 'list' ? 'block' : 'md:hidden'} space-y-3`}>
+            {filteredAndSortedResumes.map((resume) => {
+              const isSelected = selectedResumes.has(resume.id);
+              return (
+                <div
+                  key={resume.id}
+                  onClick={() =>
+                    bulkSelectMode
+                      ? handleToggleSelect(resume.id)
+                      : navigate(`/editor/${resume.id}`)
+                  }
+                  className={`relative bg-surface border rounded-card p-3.5 flex items-center gap-3.5 cursor-pointer transition-colors ${
+                    isSelected
+                      ? 'border-accent ring-1 ring-accent bg-accent-soft/20'
+                      : 'border-border-ui hover:border-border-ui-strong'
+                  }`}
+                >
+                  {bulkSelectMode && (
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => handleToggleSelect(resume.id)}
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`Select ${resume.title}`}
+                      className="w-4 h-4 rounded border-border-ui-strong text-accent focus:ring-accent"
+                    />
+                  )}
+
+                  <LiveResumeThumbnail
+                    backendResume={resume}
+                    variant="compact"
+                    className="w-[54px] h-[72px]"
+                  />
+
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-[16px] font-bold text-ink truncate">
+                      {resume.title}
+                    </h3>
+                    <p className="text-[13px] text-ink-muted mt-0.5 flex items-center gap-1.5 flex-wrap">
+                      <span>{formatRelativeDate(resume.updatedAt || resume.createdAt)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="hidden sm:inline">{getTemplateLabel(resume.templateId)}</span>
+                      <span className="sm:hidden font-semibold text-accent">Edit →</span>
+                    </p>
+                  </div>
+
+                  <div className="hidden sm:flex items-center gap-2">
+                    <Button
+                      variant="soft"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/editor/${resume.id}`);
+                      }}
                     >
-                        <div className="flex-shrink-0 w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center text-blue-600">
-                             <FileText className="w-5 h-5" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <h3 className="text-sm sm:text-base font-medium text-gray-900 truncate">{resume.title}</h3>
-                            <div className="flex items-center gap-2 mt-0.5">
-                                <span className="text-xs text-gray-500">
-                                    {new Date(resume.updatedAt).toLocaleDateString()}
-                                </span>
-                                <span className="hidden sm:inline-block w-1 h-1 bg-gray-300 rounded-full"></span>
-                                <span className="hidden sm:inline-block text-xs text-gray-400 capitalize">
-                                    {resume.templateId}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                {/* Desktop Actions */}
-                {!bulkSelectMode && (
-                    <div className="hidden sm:flex items-center gap-2">
-                        <Button variant="ghost" size="sm" onClick={() => onExport(resume)} title="Export">
-                            <Download className="w-4 h-4 text-gray-500" />
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => onShare(resume.id)} title="Share">
-                            <Share2 className="w-4 h-4 text-gray-500" />
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => onDuplicate(resume.id)} title="Duplicate">
-                            <Copy className="w-4 h-4 text-gray-500" />
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => onDelete(resume.id)} title="Delete">
-                            <Trash2 className="w-4 h-4 text-red-500" />
-                        </Button>
-                    </div>
-                )}
+                      Edit
+                    </Button>
+                  </div>
 
-                {/* Mobile Menu Action */}
-                {!bulkSelectMode && (
-                    <div className="relative sm:hidden">
+                  {!bulkSelectMode && (
+                    <div className="relative" data-resume-menu>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveMenu(activeMenu === resume.id ? null : resume.id);
+                        }}
+                        aria-label={`More actions for ${resume.title}`}
+                        className="w-10 h-10 rounded-control flex items-center justify-center text-ink-subtle hover:bg-canvas transition-colors"
+                      >
+                        <MoreHorizontal className="w-5 h-5" />
+                      </button>
+
+                      {activeMenu === resume.id && (
+                        <ResumeActionMenu
+                          resume={resume}
+                          onExport={() => handleExportResume(resume)}
+                          onShare={() => {
+                            setActiveMenu(null);
+                            navigate(`/share/${resume.id}`);
+                          }}
+                          onVersions={() => {
+                            setActiveMenu(null);
+                            navigate(`/versions/${resume.id}`);
+                          }}
+                          onDuplicate={() => handleDuplicateResume(resume.id)}
+                          onDelete={() => {
+                            setActiveMenu(null);
+                            setResumeToDelete(resume);
+                          }}
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop 3-Column Visual Card Grid (matches Web-Dashboard.svg) */}
+          {viewMode === 'grid' && (
+            <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredAndSortedResumes.map((resume, idx) => {
+                const isSelected = selectedResumes.has(resume.id);
+                const tint = getTemplateBackdropColor(resume.templateId || 'professional', idx);
+
+                return (
+                  <article
+                    key={resume.id}
+                    onClick={() =>
+                      bulkSelectMode
+                        ? handleToggleSelect(resume.id)
+                        : navigate(`/editor/${resume.id}`)
+                    }
+                    className={`group relative bg-surface border rounded-card p-3 flex flex-col cursor-pointer transition-all duration-150 ${
+                      isSelected
+                        ? 'border-accent ring-2 ring-accent/25'
+                        : 'border-border-ui hover:border-border-ui-strong hover:shadow-[0_6px_24px_rgba(24,33,57,0.06)]'
+                    }`}
+                  >
+                    {bulkSelectMode && (
+                      <div className="absolute top-5 left-5 z-20">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => handleToggleSelect(resume.id)}
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Select ${resume.title}`}
+                          className="w-5 h-5 rounded border-border-ui-strong text-accent focus:ring-accent bg-surface cursor-pointer"
+                        />
+                      </div>
+                    )}
+
+                    {/* Real rendered live thumbnail inside pastel frame */}
+                    <LiveResumeThumbnail
+                      backendResume={resume}
+                      backdropColor={tint}
+                      className="w-full h-[270px]"
+                    />
+
+                    {/* Card Footer */}
+                    <div className="flex items-center justify-between gap-3 pt-4 pb-1 px-2">
+                      <div className="min-w-0">
+                        <h3 className="text-[17px] font-bold text-ink truncate">
+                          {resume.title}
+                        </h3>
+                        <p className="text-[13px] text-ink-muted mt-0.5 truncate">
+                          {formatRelativeDate(resume.updatedAt || resume.createdAt)} ·{' '}
+                          {getTemplateLabel(resume.templateId)}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
                         <button
-                            onClick={(e) => {
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/editor/${resume.id}`);
+                          }}
+                          className="px-4 min-h-[38px] rounded-control bg-accent-soft text-accent text-[13px] font-semibold hover:bg-[#E2DCFF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                        >
+                          Edit
+                        </button>
+
+                        {!bulkSelectMode && (
+                          <div className="relative" data-resume-menu>
+                            <button
+                              type="button"
+                              onClick={(e) => {
                                 e.stopPropagation();
                                 setActiveMenu(activeMenu === resume.id ? null : resume.id);
-                            }}
-                            className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100"
-                        >
-                            <MoreVertical className="w-5 h-5" />
-                        </button>
-                        
-                        {/* Mobile Dropdown */}
-                        {activeMenu === resume.id && (
-                            <div className="absolute top-10 right-0 bg-white shadow-xl ring-1 ring-black/5 rounded-lg w-48 py-1 z-50">
-                                <button
-                                    onClick={(e) => { e.stopPropagation(); onExport(resume); }}
-                                    className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3"
-                                >
-                                    <Download className="w-4 h-4" />
-                                    Export PDF
-                                </button>
-                                <button
-                                    onClick={(e) => { e.stopPropagation(); onShare(resume.id); }}
-                                    className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3"
-                                >
-                                    <Share2 className="w-4 h-4" />
-                                    Share Link
-                                </button>
-                                <button
-                                    onClick={(e) => { e.stopPropagation(); onDuplicate(resume.id); }}
-                                    className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3"
-                                >
-                                    <Copy className="w-4 h-4" />
-                                    Duplicate
-                                </button>
-                                <button
-                                    onClick={(e) => { e.stopPropagation(); onDelete(resume.id); }}
-                                    className="w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50 flex items-center gap-3"
-                                >
-                                    <Trash2 className="w-4 h-4" />
-                                    Delete Resume
-                                </button>
-                            </div>
+                              }}
+                              aria-label={`More actions for ${resume.title}`}
+                              className="w-9 h-9 rounded-control flex items-center justify-center text-ink-subtle hover:bg-canvas transition-colors"
+                            >
+                              <MoreHorizontal className="w-4 h-4" />
+                            </button>
+
+                            {activeMenu === resume.id && (
+                              <ResumeActionMenu
+                                resume={resume}
+                                onExport={() => handleExportResume(resume)}
+                                onShare={() => {
+                                  setActiveMenu(null);
+                                  navigate(`/share/${resume.id}`);
+                                }}
+                                onVersions={() => {
+                                  setActiveMenu(null);
+                                  navigate(`/versions/${resume.id}`);
+                                }}
+                                onDuplicate={() => handleDuplicateResume(resume.id)}
+                                onDelete={() => {
+                                  setActiveMenu(null);
+                                  setResumeToDelete(resume);
+                                }}
+                              />
+                            )}
+                          </div>
                         )}
+                      </div>
                     </div>
-                )}
+                  </article>
+                );
+              })}
             </div>
-        </li>
-    );
+          )}
+        </>
+      )}
+
+      {/* New Resume Role-Based Naming Modal */}
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        title="New resume"
+        size="sm"
+      >
+        <form onSubmit={handleConfirmCreate} className="space-y-4">
+          <Input
+            label="Resume title"
+            value={newResumeTitle}
+            onChange={(e) => setNewResumeTitle(e.target.value)}
+            placeholder="e.g., Backend Engineer"
+            helperText="Name resumes by target role so they stay easy to tell apart."
+            autoFocus
+            required
+          />
+
+          <div className="flex flex-wrap gap-1.5">
+            {ROLE_SUGGESTIONS.slice(0, 4).map((role) => (
+              <button
+                key={role}
+                type="button"
+                onClick={() => setNewResumeTitle(role)}
+                className="px-2.5 py-1 rounded-control text-[12px] font-medium bg-canvas border border-border-ui text-ink-muted hover:text-ink hover:border-border-ui-strong transition-colors"
+              >
+                {role}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex justify-end gap-2.5 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setShowCreateModal(false)}
+              disabled={isCreating}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={isCreating}>
+              Create resume
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Delete Resume Confirmation Modal */}
+      <Modal
+        isOpen={!!resumeToDelete}
+        onClose={() => setResumeToDelete(null)}
+        title="Delete resume"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-[14px] text-ink-muted leading-relaxed">
+            Are you sure you want to permanently delete{' '}
+            <span className="font-semibold text-ink">{resumeToDelete?.title}</span>? This cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <Button
+              variant="secondary"
+              onClick={() => setResumeToDelete(null)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={handleConfirmDelete} loading={isDeleting}>
+              Delete resume
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Verification Required Modal */}
+      <Modal
+        isOpen={showVerificationModal && !!user}
+        onClose={() => setShowVerificationModal(false)}
+        title="Verify your email to export"
+        size="sm"
+      >
+        {user && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-control bg-accent-soft text-accent flex items-center justify-center flex-shrink-0">
+                <Lock className="w-5 h-5" />
+              </div>
+              <p className="text-[14px] text-ink-muted leading-relaxed">
+                Please verify your email address before exporting resumes.
+              </p>
+            </div>
+            <EmailVerificationBanner email={user.email} className="rounded-control" />
+            <div className="flex justify-end">
+              <Button variant="secondary" onClick={() => setShowVerificationModal(false)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Export / Bulk Export Modal */}
+      <ImportExportModal
+        isOpen={showImportExportModal}
+        onClose={() => {
+          setShowImportExportModal(false);
+          setSelectedResume(null);
+        }}
+        resume={selectedResume || undefined}
+        resumes={
+          selectedResumes.size > 0
+            ? filteredAndSortedResumes.filter((r) => selectedResumes.has(r.id))
+            : []
+        }
+        mode={selectedResumes.size > 0 ? 'bulk' : 'single'}
+        onImportSuccess={handleImportSuccess}
+      />
+
+      {/* Resume Import Wizard Modal */}
+      <ImportResumeModal
+        isOpen={showImportResumeModal}
+        onClose={() => setShowImportResumeModal(false)}
+        onImportSuccess={handleImportSuccess}
+      />
+    </AppShell>
+  );
 };
+
+interface ResumeActionMenuProps {
+  resume: ResumeResponse;
+  onExport: () => void;
+  onShare: () => void;
+  onVersions: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}
+
+const ResumeActionMenu: React.FC<ResumeActionMenuProps> = ({
+  onExport,
+  onShare,
+  onVersions,
+  onDuplicate,
+  onDelete,
+}) => (
+  <div
+    className="absolute right-0 bottom-full mb-1.5 w-48 bg-surface border border-border-ui rounded-card shadow-lg py-1.5 z-40"
+    onClick={(e) => e.stopPropagation()}
+  >
+    <button
+      type="button"
+      onClick={onDuplicate}
+      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+    >
+      <Copy className="w-4 h-4 text-ink-muted" />
+      <span>Duplicate</span>
+    </button>
+    <button
+      type="button"
+      onClick={onShare}
+      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+    >
+      <Share2 className="w-4 h-4 text-ink-muted" />
+      <span>Share link</span>
+    </button>
+    <button
+      type="button"
+      onClick={onVersions}
+      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+    >
+      <History className="w-4 h-4 text-ink-muted" />
+      <span>Version history</span>
+    </button>
+    <button
+      type="button"
+      onClick={onExport}
+      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+    >
+      <Download className="w-4 h-4 text-ink-muted" />
+      <span>Export JSON</span>
+    </button>
+    <div className="my-1 border-t border-border-ui" />
+    <button
+      type="button"
+      onClick={onDelete}
+      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger-soft flex items-center gap-2.5"
+    >
+      <Trash2 className="w-4 h-4" />
+      <span>Delete</span>
+    </button>
+  </div>
+);
