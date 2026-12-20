@@ -237,11 +237,12 @@ export const DashboardPage: React.FC = () => {
 
   const handleImportSuccess = (importedResume: ResumeResponse) => {
     listResumes().catch(() => {});
+    if (importedResume?.id) {
+      navigate(`/editor/${importedResume.id}?tab=edit`);
+      return;
+    }
     setShowImportExportModal(false);
     setShowImportResumeModal(false);
-    if (importedResume?.id) {
-      navigate(`/editor/${importedResume.id}`);
-    }
   };
 
   return (
