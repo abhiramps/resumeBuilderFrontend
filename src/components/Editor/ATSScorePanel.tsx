@@ -100,14 +100,26 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
 
       {/* Summary Banner */}
       <div
-        className={`rounded-card px-5 py-5 ${
-          allPassed ? 'bg-success-soft' : 'bg-success-soft'
+        className={`rounded-card px-5 py-5 border ${
+          allPassed
+            ? 'bg-success-soft border-success/15'
+            : 'bg-warning-soft border-warning/20'
         }`}
       >
-        <p className="text-[22px] font-bold text-success tracking-tight">
+        <p
+          className={`text-[22px] font-bold tracking-tight ${
+            allPassed ? 'text-success' : 'text-warning'
+          }`}
+        >
           {summaryHeadline}
         </p>
-        <p className="text-[14px] text-success/90 mt-1">{summarySubtitle}</p>
+        <p
+          className={`text-[14px] mt-1 ${
+            allPassed ? 'text-success/90' : 'text-warning/90'
+          }`}
+        >
+          {summarySubtitle}
+        </p>
       </div>
 
       {/* Contact Details Group */}

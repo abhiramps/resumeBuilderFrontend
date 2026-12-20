@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
-import { Button, Input, Select, Textarea } from "../UI";
+import { Button, Input, Select, Textarea, Modal } from "../UI";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { Project } from "../../types/resume.types";
@@ -127,25 +127,26 @@ const TechStackManager: React.FC<TechStackManagerProps> = ({
 
     return (
         <div className="space-y-2">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-1">
-                <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Tech Stack</h5>
-                <span className="text-xs text-gray-500">
+            <div className="flex items-center justify-between border-b border-border-ui pb-1.5">
+                <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">Tech Stack</h5>
+                <span className="text-xs text-ink-muted">
                     {techStack.length}/{maxTags} technologies
                 </span>
             </div>
 
             {/* Tech Stack Tags */}
-            <div className="flex flex-wrap gap-1.5 p-2 border border-gray-300 rounded-md min-h-[36px] bg-white">
+            <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-2 border border-border-ui-strong rounded-control min-h-[40px] bg-surface focus-within:ring-2 focus-within:ring-accent/25 focus-within:border-accent transition-colors">
                 {techStack.map((tech, index) => (
                     <span
                         key={index}
-                        className="inline-flex items-center px-1.5 py-0.5 rounded text-xs bg-blue-100 text-blue-800"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-control text-xs font-medium bg-accent-soft text-accent border border-accent-border/40"
                     >
                         {tech}
                         <button
                             type="button"
                             onClick={() => removeTech(index)}
-                            className="ml-1 text-blue-600 hover:text-blue-800"
+                            aria-label={`Remove ${tech}`}
+                            className="ml-0.5 text-accent/70 hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded"
                         >
                             ×
                         </button>
@@ -170,7 +171,7 @@ const TechStackManager: React.FC<TechStackManagerProps> = ({
                             setTimeout(() => setShowSuggestions(false), 200);
                         }}
                         placeholder={techStack.length === 0 ? "Add technologies (e.g., React, Node.js)" : "Add more..."}
-                        className="flex-1 min-w-[100px] outline-none bg-transparent text-xs"
+                        className="flex-1 min-w-[100px] outline-none bg-transparent text-xs text-ink placeholder:text-ink-muted"
                     />
                 )}
             </div>
@@ -178,13 +179,13 @@ const TechStackManager: React.FC<TechStackManagerProps> = ({
             {/* Suggestions Dropdown */}
             {showSuggestions && suggestions.length > 0 && (
                 <div className="relative">
-                    <div className="absolute top-0 left-0 right-0 bg-white border border-gray-300 rounded-md shadow-lg z-10 max-h-48 overflow-y-auto">
+                    <div className="absolute top-0 left-0 right-0 bg-surface border border-border-ui rounded-card shadow-lg z-20 max-h-48 overflow-y-auto py-1">
                         {suggestions.map((suggestion, index) => (
                             <button
                                 key={index}
                                 type="button"
                                 onClick={() => addTech(suggestion)}
-                                className="w-full text-left px-3 py-2 text-sm hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
+                                className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-canvas focus:bg-canvas focus:outline-none transition-colors"
                             >
                                 {suggestion}
                             </button>
@@ -194,27 +195,27 @@ const TechStackManager: React.FC<TechStackManagerProps> = ({
             )}
 
             {/* Tech Stack Categories for Reference */}
-            <div className="text-xs text-gray-500">
+            <div className="text-xs text-ink-muted">
                 <details className="cursor-pointer">
-                    <summary className="hover:text-gray-700">Browse by category</summary>
-                    <div className="mt-2 space-y-2">
+                    <summary className="hover:text-ink font-medium transition-colors">Browse by category</summary>
+                    <div className="mt-2 space-y-2.5 p-3 rounded-card bg-canvas border border-border-ui">
                         {Object.entries(TECH_STACK_SUGGESTIONS).map(([category, techs]) => (
                             <div key={category}>
-                                <span className="font-medium capitalize">{category}:</span>
-                                <div className="flex flex-wrap gap-1 mt-1">
+                                <span className="font-semibold text-ink-subtle capitalize">{category}:</span>
+                                <div className="flex flex-wrap gap-1.5 mt-1">
                                     {techs.slice(0, 8).map((tech) => (
                                         <button
                                             key={tech}
                                             type="button"
                                             onClick={() => addTech(tech)}
                                             disabled={techStack.includes(tech) || techStack.length >= maxTags}
-                                            className="px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            className="px-2 py-1 text-xs font-medium bg-surface text-ink-subtle border border-border-ui rounded-control hover:bg-accent-soft hover:text-accent hover:border-accent-border/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                         >
                                             {tech}
                                         </button>
                                     ))}
                                     {techs.length > 8 && (
-                                        <span className="text-gray-400 text-xs">+{techs.length - 8} more</span>
+                                        <span className="text-ink-muted text-xs self-center">+{techs.length - 8} more</span>
                                     )}
                                 </div>
                             </div>
@@ -224,13 +225,13 @@ const TechStackManager: React.FC<TechStackManagerProps> = ({
             </div>
 
             {techStack.length === 0 && (
-                <p className="text-xs text-gray-500 text-center py-1.5">
+                <p className="text-xs text-ink-muted text-center py-1.5">
                     No technologies added yet. Start typing to add technologies.
                 </p>
             )}
 
             {techStack.length >= maxTags && (
-                <p className="text-xs text-orange-600">
+                <p className="text-xs text-warning font-medium">
                     Maximum {maxTags} technologies reached. Remove some to add more.
                 </p>
             )}
@@ -288,13 +289,13 @@ const BulletPointManager: React.FC<BulletPointManagerProps> = ({
 
     return (
         <div className="space-y-2">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-1">
-                <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Key Achievements</h5>
+            <div className="flex items-center justify-between border-b border-border-ui pb-1.5">
+                <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">Key Achievements</h5>
                 <button
                     type="button"
                     onClick={addBulletPoint}
                     disabled={bulletPoints.length >= maxPoints}
-                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-accent bg-accent-soft hover:bg-accent/15 rounded-control transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -310,8 +311,9 @@ const BulletPointManager: React.FC<BulletPointManagerProps> = ({
                             type="button"
                             onClick={() => moveBulletPoint(index, "up")}
                             disabled={index === 0}
-                            className="p-0.5 text-gray-400 hover:text-gray-600 disabled:opacity-30"
+                            className="p-0.5 text-ink-muted hover:text-ink hover:bg-canvas rounded disabled:opacity-30 transition-colors"
                             title="Move up"
+                            aria-label="Move bullet point up"
                         >
                             <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
@@ -321,8 +323,9 @@ const BulletPointManager: React.FC<BulletPointManagerProps> = ({
                             type="button"
                             onClick={() => moveBulletPoint(index, "down")}
                             disabled={index === bulletPoints.length - 1}
-                            className="p-0.5 text-gray-400 hover:text-gray-600 disabled:opacity-30"
+                            className="p-0.5 text-ink-muted hover:text-ink hover:bg-canvas rounded disabled:opacity-30 transition-colors"
                             title="Move down"
+                            aria-label="Move bullet point down"
                         >
                             <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -345,8 +348,9 @@ const BulletPointManager: React.FC<BulletPointManagerProps> = ({
                     <button
                         type="button"
                         onClick={() => removeBulletPoint(index)}
-                        className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded mt-1"
+                        className="p-1.5 text-danger hover:bg-danger-soft rounded-control mt-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         title="Remove bullet point"
+                        aria-label="Remove bullet point"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -356,13 +360,13 @@ const BulletPointManager: React.FC<BulletPointManagerProps> = ({
             ))}
 
             {bulletPoints.length === 0 && (
-                <div className="text-center py-3 text-gray-500 text-xs border-2 border-dashed border-gray-200 rounded-lg">
+                <div className="text-center py-4 px-3 text-ink-muted text-xs bg-canvas border border-dashed border-border-ui-strong rounded-card">
                     No achievements added yet. Click "Add Point" to add bullet points.
                 </div>
             )}
 
             {bulletPoints.length >= maxPoints && (
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-ink-muted">
                     Maximum {maxPoints} bullet points reached.
                 </p>
             )}
@@ -415,14 +419,7 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
         setEndYear(eYear);
     }, [project]);
 
-    // Cleanup on unmount
-    useEffect(() => {
-        return () => {
-            if (debounceTimerRef.current) {
-                clearTimeout(debounceTimerRef.current);
-            }
-        };
-    }, []);
+    const flushPendingUpdatesRef = useRef<() => void>(() => {});
 
     const flushPendingUpdates = useCallback(() => {
         if (debounceTimerRef.current) {
@@ -435,6 +432,15 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
             onUpdate(project.id, updates);
         }
     }, [project.id, onUpdate]);
+
+    flushPendingUpdatesRef.current = flushPendingUpdates;
+
+    // Flush pending edits on unmount so navigating sections never loses changes
+    useEffect(() => {
+        return () => {
+            flushPendingUpdatesRef.current();
+        };
+    }, []);
 
     const handleFieldUpdate = (field: keyof Project, value: any) => {
         // Update local state immediately for instant UI feedback
@@ -530,20 +536,20 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
     };
 
     return (
-        <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
+        <div className="bg-surface border border-border-ui rounded-card p-4 space-y-3">
             {/* Entry Header */}
             <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start space-x-2 flex-1 min-w-0">
-                    <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                    <div className="w-9 h-9 bg-accent-soft text-accent rounded-control flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                         </svg>
                     </div>
                     <div className="flex-1 min-w-0">
-                        <h4 className="text-xs font-bold text-gray-800 truncate">
+                        <h4 className="text-[14px] font-semibold text-ink truncate">
                             {project.name || "New Project"}
                         </h4>
-                        <p className="text-xs text-gray-500 truncate">
+                        <p className="text-xs text-ink-muted truncate">
                             {(project.techStack || []).length > 0 && (
                                 <>
                                     {(project.techStack || []).slice(0, 3).join(", ")}
@@ -559,8 +565,9 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                     <button
                         type="button"
                         onClick={() => onMoveUp(project.id)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         title="Move up"
+                        aria-label="Move project up"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
@@ -569,8 +576,9 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                     <button
                         type="button"
                         onClick={() => onMoveDown(project.id)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         title="Move down"
+                        aria-label="Move project down"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -586,15 +594,20 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                             }
                             onToggleEdit(project.id);
                         }}
-                        className="px-2 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
+                        className={`px-2.5 py-1.5 text-xs font-semibold rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                            isEditing
+                                ? "bg-accent text-white hover:bg-accent-hover"
+                                : "bg-accent-soft text-accent hover:bg-accent/15"
+                        }`}
                     >
                         {isEditing ? "Save" : "Edit"}
                     </button>
                     <button
                         type="button"
                         onClick={() => onDuplicate(project.id)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         title="Duplicate project"
+                        aria-label="Duplicate project"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -603,8 +616,9 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                     <button
                         type="button"
                         onClick={() => setShowDeleteConfirm(true)}
-                        className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded"
+                        className="p-1.5 text-danger hover:bg-danger-soft rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         title="Delete project"
+                        aria-label="Delete project"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -617,22 +631,22 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
             {isEditing && (
                 <div className="flex flex-wrap gap-1.5">
                     {hasValidationErrors(validationErrors) ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-danger-soft text-danger">
                             ⚠ Validation Issues
                         </span>
                     ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-soft text-success">
                             ✓ Valid
                         </span>
                     )}
                     {(() => {
                         const atsCheck = checkATSCompliance(project);
                         return atsCheck.isCompliant ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent">
                                 ✓ ATS-Friendly
                             </span>
                         ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-soft text-warning">
                                 ⚠ ATS Issues
                             </span>
                         );
@@ -641,34 +655,34 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
             )}
 
             {/* Delete Confirmation Modal */}
-            {showDeleteConfirm && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Project</h3>
-                        <p className="text-gray-600 mb-4">
-                            Are you sure you want to delete this project? This action cannot be undone.
-                        </p>
-                        <div className="flex justify-end space-x-3">
-                            <Button
-                                variant="secondary"
-                                onClick={() => setShowDeleteConfirm(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                variant="danger"
-                                onClick={handleDeleteConfirm}
-                            >
-                                Delete
-                            </Button>
-                        </div>
-                    </div>
+            <Modal
+                isOpen={showDeleteConfirm}
+                onClose={() => setShowDeleteConfirm(false)}
+                title="Delete Project"
+                size="sm"
+            >
+                <p className="text-[14px] text-ink-muted mb-5">
+                    Are you sure you want to delete this project? This action cannot be undone.
+                </p>
+                <div className="flex justify-end gap-3">
+                    <Button
+                        variant="secondary"
+                        onClick={() => setShowDeleteConfirm(false)}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        variant="danger"
+                        onClick={handleDeleteConfirm}
+                    >
+                        Delete
+                    </Button>
                 </div>
-            )}
+            </Modal>
 
             {/* Entry Form */}
             {isEditing && (
-                <div className="space-y-3 border-t border-gray-200 pt-3">
+                <div className="space-y-4 border-t border-border-ui pt-4">
                     {/* Basic Information */}
                     <div className="space-y-3">
                         <Input
@@ -700,7 +714,7 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                         onUpdate={(techStack) => handleFieldUpdate("techStack", techStack)}
                     />
                     {validationErrors.techStack && (
-                        <p className="text-xs text-red-600">{validationErrors.techStack}</p>
+                        <p className="text-xs text-danger">{validationErrors.techStack}</p>
                     )}
 
                     {/* Achievements */}
@@ -734,13 +748,13 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                     </div>
 
                     {/* Date Range */}
-                    <div className="space-y-2">
-                        <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-1">Project Timeline (Optional)</h5>
+                    <div className="space-y-2.5">
+                        <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1.5">Project Timeline (Optional)</h5>
                         {validationErrors.dateRange && (
-                            <p className="text-xs text-red-600">{validationErrors.dateRange}</p>
+                            <p className="text-xs text-danger">{validationErrors.dateRange}</p>
                         )}
 
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-2 gap-2.5">
                             <Select
                                 label="Start Month"
                                 options={MONTH_OPTIONS}
@@ -780,14 +794,14 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                             )}
                         </div>
 
-                        <label className="flex items-center space-x-2">
+                        <label className="inline-flex items-center gap-2 text-[13px] text-ink-muted cursor-pointer select-none">
                             <input
                                 type="checkbox"
                                 checked={localProject.current}
                                 onChange={(e) => handleCurrentToggle(e.target.checked)}
-                                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                className="w-4 h-4 rounded border-border-ui-strong text-accent focus:ring-accent"
                             />
-                            <span className="text-xs text-gray-700">This is an ongoing project</span>
+                            <span>This is an ongoing project</span>
                         </label>
                     </div>
                 </div>
@@ -795,23 +809,23 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
 
             {/* Summary View (when not editing) */}
             {!isEditing && (
-                <div className="space-y-2 border-t border-gray-200 pt-3">
+                <div className="space-y-2.5 border-t border-border-ui pt-3">
                     {project.description && (
-                        <p className="text-xs text-gray-600 leading-relaxed">{project.description}</p>
+                        <p className="text-[13px] text-ink-muted leading-relaxed">{project.description}</p>
                     )}
 
                     {(project.achievements || []).length > 0 && (
                         <div>
-                            <h5 className="text-xs font-medium text-gray-700 mb-1.5">Key Achievements:</h5>
+                            <h5 className="text-xs font-semibold text-ink-subtle mb-1.5">Key Achievements:</h5>
                             <ul className="space-y-1">
                                 {(project.achievements || []).slice(0, 3).map((achievement, index) => (
-                                    <li key={index} className="text-xs text-gray-600 flex items-start">
-                                        <span className="text-blue-600 mr-1.5 flex-shrink-0">•</span>
+                                    <li key={index} className="text-xs text-ink-muted flex items-start">
+                                        <span className="text-accent mr-1.5 flex-shrink-0">•</span>
                                         <span className="leading-relaxed">{achievement}</span>
                                     </li>
                                 ))}
                                 {(project.achievements || []).length > 3 && (
-                                    <li className="text-xs text-gray-500 italic ml-3">
+                                    <li className="text-xs text-ink-muted italic ml-3">
                                         +{(project.achievements || []).length - 3} more achievements
                                     </li>
                                 )}
@@ -821,12 +835,12 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
 
                     {(project.techStack || []).length > 0 && (
                         <div>
-                            <h5 className="text-xs font-medium text-gray-700 mb-1.5">Technologies:</h5>
-                            <div className="flex flex-wrap gap-1">
+                            <h5 className="text-xs font-semibold text-ink-subtle mb-1.5">Technologies:</h5>
+                            <div className="flex flex-wrap gap-1.5">
                                 {(project.techStack || []).map((tech, index) => (
                                     <span
                                         key={index}
-                                        className="inline-flex items-center px-1.5 py-0.5 rounded text-xs bg-blue-100 text-blue-800"
+                                        className="inline-flex items-center px-2 py-0.5 rounded-control text-xs font-medium bg-accent-soft text-accent"
                                     >
                                         {tech}
                                     </span>
@@ -842,7 +856,7 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                                     href={project.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-blue-600 hover:text-blue-800 flex items-center"
+                                    className="text-accent hover:text-accent-hover hover:underline font-medium flex items-center"
                                 >
                                     <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
@@ -855,7 +869,7 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                                     href={project.githubUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-gray-600 hover:text-gray-800 flex items-center"
+                                    className="text-ink-subtle hover:text-ink hover:underline font-medium flex items-center"
                                 >
                                     <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 24 24">
                                         <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
@@ -866,7 +880,7 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                         </div>
                     )}
 
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-ink-muted">
                         {project.startDate && (
                             <>
                                 {new Date(project.startDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })}
@@ -1080,51 +1094,58 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
 
     return (
         <div className={className}>
-            <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                    <p className="text-xs text-gray-500">
+            <div className="space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                    <p className="text-[13px] font-medium text-ink-muted">
                         {projects.length} {projects.length === 1 ? "project" : "projects"}
                     </p>
-                    <button
+                    <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
                         onClick={addProject}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gray-700 hover:bg-gray-800 rounded-md transition-colors"
                     >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                         </svg>
                         Add Project
-                    </button>
+                    </Button>
                 </div>
 
                 {/* Project Entries */}
                 {projects.length === 0 ? (
-                    <div className="text-center py-8 text-gray-500 border-2 border-dashed border-gray-200 rounded-lg">
-                        <svg
-                            className="w-10 h-10 mx-auto mb-3 text-gray-300"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-                            />
-                        </svg>
-                        <h4 className="text-sm font-medium text-gray-900 mb-1">No projects added</h4>
-                        <p className="text-xs text-gray-500 mb-3">
-                            Add your projects to showcase your technical skills and experience.
-                        </p>
-                        <button
+                    <div className="rounded-card bg-canvas border border-border-ui p-6 text-center space-y-3">
+                        <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center mx-auto">
+                            <svg
+                                className="w-5 h-5"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+                                />
+                            </svg>
+                        </div>
+                        <div>
+                            <h4 className="text-[15px] font-semibold text-ink">No projects added yet</h4>
+                            <p className="text-[13px] text-ink-muted mt-1">
+                                Add your projects to showcase your technical skills and experience.
+                            </p>
+                        </div>
+                        <Button
+                            type="button"
+                            variant="primary"
                             onClick={addProject}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gray-700 hover:bg-gray-800 rounded-md transition-colors"
                         >
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                             </svg>
                             Add Your First Project
-                        </button>
+                        </Button>
                     </div>
                 ) : (
                     projects.map((project) => (

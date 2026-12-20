@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { ResumePreview } from "./ResumePreview";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { usePDFExportContext } from "../../contexts/PDFExportContext";
@@ -78,6 +78,8 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
 
   const [isAutoFit, setIsAutoFit] = useState(true);
   const [autoFitZoom, setAutoFitZoom] = useState(85);
+  const [hasMeasuredViewport, setHasMeasuredViewport] = useState(false);
+  const [enableZoomTransition, setEnableZoomTransition] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
   const pageCount = Math.max(1, paginatedResumes.length);
@@ -89,7 +91,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
 
   const computeAutoFit = useCallback(() => {
     const el = viewportRef.current;
-    if (!el) return;
+    if (!el || el.clientWidth === 0) return;
     const horizontalPadding = window.innerWidth < 640 ? 28 : 72;
     const availableWidth = Math.max(220, el.clientWidth - horizontalPadding);
     const rawPercent = Math.floor((availableWidth / A4_WIDTH_PX) * 100);
@@ -98,10 +100,15 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
     if (isAutoFit) {
       setZoom(clamped);
     }
+    setHasMeasuredViewport(true);
   }, [isAutoFit, setZoom]);
 
-  useEffect(() => {
+  // Measure initial auto-fit scale synchronously before paint to prevent a visible zoom bounce
+  useLayoutEffect(() => {
     computeAutoFit();
+  }, [computeAutoFit, isVisible]);
+
+  useEffect(() => {
     const el = viewportRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
 
@@ -111,6 +118,15 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
     observer.observe(el);
     return () => observer.disconnect();
   }, [computeAutoFit]);
+
+  // Enable smooth zoom transitions only after the first measured frame has painted
+  useEffect(() => {
+    if (!hasMeasuredViewport || enableZoomTransition) return;
+    const rafId = requestAnimationFrame(() => {
+      setEnableZoomTransition(true);
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [hasMeasuredViewport, enableZoomTransition]);
 
   const lastScrolledTargetRef = useRef<string | null>(null);
 
@@ -287,7 +303,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
     transform: `scale(${scale})`,
     transformOrigin: "top left",
     width: `${A4_WIDTH_PX}px`,
-    transition: "transform 0.15s ease-out",
+    transition: enableZoomTransition ? "transform 0.15s ease-out" : "none",
   };
 
   return (
@@ -335,6 +351,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
             {enableDirectEdit && showInlineDirectEditToggle && (
               <button
                 type="button"
+                data-tutorial="direct-edit"
                 onClick={toggleDirectEdit}
                 aria-pressed={directEditEnabled}
                 className={`lg:hidden px-3.5 min-h-[38px] rounded-control text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
@@ -407,7 +424,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
               >
                 <div
                   ref={previewRef}
-                  className="print-wrapper flex flex-col items-center print:block"
+                  className="print-wrapper animate-preview-reveal flex flex-col items-center print:block"
                   style={{ gap: `${PAGE_GAP_PX}px` }}
                 >
                   {paginatedResumes.map((pageResume, i) => (

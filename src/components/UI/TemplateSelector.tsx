@@ -77,7 +77,9 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
     [previewBaseResume, selectedTemplate, currentTemplate]
   );
 
-  const { paginatedResumes } = useResumePagination(candidateResume);
+  const { paginatedResumes } = useResumePagination(candidateResume, {
+    paused: !isOpen,
+  });
   const candidatePageCount = Math.max(1, paginatedResumes.length);
 
   const currentInfo = useMemo(

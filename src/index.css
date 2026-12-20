@@ -329,10 +329,14 @@
   }
 
   /* Resume templates - remove padding, let @page margins handle it */
+  .resume-preview,
   .professional-template,
   .classic-template,
   .modern-template,
-  .minimal-template {
+  .minimal-template,
+  .academic-template,
+  .professional-sample-1-template,
+  .dynamic-template {
     width: 100% !important; /* Full width - @page margins control spacing */
     max-width: 100% !important;
     min-height: auto !important;
@@ -511,8 +515,23 @@
   animation: editorEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Smooth opacity-only reveal for live preview paper (no vertical shift) */
+@keyframes previewReveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-preview-reveal {
+  animation: previewReveal 160ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-editor-enter {
+  .animate-editor-enter,
+  .animate-preview-reveal {
     animation: none !important;
   }
 }

@@ -18,6 +18,8 @@ import { createDefaultResume } from "../constants/defaultResume";
 import { useAutoSave } from "../hooks/useAutoSave";
 import { validateATS } from "../utils/atsValidator";
 import { useUndoRedo } from "../hooks/useUndoRedo";
+import { useOptionalResumeBackend } from "./ResumeBackendContext";
+import { frontendResumeToBackendContent } from "../utils/resumeConverter";
 
 // Initial state
 const initialState: Resume = createDefaultResume();
@@ -756,9 +758,15 @@ export const ResumeProvider: React.FC<ResumeProviderProps> = ({ children }) => {
   const [isLoading] = React.useState(false);
   const [error] = React.useState<string | null>(null);
 
-  // Undo/Redo functionality
+  const backendContext = useOptionalResumeBackend();
+
+  // Undo/Redo functionality — persist restored state to backend when active
   const { canUndo, canRedo, undo, redo } = useUndoRedo(resume, (newState) => {
     dispatch({ type: "SET_RESUME", payload: newState });
+    if (backendContext?.currentResume) {
+      const content = frontendResumeToBackendContent(newState);
+      Promise.resolve(backendContext.updateResume({ content })).catch(() => {});
+    }
   });
 
   // Auto-save hook

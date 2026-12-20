@@ -120,12 +120,17 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
       ROLE_SUGGESTIONS.find((role) => !existingLower.has(role.toLowerCase())) ||
       `Software Engineer ${existingTitles.length + 1}`;
 
+    const defaultUnlockedTemplate =
+      templates.find((t) => t.slug === 'professional' && !isTemplateLocked(t.requiredTier))?.slug ||
+      templates.find((t) => !isTemplateLocked(t.requiredTier))?.slug ||
+      'professional';
+
     setStep(0);
     setSubmitError(null);
     setIsSubmitting(false);
     setCreationPhase('idle');
     setResumeTitle(suggestedTitle);
-    setSelectedTemplate('professional');
+    setSelectedTemplate(defaultUnlockedTemplate);
 
     setFullName(user?.fullName?.trim() || '');
     setProfessionalTitle(suggestedTitle);
@@ -363,7 +368,7 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
               <button
                 type="button"
                 disabled={isSubmitting}
-                onClick={() => handleCreate({ skipPersonal: step === 0 })}
+                onClick={() => handleCreate({ skipPersonal: true })}
                 className="text-[12px] sm:text-[13px] font-semibold text-accent hover:underline px-2 sm:px-2.5 min-h-[40px] rounded-control whitespace-nowrap disabled:opacity-50"
               >
                 <span className="sm:hidden">Skip to editor</span>

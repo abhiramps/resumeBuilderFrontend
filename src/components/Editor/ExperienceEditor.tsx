@@ -106,6 +106,7 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
   );
   const [showEntryMenu, setShowEntryMenu] = useState(false);
   const lastEntryIdRef = useRef<string | null>(activeEntry?.id ?? null);
+  const isAchievementsFocusedRef = useRef(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -113,6 +114,16 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
     if (currentId !== lastEntryIdRef.current) {
       lastEntryIdRef.current = currentId;
       setAchievementsDraft(achievementsToMultiline(activeEntry?.achievements));
+      return;
+    }
+    if (!isAchievementsFocusedRef.current) {
+      const externalText = achievementsToMultiline(activeEntry?.achievements);
+      if (
+        JSON.stringify(multilineToAchievements(achievementsDraft)) !==
+        JSON.stringify(activeEntry?.achievements || [])
+      ) {
+        setAchievementsDraft(externalText);
+      }
     }
   }, [activeEntry?.id, activeEntry?.achievements]);
 
@@ -128,13 +139,17 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [showEntryMenu]);
 
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backendSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingBackendCommitRef = useRef<(() => void) | null>(null);
 
+  // Flush any pending backend save on unmount so navigating away never loses edits
   useEffect(() => {
     return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      if (backendSaveTimerRef.current) clearTimeout(backendSaveTimerRef.current);
+      if (backendSaveTimerRef.current) {
+        clearTimeout(backendSaveTimerRef.current);
+        backendSaveTimerRef.current = null;
+        pendingBackendCommitRef.current?.();
+      }
     };
   }, []);
 
@@ -142,19 +157,20 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
     (updatedExperiences: WorkExperience[], immediate = false) => {
       if (!experienceSection) return;
 
-      const commitLocal = () => {
-        dispatch({
-          type: "UPDATE_SECTION",
-          payload: {
-            id: experienceSection.id,
-            updates: {
-              content: { experiences: updatedExperiences },
-            },
+      // Always commit local context immediately so controlled inputs never lag or drop keystrokes
+      dispatch({
+        type: "UPDATE_SECTION",
+        payload: {
+          id: experienceSection.id,
+          updates: {
+            content: { experiences: updatedExperiences },
           },
-        });
-      };
+        },
+      });
 
       const commitBackend = () => {
+        pendingBackendCommitRef.current = null;
+        backendSaveTimerRef.current = null;
         const contentToSave = mapResumeToContent({
           ...resume,
           sections: resume.sections.map((s) =>
@@ -166,18 +182,14 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
         Promise.resolve(updateResume({ content: contentToSave })).catch(() => {});
       };
 
+      if (backendSaveTimerRef.current) clearTimeout(backendSaveTimerRef.current);
+
       if (immediate) {
-        if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-        if (backendSaveTimerRef.current) clearTimeout(backendSaveTimerRef.current);
-        commitLocal();
         commitBackend();
         return;
       }
 
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = setTimeout(commitLocal, 220);
-
-      if (backendSaveTimerRef.current) clearTimeout(backendSaveTimerRef.current);
+      pendingBackendCommitRef.current = commitBackend;
       backendSaveTimerRef.current = setTimeout(commitBackend, 900);
     },
     [dispatch, experienceSection, resume, updateResume]
@@ -462,6 +474,12 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
           <Textarea
             label="Achievements"
             value={achievementsDraft}
+            onFocus={() => {
+              isAchievementsFocusedRef.current = true;
+            }}
+            onBlur={() => {
+              isAchievementsFocusedRef.current = false;
+            }}
             onChange={(e) => {
               const nextVal = e.target.value;
               setAchievementsDraft(nextVal);
@@ -472,6 +490,14 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
             rows={5}
             placeholder={"• Cut order lookup time by 32% with indexed PostgreSQL queries.\n• Built a queue to retry failed deliveries across six regions."}
             helperText="Tip · Include a result and how you achieved it."
+          />
+
+          <Textarea
+            label="Role summary (optional)"
+            value={activeEntry.description || ""}
+            onChange={(e) => updateActiveEntry({ description: e.target.value })}
+            rows={2}
+            placeholder="Brief context about the team, scope, or product (optional)"
           />
 
           <Input

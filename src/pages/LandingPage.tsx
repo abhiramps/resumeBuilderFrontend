@@ -307,10 +307,9 @@ export const LandingPage: React.FC = () => {
             {SHOWCASE_TEMPLATES.map((tpl, idx) => {
               const slug = tpl.realSlug || tpl.slug;
               return (
-                <Link
+                <div
                   key={tpl.slug}
-                  to={isAuthenticated ? "/templates" : "/signup"}
-                  className="group bg-surface border border-border-ui rounded-card p-3 hover:border-border-ui-strong hover:shadow-[0_6px_24px_rgba(24,33,57,0.06)] transition-all"
+                  className="relative group bg-surface border border-border-ui rounded-card p-3 hover:border-border-ui-strong hover:shadow-[0_6px_24px_rgba(24,33,57,0.06)] transition-all"
                 >
                   <LiveResumeThumbnail
                     templateOverride={slug}
@@ -319,12 +318,17 @@ export const LandingPage: React.FC = () => {
                   />
                   <div className="pt-3.5 px-1 flex items-center justify-between gap-2">
                     <div>
-                      <p className="text-[16px] font-bold text-ink">{tpl.name}</p>
+                      <Link
+                        to={isAuthenticated ? "/templates" : "/signup"}
+                        className="text-[16px] font-bold text-ink after:absolute after:inset-0 focus-visible:outline-none"
+                      >
+                        {tpl.name}
+                      </Link>
                       <p className="text-[13px] text-ink-muted">{tpl.subtitle}</p>
                     </div>
                     <ArrowRight className="w-4 h-4 text-accent opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
-                </Link>
+                </div>
               );
             })}
           </div>

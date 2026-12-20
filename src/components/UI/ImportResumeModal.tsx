@@ -30,7 +30,8 @@ import {
   X,
 } from 'lucide-react';
 import { resumeService } from '../../services/resume.service';
-import { useTemplates } from '../../hooks/useTemplates';
+import { useTemplates, usePublicConfig } from '../../hooks/useTemplates';
+import { useAuth } from '../../contexts/AuthContext';
 import type {
   ImportSectionType,
   ParseResumeResponse,
@@ -170,8 +171,20 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
   onClose,
   onImportSuccess,
 }) => {
+  const { user } = useAuth();
   const { templates } = useTemplates();
+  const { data: publicConfig } = usePublicConfig();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const premiumGatingEnabled = publicConfig?.settings?.enable_premium_templates === true;
+  const userTier = (user as any)?.subscriptionTier || 'free';
+  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const isTemplateLocked = (requiredTier?: string) =>
+    premiumGatingEnabled &&
+    !isAdmin &&
+    Boolean(requiredTier) &&
+    requiredTier !== 'free' &&
+    userTier === 'free';
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
   const wasOpenRef = useRef(false);
 
@@ -275,7 +288,16 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
   const initializeReviewState = (result: ParseResumeResponse) => {
     setParsed(result);
     setResumeTitle(result.suggestedTitle || 'Imported Resume');
-    setTemplateId(result.suggestedTemplateId || 'professional');
+    const suggestedSlug = result.suggestedTemplateId || 'professional';
+    const suggestedObj = templates.find((t) => t.slug === suggestedSlug);
+    const firstUnlocked = templates.find((t) => !isTemplateLocked(t.requiredTier));
+    const safeTemplateSlug =
+      suggestedObj && !isTemplateLocked(suggestedObj.requiredTier)
+        ? suggestedObj.slug
+        : firstUnlocked?.slug || 'professional';
+    setTemplateId(safeTemplateSlug);
+    const initialPortfolio =
+      result.content.personalInfo?.portfolio || result.content.personalInfo?.website || '';
     setPersonalInfo({
       fullName: result.content.personalInfo?.fullName || '',
       title: result.content.personalInfo?.title || '',
@@ -284,8 +306,8 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
       location: result.content.personalInfo?.location || '',
       linkedin: result.content.personalInfo?.linkedin || '',
       github: result.content.personalInfo?.github || '',
-      portfolio: result.content.personalInfo?.portfolio || '',
-      website: result.content.personalInfo?.website || '',
+      portfolio: initialPortfolio,
+      website: initialPortfolio,
     });
 
     const initialMappings: Record<string, MappingTarget> = {};
@@ -991,13 +1013,25 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
               >
                 1. Upload or paste
               </button>
-              <span
-                className={`truncate ${
-                  step === 'review' ? 'text-accent' : 'text-ink-muted'
+              <button
+                type="button"
+                disabled={isBusy || !parsed}
+                onClick={() => {
+                  if (step === 'upload' && parsed) {
+                    setStep('review');
+                    setError(null);
+                  }
+                }}
+                className={`text-left truncate transition-colors ${
+                  step === 'review'
+                    ? 'text-accent'
+                    : parsed
+                    ? 'text-ink hover:text-accent cursor-pointer'
+                    : 'text-ink-muted cursor-default'
                 }`}
               >
                 2. Review &amp; map sections
-              </span>
+              </button>
             </div>
           </div>
         </div>
@@ -1346,11 +1380,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                     onChange={(e) => setTemplateId(e.target.value)}
                     className="w-full min-h-[44px] rounded-control border border-border-ui-strong bg-surface px-3.5 text-[14px] text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 cursor-pointer"
                   >
-                    {templates.map((t) => (
-                      <option key={t.slug} value={t.slug}>
-                        {t.name}
-                      </option>
-                    ))}
+                    {templates.map((t) => {
+                      const locked = isTemplateLocked(t.requiredTier);
+                      return (
+                        <option key={t.slug} value={t.slug} disabled={locked}>
+                          {locked ? `${t.name} (Pro)` : t.name}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
               </div>
@@ -1448,9 +1485,13 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                         <Input
                           label="Portfolio / Website"
                           type="url"
-                          value={personalInfo.portfolio || ''}
+                          value={personalInfo.portfolio || personalInfo.website || ''}
                           onChange={(e) =>
-                            setPersonalInfo({ ...personalInfo, portfolio: e.target.value })
+                            setPersonalInfo({
+                              ...personalInfo,
+                              portfolio: e.target.value,
+                              website: e.target.value,
+                            })
                           }
                           placeholder="https://yourportfolio.dev"
                         />

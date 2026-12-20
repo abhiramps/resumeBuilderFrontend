@@ -24,9 +24,10 @@ export const sharingService = {
     const raw = response.data.data || {};
     const publicSlug = raw.publicSlug || raw.slug || '';
     const publicUrl =
+      (publicSlug ? `${window.location.origin}/public/${publicSlug}` : '') ||
       raw.publicUrl ||
       raw.url ||
-      (publicSlug ? `${window.location.origin}/public/${publicSlug}` : '');
+      '';
 
     return {
       publicSlug,

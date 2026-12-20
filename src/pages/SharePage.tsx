@@ -29,6 +29,8 @@ export const SharePage: React.FC = () => {
 
   const [copied, setCopied] = useState(false);
   const [showRevokeConfirm, setShowRevokeConfirm] = useState(false);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
+  const [isRevoking, setIsRevoking] = useState(false);
 
   useEffect(() => {
     if (id && isShared) {
@@ -45,11 +47,16 @@ export const SharePage: React.FC = () => {
   };
 
   const handleConfirmRevoke = async () => {
+    setRevokeError(null);
+    setIsRevoking(true);
     try {
       await revokeShareLink();
       setShowRevokeConfirm(false);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to revoke share link:', err);
+      setRevokeError(err?.message || 'Failed to revoke public link. Please try again.');
+    } finally {
+      setIsRevoking(false);
     }
   };
 
@@ -185,9 +192,9 @@ export const SharePage: React.FC = () => {
                   <div className="rounded-card bg-canvas border border-border-ui p-4">
                     <div className="flex items-center gap-2 text-[13px] font-semibold text-ink-muted mb-1">
                       <Globe className="w-4 h-4 text-success" />
-                      <span>Unique visitors</span>
+                      <span>Link status</span>
                     </div>
-                    <p className="text-[28px] font-bold text-ink">{analytics.viewCount || 0}</p>
+                    <p className="text-[20px] font-bold text-success mt-2">Active</p>
                   </div>
                   <div className="rounded-card bg-canvas border border-border-ui p-4">
                     <div className="flex items-center gap-2 text-[13px] font-semibold text-ink-muted mb-1">
@@ -228,20 +235,40 @@ export const SharePage: React.FC = () => {
 
       <Modal
         isOpen={showRevokeConfirm}
-        onClose={() => setShowRevokeConfirm(false)}
+        onClose={() => {
+          if (!isRevoking) {
+            setShowRevokeConfirm(false);
+            setRevokeError(null);
+          }
+        }}
         title="Revoke public link"
         size="sm"
       >
         <div className="space-y-4">
+          {revokeError && (
+            <div
+              role="alert"
+              className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
+            >
+              {revokeError}
+            </div>
+          )}
           <p className="text-[14px] text-ink-muted leading-relaxed">
             Anyone who currently has this URL will no longer be able to view your resume.
             You can create a new link again at any time.
           </p>
           <div className="flex justify-end gap-2.5 pt-2">
-            <Button variant="secondary" onClick={() => setShowRevokeConfirm(false)}>
+            <Button
+              variant="secondary"
+              disabled={isRevoking}
+              onClick={() => {
+                setShowRevokeConfirm(false);
+                setRevokeError(null);
+              }}
+            >
               Cancel
             </Button>
-            <Button variant="danger" onClick={handleConfirmRevoke}>
+            <Button variant="danger" onClick={handleConfirmRevoke} loading={isRevoking}>
               Revoke access
             </Button>
           </div>

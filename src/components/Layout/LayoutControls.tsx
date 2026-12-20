@@ -85,19 +85,24 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSaveRef = useRef<(() => void) | null>(null);
   const lastLayoutRef = useRef(resume.layout);
 
   const debouncedSave = useCallback(
     (updatedLayout: LayoutSettings) => {
       if (!currentResume) return;
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = setTimeout(() => {
+      const commit = () => {
+        pendingSaveRef.current = null;
+        debounceTimerRef.current = null;
         const content = frontendResumeToBackendContent({
           ...resume,
           layout: updatedLayout,
         });
         Promise.resolve(updateResume({ content })).catch(() => {});
-      }, 900);
+      };
+      pendingSaveRef.current = commit;
+      debounceTimerRef.current = setTimeout(commit, 900);
     },
     [currentResume, resume, updateResume]
   );
@@ -116,7 +121,11 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
 
   useEffect(() => {
     return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+        pendingSaveRef.current?.();
+      }
     };
   }, []);
 

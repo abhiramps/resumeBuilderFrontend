@@ -91,12 +91,20 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
     try {
       setIsExporting(true);
 
-      // 1. Capture clean HTML content (strip live editor highlight classes)
+      // 1. Capture clean HTML content (strip live editor highlight & direct-edit attributes)
       const exportClone = componentRef.current.cloneNode(true) as HTMLElement;
       exportClone
         .querySelectorAll('.preview-section-active, .preview-section-pulse')
         .forEach((node) => {
           node.classList.remove('preview-section-active', 'preview-section-pulse');
+        });
+      exportClone
+        .querySelectorAll('[contenteditable], .canvas-editable')
+        .forEach((node) => {
+          node.removeAttribute('contenteditable');
+          node.removeAttribute('data-placeholder');
+          node.removeAttribute('spellcheck');
+          node.classList.remove('canvas-editable');
         });
       const htmlContent = exportClone.outerHTML;
 

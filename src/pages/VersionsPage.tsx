@@ -29,9 +29,13 @@ export const VersionsPage: React.FC = () => {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [versionName, setVersionName] = useState('');
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
   const [selectedVersion, setSelectedVersion] = useState<ResumeVersion | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [versionToRestore, setVersionToRestore] = useState<ResumeVersion | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -42,26 +46,38 @@ export const VersionsPage: React.FC = () => {
   const handleCreateVersion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!versionName.trim()) return;
+    setCreateError(null);
+    setIsCreating(true);
     try {
       await createVersion(versionName.trim());
       setShowCreateModal(false);
       setVersionName('');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to create version:', err);
+      setCreateError(err?.message || 'Failed to save snapshot. Please try again.');
+    } finally {
+      setIsCreating(false);
     }
   };
 
   const handleConfirmRestore = async () => {
     if (!versionToRestore) return;
+    setRestoreError(null);
+    setIsRestoring(true);
     try {
       await restoreVersion(versionToRestore.id);
-      if (id) await loadResume(id);
+      if (id) await loadResume(id, { force: true });
       setVersionToRestore(null);
       navigate(`/editor/${id}`);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to restore version:', err);
+      setRestoreError(err?.message || 'Failed to restore snapshot. Please try again.');
+    } finally {
+      setIsRestoring(false);
     }
   };
+
+  const latestVersionId = versions[0]?.id;
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
@@ -192,11 +208,24 @@ export const VersionsPage: React.FC = () => {
       {/* Create Snapshot Modal */}
       <Modal
         isOpen={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
+        onClose={() => {
+          if (!isCreating) {
+            setShowCreateModal(false);
+            setCreateError(null);
+          }
+        }}
         title="Save version snapshot"
         size="sm"
       >
         <form onSubmit={handleCreateVersion} className="space-y-4">
+          {createError && (
+            <div
+              role="alert"
+              className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
+            >
+              {createError}
+            </div>
+          )}
           <Input
             label="Snapshot name"
             value={versionName}
@@ -209,11 +238,15 @@ export const VersionsPage: React.FC = () => {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => setShowCreateModal(false)}
+              disabled={isCreating}
+              onClick={() => {
+                setShowCreateModal(false);
+                setCreateError(null);
+              }}
             >
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={!versionName.trim()}>
+            <Button type="submit" variant="primary" disabled={!versionName.trim()} loading={isCreating}>
               Save snapshot
             </Button>
           </div>
@@ -241,16 +274,19 @@ export const VersionsPage: React.FC = () => {
               <Button variant="secondary" onClick={() => setShowPreviewModal(false)}>
                 Close
               </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setShowPreviewModal(false);
-                  setVersionToRestore(selectedVersion);
-                }}
-              >
-                <RotateCcw className="w-4 h-4 mr-1.5" />
-                Restore snapshot
-              </Button>
+              {selectedVersion.id !== latestVersionId && (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setShowPreviewModal(false);
+                    setRestoreError(null);
+                    setVersionToRestore(selectedVersion);
+                  }}
+                >
+                  <RotateCcw className="w-4 h-4 mr-1.5" />
+                  Restore snapshot
+                </Button>
+              )}
             </div>
           </div>
         )}
@@ -259,11 +295,24 @@ export const VersionsPage: React.FC = () => {
       {/* Restore Confirmation Modal */}
       <Modal
         isOpen={!!versionToRestore}
-        onClose={() => setVersionToRestore(null)}
+        onClose={() => {
+          if (!isRestoring) {
+            setVersionToRestore(null);
+            setRestoreError(null);
+          }
+        }}
         title="Restore this snapshot"
         size="sm"
       >
         <div className="space-y-4">
+          {restoreError && (
+            <div
+              role="alert"
+              className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
+            >
+              {restoreError}
+            </div>
+          )}
           <p className="text-[14px] text-ink-muted leading-relaxed">
             Restoring{' '}
             <span className="font-semibold text-ink">
@@ -272,10 +321,17 @@ export const VersionsPage: React.FC = () => {
             will replace the current resume content with this saved snapshot.
           </p>
           <div className="flex justify-end gap-2.5 pt-2">
-            <Button variant="secondary" onClick={() => setVersionToRestore(null)}>
+            <Button
+              variant="secondary"
+              disabled={isRestoring}
+              onClick={() => {
+                setVersionToRestore(null);
+                setRestoreError(null);
+              }}
+            >
               Cancel
             </Button>
-            <Button variant="primary" onClick={handleConfirmRestore}>
+            <Button variant="primary" onClick={handleConfirmRestore} loading={isRestoring}>
               Restore snapshot
             </Button>
           </div>

@@ -34,6 +34,7 @@ export const SignupPage: React.FC = () => {
     password: "",
     confirmPassword: "",
   });
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const showVerificationBanner = !!pendingVerificationEmail;
 
@@ -91,6 +92,9 @@ export const SignupPage: React.FC = () => {
       errors.confirmPassword = "Please confirm your password";
     } else if (formData.password !== formData.confirmPassword) {
       errors.confirmPassword = "Passwords do not match";
+    }
+    if (!acceptedTerms) {
+      errors.terms = "You must agree to the Terms of service and Privacy policy";
     }
 
     setValidationErrors(errors);
@@ -199,29 +203,48 @@ export const SignupPage: React.FC = () => {
           disabled={isLoading || signupsPaused}
         />
 
-        <label
-          htmlFor="terms"
-          className="flex items-start gap-2.5 text-[13px] text-ink-muted cursor-pointer pt-1"
-        >
-          <input
-            id="terms"
-            name="terms"
-            type="checkbox"
-            className="h-4 w-4 mt-0.5 rounded border-border-ui-strong text-accent focus:ring-accent"
-            required
-          />
-          <span>
-            I agree to the{" "}
-            <Link to="/terms" className="font-semibold text-accent hover:underline">
-              Terms of service
-            </Link>{" "}
-            and{" "}
-            <Link to="/privacy-policy" className="font-semibold text-accent hover:underline">
-              Privacy policy
-            </Link>
-            .
-          </span>
-        </label>
+        <div>
+          <label
+            htmlFor="terms"
+            className="flex items-start gap-2.5 text-[13px] text-ink-muted cursor-pointer pt-1"
+          >
+            <input
+              id="terms"
+              name="terms"
+              type="checkbox"
+              checked={acceptedTerms}
+              onChange={(e) => {
+                setAcceptedTerms(e.target.checked);
+                if (e.target.checked && validationErrors.terms) {
+                  setValidationErrors((prev) => {
+                    const next = { ...prev };
+                    delete next.terms;
+                    return next;
+                  });
+                }
+              }}
+              disabled={isLoading || signupsPaused}
+              className="h-4 w-4 mt-0.5 rounded border-border-ui-strong text-accent focus:ring-accent"
+              required
+            />
+            <span>
+              I agree to the{" "}
+              <Link to="/terms" className="font-semibold text-accent hover:underline">
+                Terms of service
+              </Link>{" "}
+              and{" "}
+              <Link to="/privacy-policy" className="font-semibold text-accent hover:underline">
+                Privacy policy
+              </Link>
+              .
+            </span>
+          </label>
+          {validationErrors.terms && (
+            <p role="alert" className="mt-1.5 text-[12px] font-medium text-danger">
+              {validationErrors.terms}
+            </p>
+          )}
+        </div>
 
         <Button
           type="submit"

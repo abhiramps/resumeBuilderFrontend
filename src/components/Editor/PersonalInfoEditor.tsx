@@ -80,20 +80,6 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
     }
   }, [focusField]);
 
-  const isPersonalInfoValid = (info: PersonalInfo): boolean => {
-    if (info.email && info.email.trim() && !emailRegex.test(info.email)) {
-      return false;
-    }
-    if (info.phone && info.phone.trim()) {
-      const cleanPhone = info.phone.replace(/[\s\-\(\)]/g, "");
-      if (!phoneRegex.test(cleanPhone)) return false;
-    }
-    if (info.linkedin && !urlRegex.test(info.linkedin)) return false;
-    if (info.github && !urlRegex.test(info.github)) return false;
-    if (info.portfolio && !urlRegex.test(info.portfolio)) return false;
-    return true;
-  };
-
   const validateEmail = (email: string): string | undefined => {
     if (!email.trim()) return "Email is required";
     if (!emailRegex.test(email)) return "Please enter a valid email address";
@@ -101,7 +87,7 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
   };
 
   const validatePhone = (phone: string): string | undefined => {
-    if (!phone.trim()) return "Add a phone number for recruiters.";
+    if (!phone.trim()) return undefined;
     const cleanPhone = phone.replace(/[\s\-\(\)]/g, "");
     if (!phoneRegex.test(cleanPhone)) return "Please enter a valid phone number";
     return undefined;
@@ -114,19 +100,23 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
   };
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingCommitRef = useRef<(() => void) | null>(null);
 
-  const saveToBackend = async (updatedInfo: PersonalInfo) => {
-    if (!currentResume) return;
-    try {
-      const content = frontendResumeToBackendContent({
-        ...resume,
-        personalInfo: updatedInfo,
-      });
-      await updateResume({ content });
-    } catch (err) {
-      console.error("Autosave failed:", err);
-    }
-  };
+  const saveToBackend = useCallback(
+    async (updatedInfo: PersonalInfo) => {
+      if (!currentResume) return;
+      try {
+        const content = frontendResumeToBackendContent({
+          ...resume,
+          personalInfo: updatedInfo,
+        });
+        await updateResume({ content });
+      } catch (err) {
+        console.error("Autosave failed:", err);
+      }
+    },
+    [currentResume, resume, updateResume]
+  );
 
   const debouncedSave = useCallback(
     (updatedInfo: PersonalInfo) => {
@@ -134,18 +124,20 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
         clearTimeout(debounceTimerRef.current);
       }
 
-      debounceTimerRef.current = setTimeout(() => {
+      const commit = () => {
+        pendingCommitRef.current = null;
+        debounceTimerRef.current = null;
         dispatch({
           type: "UPDATE_PERSONAL_INFO",
           payload: updatedInfo,
         });
+        saveToBackend(updatedInfo);
+      };
 
-        if (isPersonalInfoValid(updatedInfo)) {
-          saveToBackend(updatedInfo);
-        }
-      }, 500);
+      pendingCommitRef.current = commit;
+      debounceTimerRef.current = setTimeout(commit, 500);
     },
-    [dispatch, currentResume, updateResume, resume]
+    [dispatch, saveToBackend]
   );
 
   const handleInputChange = (field: keyof PersonalInfo, value: string) => {
@@ -185,6 +177,8 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
     return () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+        pendingCommitRef.current?.();
       }
     };
   }, []);
@@ -195,10 +189,9 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
     personalInfo.portfolio,
   ].filter((v) => v && v.trim().length > 0).length;
 
-  const phoneMissingHint =
-    !personalInfo.phone?.trim() && !errors.phone
-      ? "Add a phone number for recruiters."
-      : errors.phone;
+  const phoneMissingHelper = !personalInfo.phone?.trim()
+    ? "Recommended · Add a phone number for recruiters."
+    : undefined;
 
   return (
     <div
@@ -246,7 +239,8 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
           type="tel"
           value={personalInfo.phone || ""}
           onChange={(e) => handleInputChange("phone", e.target.value)}
-          error={phoneMissingHint}
+          error={errors.phone}
+          helperText={phoneMissingHelper}
           placeholder="+1 (555) 123-4567"
         />
 

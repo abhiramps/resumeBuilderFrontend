@@ -105,30 +105,30 @@ export const useDeleteVersion = (resumeId: string) => {
  * Provides all version management functionality in one hook
  */
 export const useVersionsManagement = (resumeId: string) => {
-    const [isLoading, setIsLoading] = useState(false);
+    const [isActionLoading, setIsActionLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     // Fetch versions list
-    const { data: versionsData, refetch } = useQuery({
+    const { data: versionsData, isLoading: isQueryLoading, refetch } = useQuery({
         queryKey: QUERY_KEYS.versions(resumeId),
         queryFn: () => versionService.list(resumeId),
         enabled: !!resumeId,
     });
 
     const listVersions = useCallback(async () => {
-        setIsLoading(true);
+        setIsActionLoading(true);
         setError(null);
         try {
             await refetch();
         } catch (err: any) {
             setError(err.message || 'Failed to load versions');
         } finally {
-            setIsLoading(false);
+            setIsActionLoading(false);
         }
     }, [refetch]);
 
     const createVersion = useCallback(async (name: string) => {
-        setIsLoading(true);
+        setIsActionLoading(true);
         setError(null);
         try {
             await versionService.create(resumeId, { versionName: name });
@@ -137,12 +137,12 @@ export const useVersionsManagement = (resumeId: string) => {
             setError(err.message || 'Failed to create version');
             throw err;
         } finally {
-            setIsLoading(false);
+            setIsActionLoading(false);
         }
     }, [resumeId, refetch]);
 
     const restoreVersion = useCallback(async (versionId: string) => {
-        setIsLoading(true);
+        setIsActionLoading(true);
         setError(null);
         try {
             await versionService.restore(resumeId, versionId);
@@ -151,13 +151,13 @@ export const useVersionsManagement = (resumeId: string) => {
             setError(err.message || 'Failed to restore version');
             throw err;
         } finally {
-            setIsLoading(false);
+            setIsActionLoading(false);
         }
     }, [resumeId, refetch]);
 
     return {
         versions: versionsData || [],
-        isLoading,
+        isLoading: isQueryLoading || isActionLoading,
         error,
         listVersions,
         createVersion,

@@ -7,7 +7,7 @@
  *   active section, entry index, and scroll state across tab switches.
  */
 
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useResumeBackend } from '../contexts/ResumeBackendContext';
 import { useResumeContext } from '../contexts/ResumeContext';
@@ -21,9 +21,10 @@ import { Button } from '../components/UI/Button';
 import { Modal } from '../components/UI/Modal';
 import { SaveStatusIndicator } from '../components/UI/SaveStatusIndicator';
 import { TemplateSelector } from '../components/UI/TemplateSelector';
-import { TemplateType } from '../types/resume.types';
-import { createDefaultResume } from '../constants/defaultResume';
-import { frontendResumeToBackendContent } from '../utils/resumeConverter';
+import {
+  backendResumeToEditorResume,
+  frontendResumeToBackendContent,
+} from '../utils/resumeConverter';
 import { usePDFExport, formatExportFileName } from '../hooks/usePDFExport';
 import { useReactToPrint } from 'react-to-print';
 import {
@@ -50,6 +51,89 @@ import { SEO } from '../components/common/SEO';
 type EditorMode = 'edit' | 'preview' | 'design' | 'ats';
 
 const VALID_MODES: EditorMode[] = ['edit', 'preview', 'design', 'ats'];
+const SKELETON_A4_WIDTH_PX = 793.7;
+const SKELETON_A4_HEIGHT_PX = 1120.6;
+
+/**
+ * Geometry-matched preview paper placeholder shown while a cold resume fetch is in flight.
+ * Uses the exact same toolbar inset and auto-fit A4 paper scale as PreviewContainer so
+ * swapping to the live preview causes zero layout shift.
+ */
+const EditorPreviewSkeleton: React.FC = () => {
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [paperSize, setPaperSize] = useState<{ width: number; height: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const compute = () => {
+      const el = viewportRef.current;
+      if (!el || el.clientWidth === 0) return;
+      const horizontalPadding = window.innerWidth < 640 ? 28 : 72;
+      const availableWidth = Math.max(220, el.clientWidth - horizontalPadding);
+      const rawPercent = Math.floor((availableWidth / SKELETON_A4_WIDTH_PX) * 100);
+      const clamped = Math.max(35, Math.min(110, rawPercent));
+      const scale = clamped / 100;
+      setPaperSize({
+        width: SKELETON_A4_WIDTH_PX * scale,
+        height: SKELETON_A4_HEIGHT_PX * scale,
+      });
+    };
+
+    compute();
+    const el = viewportRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(compute);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div className="flex flex-col h-full w-full bg-canvas">
+      {/* Matching top toolbar inset */}
+      <div className="flex-shrink-0 px-4 sm:px-8 pt-3.5 pb-2.5 flex items-center justify-between gap-2">
+        <div className="h-[38px] flex items-center">
+          <div className="w-24 h-4 rounded bg-border-ui/70 animate-pulse" />
+        </div>
+        <div className="w-[116px] h-[38px] rounded-control bg-surface border border-border-ui animate-pulse" />
+      </div>
+
+      {/* Matching top-aligned A4 paper frame */}
+      <div ref={viewportRef} className="flex-1 w-full overflow-hidden pt-2 pb-24 lg:pb-10">
+        <div className="flex justify-center px-3.5 sm:px-8">
+          <div
+            className="bg-white shadow-[0_6px_28px_rgba(24,33,57,0.08)] ring-1 ring-[#182139]/5 p-8 sm:p-10 space-y-5 overflow-hidden"
+            style={
+              paperSize
+                ? { width: `${paperSize.width}px`, height: `${paperSize.height}px` }
+                : { width: '100%', maxWidth: '675px', aspectRatio: '210 / 296.5' }
+            }
+          >
+            <div className="space-y-2 pb-4 border-b border-border-ui/70 animate-pulse">
+              <div className="w-48 h-6 rounded bg-canvas" />
+              <div className="w-36 h-3.5 rounded bg-canvas" />
+              <div className="w-64 h-3 rounded bg-canvas" />
+            </div>
+            <div className="space-y-2.5 animate-pulse">
+              <div className="w-28 h-3.5 rounded bg-canvas" />
+              <div className="w-full h-3 rounded bg-canvas" />
+              <div className="w-5/6 h-3 rounded bg-canvas" />
+            </div>
+            <div className="space-y-2.5 pt-2 animate-pulse">
+              <div className="w-36 h-3.5 rounded bg-canvas" />
+              <div className="w-full h-3 rounded bg-canvas" />
+              <div className="w-11/12 h-3 rounded bg-canvas" />
+              <div className="w-4/5 h-3 rounded bg-canvas" />
+            </div>
+            <div className="space-y-2.5 pt-2 animate-pulse">
+              <div className="w-32 h-3.5 rounded bg-canvas" />
+              <div className="w-full h-3 rounded bg-canvas" />
+              <div className="w-3/4 h-3 rounded bg-canvas" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const EditorPageContent: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -60,7 +144,10 @@ const EditorPageContent: React.FC = () => {
 
   const {
     currentResume,
+    resumes,
     loadResume,
+    getCachedResume,
+    hasFreshCache,
     updateResume,
     retrySave,
     isLoading,
@@ -251,22 +338,38 @@ const EditorPageContent: React.FC = () => {
   const isExporting = isServerExporting || isPrintExporting;
   const syncedIdRef = useRef<string | null>(null);
   const hydratedFromCreateRef = useRef<string | null>(null);
-  const [freshLoadedId, setFreshLoadedId] = useState<string | null>(() =>
-    justCreated && id && currentResume?.id === id ? id : null
-  );
+  const [freshLoadedId, setFreshLoadedId] = useState<string | null>(() => {
+    if (!id) return null;
+    if (justCreated && currentResume?.id === id) return id;
+    if (hasFreshCache(id)) return id;
+    return null;
+  });
   const lastTemplateRef = useRef(resume.template);
 
-  // Sync template changes to backend
+  // Resolve the active backend resume immediately when a fresh cache entry exists
+  const activeBackendResume =
+    (currentResume && currentResume.id === id ? currentResume : null) ||
+    (id && hasFreshCache(id) ? getCachedResume(id) : null);
+
+  // Best-effort title from dashboard list while a cold fetch is in flight
+  const knownTitle =
+    activeBackendResume?.title || resumes.find((r) => r.id === id)?.title || '';
+
+  // Sync template changes to backend (only after the matching resume is hydrated)
   useEffect(() => {
-    if (syncedIdRef.current === id && lastTemplateRef.current !== resume.template) {
+    if (
+      syncedIdRef.current === id &&
+      resume.id === id &&
+      lastTemplateRef.current !== resume.template
+    ) {
       lastTemplateRef.current = resume.template;
       if (currentResume && currentResume.id === id) {
         Promise.resolve(updateResume({ templateId: resume.template })).catch(() => {});
       }
     }
-  }, [resume.template, currentResume, id, updateResume]);
+  }, [resume.id, resume.template, currentResume, id, updateResume]);
 
-  // Load resume on mount or route id change (skip redundant GET when arriving fresh from Create wizard)
+  // Load resume on mount or route id change (reuses fresh prefetch cache or skips redundant GET after Create wizard)
   useEffect(() => {
     if (!id) return;
     if (hydratedFromCreateRef.current === id) return;
@@ -283,164 +386,59 @@ const EditorPageContent: React.FC = () => {
     }
 
     let active = true;
-    syncedIdRef.current = null;
-    setFreshLoadedId(null);
-    setActiveSectionId(null);
-    setActiveExperienceIndex(0);
+    const isFreshCached = hasFreshCache(id);
+    if (syncedIdRef.current !== id) {
+      setActiveSectionId(null);
+      setActiveExperienceIndex(0);
+    }
+    if (isFreshCached) {
+      setFreshLoadedId(id);
+    } else {
+      syncedIdRef.current = null;
+      setFreshLoadedId(null);
+    }
+
     loadResume(id)
       .then(() => {
         if (active) setFreshLoadedId(id);
       })
       .catch(() => {
-        if (active) setFreshLoadedId(id);
+        // Error state is surfaced cleanly by ResumeBackendContext + Retry UI
       });
     return () => {
       active = false;
     };
-  }, [id, loadResume]);
+  }, [id, loadResume, hasFreshCache]);
 
-  // Sync backend resume into local ResumeContext
-  useEffect(() => {
+  // Hydrate backend resume into ResumeContext synchronously before paint to prevent sample-data flashes
+  useLayoutEffect(() => {
     if (
-      currentResume &&
-      currentResume.id === id &&
+      activeBackendResume &&
+      activeBackendResume.id === id &&
       freshLoadedId === id &&
       syncedIdRef.current !== id
     ) {
       syncedIdRef.current = id;
 
-      const createdAt = new Date(currentResume.createdAt);
+      const createdAt = new Date(activeBackendResume.createdAt);
       const diffInSeconds = (Date.now() - createdAt.getTime()) / 1000;
       setIsNewResume(diffInSeconds < 30);
 
-      if (currentResume.content) {
-        const defaultResume = createDefaultResume();
-        let updatedSections = [];
-        if (
-          currentResume.content.sectionOrder &&
-          currentResume.content.sectionOrder.length > 0
-        ) {
-          updatedSections = currentResume.content.sectionOrder.map((metadata) => {
-            let content: any = {};
-            switch (metadata.type) {
-              case 'summary':
-                content = { summary: currentResume.content.summary || '' };
-                break;
-              case 'experience':
-                content = { experiences: currentResume.content.experience || [] };
-                break;
-              case 'education':
-                content = { education: currentResume.content.education || [] };
-                break;
-              case 'skills':
-                content = { skills: currentResume.content.skills || [] };
-                break;
-              case 'projects':
-                content = { projects: currentResume.content.projects || [] };
-                break;
-              case 'certifications':
-                content = { certifications: currentResume.content.certifications || [] };
-                break;
-              case 'additional-info':
-                content = { additionalInfo: currentResume.content.additionalInfo || [] };
-                break;
-              case 'custom': {
-                const customSectionData = currentResume.content.customSections?.find(
-                  (cs) => cs.id === metadata.id || cs.title === metadata.title
-                );
-                content = {
-                  custom: {
-                    id: metadata.id,
-                    title: customSectionData?.title || metadata.title,
-                    content: customSectionData?.content || '',
-                  },
-                };
-                break;
-              }
-            }
+      const hydratedResume = backendResumeToEditorResume(activeBackendResume);
+      lastTemplateRef.current = hydratedResume.template;
 
-            return {
-              id: metadata.id,
-              type: metadata.type as any,
-              title: metadata.title,
-              enabled: metadata.enabled,
-              order: metadata.order,
-              content,
-            };
-          });
-          updatedSections.sort((a, b) => a.order - b.order);
-        } else {
-          updatedSections = defaultResume.sections.map((section) => {
-            if (section.type === 'summary')
-              return { ...section, content: { summary: currentResume.content.summary || '' } };
-            if (section.type === 'experience')
-              return { ...section, content: { experiences: currentResume.content.experience || [] } };
-            if (section.type === 'education')
-              return { ...section, content: { education: currentResume.content.education || [] } };
-            if (section.type === 'skills')
-              return { ...section, content: { skills: currentResume.content.skills || [] } };
-            if (section.type === 'projects')
-              return { ...section, content: { projects: currentResume.content.projects || [] } };
-            if (section.type === 'certifications')
-              return {
-                ...section,
-                content: { certifications: currentResume.content.certifications || [] },
-              };
-            if (section.type === 'additional-info')
-              return {
-                ...section,
-                content: { additionalInfo: currentResume.content.additionalInfo || [] },
-              };
-            return section;
-          });
-          if (
-            currentResume.content.customSections &&
-            currentResume.content.customSections.length > 0
-          ) {
-            currentResume.content.customSections.forEach((cs, idx) => {
-              updatedSections.push({
-                id: cs.id || `custom-${idx}`,
-                type: 'custom' as const,
-                title: cs.title || 'Custom Section',
-                enabled: true,
-                order: cs.order ?? updatedSections.length,
-                content: {
-                  custom: {
-                    id: cs.id || `custom-${idx}`,
-                    title: cs.title || 'Custom Section',
-                    content: cs.content || '',
-                  },
-                },
-              });
-            });
-          }
-        }
-
-        const resolvedTemplate = (currentResume.templateId || defaultResume.template) as TemplateType;
-        lastTemplateRef.current = resolvedTemplate;
-
-        dispatch({
-          type: 'SET_RESUME',
-          payload: {
-            ...defaultResume,
-            id: currentResume.id,
-            template: resolvedTemplate,
-            personalInfo: currentResume.content.personalInfo || defaultResume.personalInfo,
-            sections: updatedSections,
-            layout: currentResume.content.layout || defaultResume.layout,
-            createdAt: currentResume.createdAt,
-            updatedAt: currentResume.updatedAt,
-          },
-        });
-      }
+      dispatch({
+        type: 'SET_RESUME',
+        payload: hydratedResume,
+      });
     }
-  }, [currentResume, id, freshLoadedId, dispatch]);
+  }, [activeBackendResume, id, freshLoadedId, dispatch]);
 
   useEffect(() => {
-    if (currentResume && currentResume.id === id && !isEditingTitle) {
-      setEditedTitle(currentResume.title);
+    if (activeBackendResume && activeBackendResume.id === id && !isEditingTitle) {
+      setEditedTitle(activeBackendResume.title);
     }
-  }, [currentResume, id, isEditingTitle]);
+  }, [activeBackendResume, id, isEditingTitle]);
 
   const handleManualSave = useCallback(async () => {
     if (!currentResume) return;
@@ -516,7 +514,14 @@ const EditorPageContent: React.FC = () => {
     }
   };
 
-  if (!currentResume || currentResume.id !== id) {
+  const isResumeReady = Boolean(
+    activeBackendResume &&
+      activeBackendResume.id === id &&
+      freshLoadedId === id &&
+      resume.id === id
+  );
+
+  if (!isResumeReady) {
     if (error && !isLoading) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
@@ -535,7 +540,7 @@ const EditorPageContent: React.FC = () => {
                   onClick={() => {
                     syncedIdRef.current = null;
                     setFreshLoadedId(null);
-                    loadResume(id)
+                    loadResume(id, { force: true })
                       .then(() => setFreshLoadedId(id))
                       .catch(() => setFreshLoadedId(id));
                   }}
@@ -551,69 +556,67 @@ const EditorPageContent: React.FC = () => {
 
     return (
       <div className="h-screen flex flex-col bg-canvas text-ink overflow-hidden">
-        <SEO title="Resume Editor" noindex />
-        {/* Top Header Skeleton */}
-        <div className="h-16 bg-surface border-b border-border-ui px-4 sm:px-5 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-control bg-canvas animate-pulse" />
-            <div className="space-y-1.5">
-              <div className="w-36 h-4 rounded bg-canvas animate-pulse" />
-              <div className="w-16 h-3 rounded bg-canvas animate-pulse" />
+        <SEO title={knownTitle || 'Resume Editor'} noindex />
+        {/* Geometry-matched Top Header */}
+        <header className="bg-surface border-b border-border-ui px-3 sm:px-5 h-16 flex items-center justify-between gap-3 flex-shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="w-10 h-10 -ml-1 rounded-control flex items-center justify-center text-ink hover:bg-canvas transition-colors flex-shrink-0"
+              aria-label="Back to My resumes"
+              title="Back to My resumes"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="min-w-0 max-w-[180px] sm:max-w-[260px]">
+              {knownTitle ? (
+                <p className="truncate text-[15px] sm:text-[16px] font-bold text-ink">
+                  {knownTitle}
+                </p>
+              ) : (
+                <div className="w-36 h-4 rounded bg-canvas animate-pulse" />
+              )}
+              <p className="text-[12px] text-ink-muted mt-0.5">Loading…</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="hidden lg:block w-24 h-10 rounded-control bg-canvas animate-pulse" />
-            <div className="hidden lg:block w-24 h-10 rounded-control bg-accent-soft/60 animate-pulse" />
-            <div className="w-28 h-10 rounded-control bg-accent/20 animate-pulse" />
+          <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+            <div className="hidden lg:block w-24 h-[42px] rounded-control bg-canvas animate-pulse" />
+            <div className="hidden lg:block w-28 h-[42px] rounded-control bg-accent-soft/60 animate-pulse" />
+            <div className="w-10 h-10 rounded-control bg-canvas animate-pulse" />
+            <div className="w-32 h-[42px] rounded-control bg-accent/20 animate-pulse" />
           </div>
-        </div>
+        </header>
 
-        {/* 2-Pane Workspace Skeleton */}
-        <div className="flex-1 flex min-h-0">
-          <div className="hidden lg:flex flex-col w-[460px] xl:w-[500px] bg-surface border-r border-border-ui p-5 space-y-4">
-            <div className="grid grid-cols-3 gap-2">
-              <div className="h-10 rounded-control bg-accent-soft/60 animate-pulse" />
-              <div className="h-10 rounded-control bg-canvas animate-pulse" />
-              <div className="h-10 rounded-control bg-canvas animate-pulse" />
+        {/* Geometry-matched 2-Pane Workspace */}
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          <aside className="hidden lg:flex flex-col w-[460px] xl:w-[500px] bg-surface border-r border-border-ui flex-shrink-0">
+            <div className="grid grid-cols-3 gap-2 px-5 pt-4 pb-2 flex-shrink-0">
+              <div className="h-[42px] rounded-control bg-accent-soft/60 animate-pulse" />
+              <div className="h-[42px] rounded-control bg-canvas animate-pulse" />
+              <div className="h-[42px] rounded-control bg-canvas animate-pulse" />
             </div>
-            <div className="w-40 h-7 rounded bg-canvas animate-pulse mt-2" />
-            <div className="space-y-2.5">
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="h-[54px] rounded-[12px] bg-canvas animate-pulse" />
-              ))}
-            </div>
-          </div>
-
-          <div className="flex-1 flex flex-col items-center justify-center p-6 gap-4">
-            <div className="w-full max-w-[520px] aspect-[210/296.5] max-h-[75vh] bg-surface rounded-[6px] border border-border-ui shadow-sm p-8 space-y-4 animate-pulse">
-              <div className="w-44 h-6 rounded bg-canvas mx-auto" />
-              <div className="w-32 h-3.5 rounded bg-canvas mx-auto" />
-              <div className="h-px bg-border-ui my-4" />
-              <div className="space-y-2">
-                <div className="w-28 h-3.5 rounded bg-canvas" />
-                <div className="w-full h-3 rounded bg-canvas" />
-                <div className="w-5/6 h-3 rounded bg-canvas" />
-              </div>
-              <div className="space-y-2 pt-3">
-                <div className="w-32 h-3.5 rounded bg-canvas" />
-                <div className="w-full h-3 rounded bg-canvas" />
-                <div className="w-11/12 h-3 rounded bg-canvas" />
-                <div className="w-4/5 h-3 rounded bg-canvas" />
+            <div className="px-5 py-4 space-y-4">
+              <div className="w-40 h-7 rounded bg-canvas animate-pulse" />
+              <div className="space-y-2.5">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="h-[54px] rounded-[12px] bg-canvas animate-pulse" />
+                ))}
               </div>
             </div>
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-border-ui text-[13px] font-medium text-ink-muted shadow-xs">
-              <span className="w-3.5 h-3.5 rounded-full border-2 border-accent border-t-transparent animate-spin" />
-              <span>Opening workspace…</span>
-            </div>
-          </div>
+          </aside>
+
+          <main className="flex-1 min-w-0 min-h-0 bg-canvas flex flex-col">
+            <EditorPreviewSkeleton />
+          </main>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex flex-col bg-canvas text-ink animate-editor-enter print:h-auto print:overflow-visible print:bg-white print:block">
-      <SEO title={currentResume.title || 'Resume Editor'} noindex />
+    <div className="h-screen flex flex-col bg-canvas text-ink print:h-auto print:overflow-visible print:bg-white print:block">
+      <SEO title={activeBackendResume!.title || 'Resume Editor'} noindex />
       <QuickStartTutorial
         resumeId={id}
         isNewResume={isNewResume}
@@ -654,7 +657,7 @@ const EditorPageContent: React.FC = () => {
                 className="block w-full text-left truncate text-[15px] sm:text-[16px] font-bold text-ink hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
                 title="Click to rename resume"
               >
-                {editedTitle || currentResume.title}
+                {editedTitle || activeBackendResume!.title}
               </button>
             )}
             <div className="mt-0.5">
@@ -813,6 +816,7 @@ const EditorPageContent: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setShowMoreMenu(false);
+                    setActiveMode('edit');
                     setActiveSectionId(null);
                     setShowTour(true);
                   }}

@@ -5,7 +5,7 @@
  */
 
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { AuthSplitLayout } from '../components/Layout/AuthSplitLayout';
 import { Button } from '../components/UI/Button';
@@ -14,7 +14,16 @@ import { SEO } from '../components/common/SEO';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { login, loginWithOAuth, isLoading, error, clearError } = useAuth();
+  const urlErrorParam = searchParams.get('error');
+  const urlErrorMessage =
+    urlErrorParam === 'timeout'
+      ? 'Sign-in timed out while completing OAuth. Please try signing in again.'
+      : urlErrorParam
+      ? 'Sign-in could not be completed. Please try again.'
+      : null;
+  const displayError = error || urlErrorMessage;
 
   const [formData, setFormData] = useState({
     email: '',
@@ -81,12 +90,12 @@ export const LoginPage: React.FC = () => {
       </div>
 
       <form className="mt-7 space-y-5" onSubmit={handleSubmit} noValidate>
-        {error && (
+        {displayError && (
           <div
             role="alert"
             className="rounded-control bg-danger-soft border border-danger/25 px-4 py-3 text-[13px] font-medium text-danger"
           >
-            {error}
+            {displayError}
           </div>
         )}
 

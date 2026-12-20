@@ -438,7 +438,7 @@ export const validateATS = (resume: Resume): ATSValidation => {
   const hasPhone = Boolean(personalInfo.phone?.trim() && isValidPhone(personalInfo.phone.trim()));
 
   const nonStandardSection = sections.find((section) => {
-    if (!section.enabled) return false;
+    if (!section.enabled || section.type === 'custom') return false;
     const normalizedTitle = section.title.toLowerCase().trim();
     return !STANDARD_SECTION_HEADERS.some(
       (header) => normalizedTitle.includes(header) || header.includes(normalizedTitle)
@@ -446,6 +446,9 @@ export const validateATS = (resume: Resume): ATSValidation => {
   });
 
   const dateIssues = validateDateFormats(resume);
+  const firstDateFixSection = dateIssues[0]?.id?.startsWith('invalid-edu-')
+    ? 'education'
+    : 'experience';
   const primaryFont = (layout?.fontFamily || 'Inter').split(',')[0].replace(/['"]/g, '').trim();
   const isSafeFont = ATS_SAFE_FONTS.some((f) => f.toLowerCase() === primaryFont.toLowerCase());
 
@@ -491,7 +494,7 @@ export const validateATS = (resume: Resume): ATSValidation => {
         dateIssues.length === 0
           ? 'Dates follow a consistent month/year format.'
           : 'Use consistent formats like Jan 2023 or 01/2023 across entries.',
-      fixSection: 'experience',
+      fixSection: firstDateFixSection,
     },
     {
       id: 'formatting-layout',

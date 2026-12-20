@@ -1,17 +1,19 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Resume, ResumeSection, WorkExperience, Education, Project, Certification, AdditionalInfoItem } from '../types/resume.types';
 import { ResumePreview } from '../components/Preview/ResumePreview';
 import { QueryProvider } from '../lib/QueryProvider';
+import { useTemplateBySlug } from './useTemplates';
 
-// A4 Dimensions in MM
-const PAGE_HEIGHT_MM = 297;
+// A4 Dimensions in MM — aligned with .resume-page height (296.5mm) minus safety buffer
+// so full pages never clip bottom text inside overflow-hidden page containers.
+const PAGE_HEIGHT_MM = 296.5;
 // Pixels per inch / mm (approximate for screen)
 // 1in = 96px
 // 1mm = 3.7795px
 const PX_PER_MM = 3.7795;
-const PAGE_HEIGHT_PX = Math.ceil(PAGE_HEIGHT_MM * PX_PER_MM);
+const PAGE_HEIGHT_PX = Math.floor(PAGE_HEIGHT_MM * PX_PER_MM) - 4;
 
 interface MeasuredItem {
     index: number;
@@ -37,8 +39,14 @@ export const useResumePagination = (
     options?: { paused?: boolean }
 ) => {
     const paused = options?.paused ?? false;
-    const [paginatedResumes, setPaginatedResumes] = useState<Resume[]>([]);
-    const [isCalculating, setIsCalculating] = useState(true);
+    const { template: apiTemplate } = useTemplateBySlug(resume?.template);
+    const templateSignature = `${resume?.id ?? ''}::${resume?.template ?? ''}::${apiTemplate?.engineType ?? 'builtin'}::${apiTemplate?.updatedAt ?? ''}`;
+
+    // Start with the full resume as page 1 so the preview renders immediately on frame 1
+    // instead of showing a blank gray canvas while pagination measures in the background.
+    const [paginatedResumes, setPaginatedResumes] = useState<Resume[]>(() => [resume]);
+    const [isCalculating, setIsCalculating] = useState(false);
+    const lastMeasuredSignatureRef = useRef<string | null>(null);
 
     const calculatePages = useCallback(async (isCancelled: () => boolean) => {
         setIsCalculating(true);
@@ -72,9 +80,19 @@ export const useResumePagination = (
                 );
             });
 
-            // Small delay to ensure layout is computed (images, fonts, etc.)
-            await document.fonts.ready;
-            await new Promise(resolve => setTimeout(resolve, 50));
+            // Wait for fonts and a single layout frame (no arbitrary 50ms delay)
+            if (document.fonts?.ready) {
+                await document.fonts.ready;
+            }
+            if (isCancelled()) return;
+
+            await new Promise<void>((resolve) => {
+                if (typeof requestAnimationFrame === 'function') {
+                    requestAnimationFrame(() => resolve());
+                } else {
+                    setTimeout(resolve, 0);
+                }
+            });
 
             if (isCancelled()) return;
 
@@ -379,6 +397,7 @@ export const useResumePagination = (
         }
 
         if (!isCancelled()) {
+            lastMeasuredSignatureRef.current = templateSignature;
             setPaginatedResumes(pages);
             setIsCalculating(false);
         }
@@ -388,22 +407,54 @@ export const useResumePagination = (
                 container.parentNode.removeChild(container);
             }
         }
-    }, [resume]);
+    }, [resume, templateSignature]);
 
     useEffect(() => {
         if (paused) return;
         let cancelled = false;
-        // Debounce
+        const isImmediate = lastMeasuredSignatureRef.current !== templateSignature;
+
+        if (isImmediate) {
+            // Schedule on the next animation frame (0ms debounce) for initial load,
+            // resume switch, or template change — avoids blocking first paint or React flushSync warnings.
+            let rafId: number | null = null;
+            let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+            const run = () => {
+                if (!cancelled) {
+                    calculatePages(() => cancelled);
+                }
+            };
+            if (typeof requestAnimationFrame === 'function') {
+                rafId = requestAnimationFrame(run);
+            } else {
+                fallbackTimer = setTimeout(run, 0);
+            }
+            return () => {
+                cancelled = true;
+                if (rafId !== null) cancelAnimationFrame(rafId);
+                if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+            };
+        }
+
+        // Debounce live typing/layout edits on the same resume to avoid DOM thrashing
         const timer = setTimeout(() => {
             calculatePages(() => cancelled);
-        }, 500);
+        }, 250);
         return () => {
             cancelled = true;
             clearTimeout(timer);
         };
-    }, [calculatePages, paused]);
+    }, [calculatePages, paused, templateSignature]);
 
-    return { paginatedResumes, isCalculating };
+    // Never leak stale pages from a different resume ID or template
+    const effectivePaginatedResumes =
+        paginatedResumes.length > 0 &&
+        paginatedResumes[0]?.id === resume.id &&
+        paginatedResumes[0]?.template === resume.template
+            ? paginatedResumes
+            : [resume];
+
+    return { paginatedResumes: effectivePaginatedResumes, isCalculating };
 };
 
 // Helpers (Same as before)

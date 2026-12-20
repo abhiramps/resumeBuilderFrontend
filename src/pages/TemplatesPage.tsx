@@ -4,7 +4,7 @@
  * inspect page count in a live preview modal, and apply without losing data.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout/AppShell';
 import { SEO } from '../components/common/SEO';
@@ -35,6 +35,33 @@ export const TemplatesPage: React.FC = () => {
 
   const [previewTemplate, setPreviewTemplate] = useState<ApiResumeTemplate | null>(null);
   const [isApplying, setIsApplying] = useState(false);
+  const [applyError, setApplyError] = useState<string | null>(null);
+  const previewContainerRef = useRef<HTMLDivElement>(null);
+  const [previewContainerWidth, setPreviewContainerWidth] = useState<number>(560);
+
+  useEffect(() => {
+    if (!previewTemplate) {
+      setApplyError(null);
+      return;
+    }
+    const el = previewContainerRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      const style = window.getComputedStyle(el);
+      const padX =
+        (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const available = Math.max(200, el.clientWidth - padX);
+      setPreviewContainerWidth(Math.min(560, available));
+    };
+    updateWidth();
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [previewTemplate]);
+
+  const previewScale = Math.min(0.705, Math.max(0.28, previewContainerWidth / 794));
+  const scaledPageWidth = Math.round(794 * previewScale);
+  const scaledPageHeight = Math.round(1121 * previewScale);
 
   useEffect(() => {
     if (resumes.length === 0) {
@@ -76,12 +103,15 @@ export const TemplatesPage: React.FC = () => {
     return { ...baseResume, template: previewTemplate.slug };
   }, [baseResume, previewTemplate]);
 
-  const { paginatedResumes } = useResumePagination(previewResumeForModal);
+  const { paginatedResumes } = useResumePagination(previewResumeForModal, {
+    paused: !previewTemplate,
+  });
   const previewPageCount = Math.max(1, paginatedResumes.length);
 
   const handleApplyTemplate = async () => {
     if (!previewTemplate) return;
     setIsApplying(true);
+    setApplyError(null);
     try {
       if (latestBackendResume) {
         await loadResume(latestBackendResume.id);
@@ -121,8 +151,9 @@ export const TemplatesPage: React.FC = () => {
         setPreviewTemplate(null);
         navigate(`/editor/${created.id}`);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to apply template:', err);
+      setApplyError(err?.message || 'Failed to apply template. Please try again.');
     } finally {
       setIsApplying(false);
     }
@@ -219,25 +250,37 @@ export const TemplatesPage: React.FC = () => {
               </div>
             </div>
 
+            {applyError && (
+              <div
+                role="alert"
+                className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
+              >
+                {applyError}
+              </div>
+            )}
+
             {/* Scaled multi-page preview */}
-            <div className="bg-canvas rounded-card border border-border-ui p-4 sm:p-6 max-h-[55vh] overflow-y-auto flex flex-col items-center gap-4">
+            <div
+              ref={previewContainerRef}
+              className="bg-canvas rounded-card border border-border-ui p-3 sm:p-6 max-h-[42vh] sm:max-h-[55vh] overflow-y-auto flex flex-col items-center gap-4"
+            >
               {paginatedResumes.map((pageResume, pageIdx) => (
                 <div
                   key={pageIdx}
                   className="bg-white shadow-md ring-1 ring-ink/5 overflow-hidden flex-shrink-0"
                   style={{
-                    width: 'min(100%, 560px)',
-                    aspectRatio: '210 / 296.5',
+                    width: `${scaledPageWidth}px`,
+                    height: `${scaledPageHeight}px`,
                     position: 'relative',
                   }}
                 >
                   <div
                     style={{
                       width: '794px',
-                      height: '1123px',
-                      transform: 'scale(0.705)',
+                      height: '1121px',
+                      transform: `scale(${previewScale})`,
                       transformOrigin: 'top left',
-                      padding: `${(pageResume.layout?.pageMargins?.top ?? 0.6) * 72}px ${(pageResume.layout?.pageMargins?.right ?? 0.6) * 72}px ${(pageResume.layout?.pageMargins?.bottom ?? 0.6) * 72}px ${(pageResume.layout?.pageMargins?.left ?? 0.6) * 72}px`,
+                      padding: `${(pageResume.layout?.pageMargins?.top ?? 0.6) * 96}px ${(pageResume.layout?.pageMargins?.right ?? 0.6) * 96}px ${(pageResume.layout?.pageMargins?.bottom ?? 0.6) * 96}px ${(pageResume.layout?.pageMargins?.left ?? 0.6) * 96}px`,
                     }}
                     className="pointer-events-none select-none"
                   >
@@ -247,11 +290,11 @@ export const TemplatesPage: React.FC = () => {
               ))}
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-2">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
               <p className="text-[12px] text-ink-muted">
                 All your resume text and sections remain intact when switching templates.
               </p>
-              <div className="flex items-center gap-2.5 flex-shrink-0">
+              <div className="flex items-center justify-end gap-2.5 flex-shrink-0">
                 <Button
                   variant="secondary"
                   onClick={() => setPreviewTemplate(null)}

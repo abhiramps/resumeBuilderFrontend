@@ -256,7 +256,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
   const [newSectionTitle, setNewSectionTitle] = useState('');
   const [removedUndoState, setRemovedUndoState] = useState<{
     section: ResumeSection;
-    previousSections: ResumeSection[];
+    originalIndex: number;
   } | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -391,7 +391,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
 
   const handleRemoveSection = (section: ResumeSection) => {
     setOpenMenuSectionId(null);
-    const previousSections = [...resume.sections];
+    const originalIndex = resume.sections.findIndex((s) => s.id === section.id);
     const updated = resume.sections.filter((s) => s.id !== section.id);
     dispatch({ type: 'DELETE_SECTION', payload: section.id });
     saveSectionsToBackend(updated);
@@ -400,7 +400,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
       onSelectSection(null);
     }
 
-    setRemovedUndoState({ section, previousSections });
+    setRemovedUndoState({ section, originalIndex: Math.max(0, originalIndex) });
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     undoTimerRef.current = setTimeout(() => {
       setRemovedUndoState(null);
@@ -409,12 +409,21 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
 
   const handleUndoRemove = () => {
     if (!removedUndoState) return;
-    const { previousSections } = removedUndoState;
+    const { section, originalIndex } = removedUndoState;
+    // Re-insert only the removed section at its original position, preserving intervening edits
+    const withoutDup = resume.sections.filter((s) => s.id !== section.id);
+    const insertIdx = Math.min(originalIndex, withoutDup.length);
+    const restored = [
+      ...withoutDup.slice(0, insertIdx),
+      section,
+      ...withoutDup.slice(insertIdx),
+    ].map((s, idx) => ({ ...s, order: idx }));
+
     dispatch({
       type: 'SET_RESUME',
-      payload: { ...resume, sections: previousSections },
+      payload: { ...resume, sections: restored },
     });
-    saveSectionsToBackend(previousSections);
+    saveSectionsToBackend(restored);
     setRemovedUndoState(null);
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
   };
@@ -593,8 +602,8 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                   : 'bg-canvas hover:bg-[#ECEFF7]'
               }`}
             >
-              <span className="w-8 h-10 -ml-1 flex items-center justify-center text-ink-muted/60">
-                <GripVertical className="w-4 h-4" />
+              <span className="w-8 h-10 -ml-1 flex items-center justify-center text-accent/70">
+                <span className="w-2 h-2 rounded-full bg-accent/60" aria-hidden="true" />
               </span>
               <span className="flex-1 text-[15px] font-semibold text-ink">
                 Personal details
@@ -602,7 +611,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
               {personalInfoComplete && (
                 <Check className="w-4 h-4 text-ink-subtle mr-2" aria-label="Completed" />
               )}
-              <MoreHorizontal className="w-4 h-4 text-ink-muted mr-2" aria-hidden="true" />
+              <span className="text-[11px] font-semibold text-ink-muted mr-2">Pinned</span>
             </button>
 
             {/* Sortable Sections */}

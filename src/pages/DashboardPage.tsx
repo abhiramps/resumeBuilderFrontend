@@ -71,6 +71,7 @@ export const DashboardPage: React.FC = () => {
     isLoading,
     error,
     listResumes,
+    prefetchResume,
     deleteResume,
     duplicateResume,
   } = useResumeBackend();
@@ -96,7 +97,7 @@ export const DashboardPage: React.FC = () => {
   const viewOptionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    listResumes().catch((err) => console.error('Failed to load resumes:', err));
+    listResumes({ limit: 100 }).catch((err) => console.error('Failed to load resumes:', err));
   }, [listResumes]);
 
   // Close menus on outside click / Escape
@@ -186,14 +187,18 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const handleConfirmDelete = async () => {
     if (!resumeToDelete) return;
     setIsDeleting(true);
+    setDeleteError(null);
     try {
       await deleteResume(resumeToDelete.id);
       setResumeToDelete(null);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to delete resume:', err);
+      setDeleteError(err?.message || 'Failed to delete resume. Please try again.');
     } finally {
       setIsDeleting(false);
     }
@@ -289,6 +294,7 @@ export const DashboardPage: React.FC = () => {
       {!isLoading && latestResume ? (
         <section
           aria-label="Continue editing"
+          onMouseEnter={() => prefetchResume(latestResume.id)}
           className="relative overflow-hidden rounded-hero bg-ink text-white px-6 py-7 sm:px-9 sm:py-8 mb-8"
         >
           {/* Subtle decorative concentric circles on desktop */}
@@ -322,6 +328,9 @@ export const DashboardPage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-4 sm:gap-5">
               <button
                 type="button"
+                onMouseEnter={() => prefetchResume(latestResume.id)}
+                onFocus={() => prefetchResume(latestResume.id)}
+                onPointerDown={() => prefetchResume(latestResume.id)}
                 onClick={() => navigate(`/editor/${latestResume.id}?tab=edit`)}
                 className="inline-flex items-center justify-center gap-2 px-6 min-h-[44px] rounded-control bg-surface text-ink text-[14px] font-semibold hover:bg-accent-soft transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
               >
@@ -330,6 +339,9 @@ export const DashboardPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                onMouseEnter={() => prefetchResume(latestResume.id)}
+                onFocus={() => prefetchResume(latestResume.id)}
+                onPointerDown={() => prefetchResume(latestResume.id)}
                 onClick={() => navigate(`/editor/${latestResume.id}?tab=ats`)}
                 className="inline-flex items-center gap-1.5 min-h-[44px] px-2 text-[14px] font-semibold text-white/90 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-control"
               >
@@ -583,6 +595,8 @@ export const DashboardPage: React.FC = () => {
               return (
                 <div
                   key={resume.id}
+                  onMouseEnter={() => !bulkSelectMode && prefetchResume(resume.id)}
+                  onPointerDown={() => !bulkSelectMode && prefetchResume(resume.id)}
                   onClick={() =>
                     bulkSelectMode
                       ? handleToggleSelect(resume.id)
@@ -686,6 +700,8 @@ export const DashboardPage: React.FC = () => {
                 return (
                   <article
                     key={resume.id}
+                    onMouseEnter={() => !bulkSelectMode && prefetchResume(resume.id)}
+                    onPointerDown={() => !bulkSelectMode && prefetchResume(resume.id)}
                     onClick={() =>
                       bulkSelectMode
                         ? handleToggleSelect(resume.id)
@@ -732,6 +748,7 @@ export const DashboardPage: React.FC = () => {
                       <div className="flex items-center gap-1.5 flex-shrink-0">
                         <button
                           type="button"
+                          onFocus={() => prefetchResume(resume.id)}
                           onClick={(e) => {
                             e.stopPropagation();
                             navigate(`/editor/${resume.id}`);
@@ -805,11 +822,24 @@ export const DashboardPage: React.FC = () => {
       {/* Delete Resume Confirmation Modal */}
       <Modal
         isOpen={!!resumeToDelete}
-        onClose={() => setResumeToDelete(null)}
+        onClose={() => {
+          if (!isDeleting) {
+            setResumeToDelete(null);
+            setDeleteError(null);
+          }
+        }}
         title="Delete resume"
         size="sm"
       >
         <div className="space-y-4">
+          {deleteError && (
+            <div
+              role="alert"
+              className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
+            >
+              {deleteError}
+            </div>
+          )}
           <p className="text-[14px] text-ink-muted leading-relaxed">
             Are you sure you want to permanently delete{' '}
             <span className="font-semibold text-ink">{resumeToDelete?.title}</span>? This cannot be undone.
@@ -817,7 +847,10 @@ export const DashboardPage: React.FC = () => {
           <div className="flex justify-end gap-2.5 pt-2">
             <Button
               variant="secondary"
-              onClick={() => setResumeToDelete(null)}
+              onClick={() => {
+                setResumeToDelete(null);
+                setDeleteError(null);
+              }}
               disabled={isDeleting}
             >
               Cancel
