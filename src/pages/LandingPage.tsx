@@ -418,16 +418,16 @@ export const LandingPage: React.FC = () => {
           }}
         />
 
-        <div className="relative z-10 max-w-[1200px] mx-auto w-full px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-16 sm:pb-20">
-          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div className="relative z-10 max-w-[1200px] mx-auto w-full px-4 sm:px-6 lg:px-8 pt-8 pb-12 sm:pt-16 sm:pb-20">
+          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left Copy Column */}
-            <div className="lg:col-span-6 min-w-0 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-accent-border/40 shadow-sm text-accent text-[13px] font-semibold">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>AI-First Resume Engine · 100% Free · Exact A4 PDF</span>
+            <div className="lg:col-span-6 min-w-0 space-y-5 sm:space-y-6 text-center lg:text-left">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-accent-border/40 shadow-sm text-accent text-[12px] sm:text-[13px] font-semibold max-w-full">
+                <Sparkles className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate">AI-First Resume Engine · 100% Free · A4 PDF</span>
               </div>
 
-              <h1 className="text-[36px] sm:text-[50px] font-bold tracking-tight text-ink leading-[1.09]">
+              <h1 className="text-[32px] sm:text-[48px] lg:text-[50px] font-bold tracking-tight text-ink leading-[1.1]">
                 Build an{" "}
                 <span className="bg-gradient-to-r from-accent via-[#725CEB] to-[#3B289B] bg-clip-text text-transparent">
                   AI-structured, ATS-proof
@@ -435,59 +435,64 @@ export const LandingPage: React.FC = () => {
                 resume in minutes.
               </h1>
 
-              <p className="text-[16px] sm:text-[18px] text-ink-muted leading-relaxed max-w-xl">
+              <p className="text-[15px] sm:text-[18px] text-ink-muted leading-relaxed max-w-xl mx-auto lg:mx-0">
                 Upload any PDF or DOCX and let AI parse, structure, and enhance your
                 sections with transparent confidence scores. Edit directly on a live A4
                 canvas and export crisp, watermark-free PDFs.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Link to={primaryCtaTo}>
-                  <Button variant="primary" size="lg" className="px-7 shadow-[0_8px_24px_rgba(87,66,206,0.28)]">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-1">
+                <Link to={primaryCtaTo} className="w-full sm:w-auto">
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    className="sm:w-auto px-7 shadow-[0_8px_24px_rgba(87,66,206,0.28)]"
+                  >
                     <Sparkles className="w-4 h-4 mr-2" />
                     <span>{primaryCtaLabel}</span>
                     <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 </Link>
-                <a href="#ai-engine">
-                  <Button variant="secondary" size="lg" className="px-6">
+                <a href="#ai-engine" className="w-full sm:w-auto">
+                  <Button variant="secondary" size="lg" fullWidth className="sm:w-auto px-6">
                     See AI engine
                   </Button>
                 </a>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-[13px] text-ink-muted">
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-2 pt-1 text-[12px] sm:text-[13px] text-ink-muted">
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="w-4 h-4 text-success stroke-[2.5]" />
+                  <Check className="w-4 h-4 text-success stroke-[2.5] flex-shrink-0" />
                   No credit card required
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="w-4 h-4 text-success stroke-[2.5]" />
+                  <Check className="w-4 h-4 text-success stroke-[2.5] flex-shrink-0" />
                   AI PDF, DOCX &amp; TXT import
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="w-4 h-4 text-success stroke-[2.5]" />
-                  Direct inline canvas editing
+                  <Check className="w-4 h-4 text-success stroke-[2.5] flex-shrink-0" />
+                  Direct canvas editing
                 </span>
               </div>
             </div>
 
             {/* Right Interactive Live AI Preview Showcase */}
             <div className="lg:col-span-6 min-w-0">
-              <div className="relative rounded-[20px] bg-surface/90 backdrop-blur-md border border-border-ui p-3 sm:p-4 shadow-[0_20px_60px_rgba(24,33,57,0.10)]">
+              <div className="relative rounded-[18px] sm:rounded-[20px] bg-surface/90 backdrop-blur-md border border-border-ui p-3 sm:p-4 shadow-[0_20px_60px_rgba(24,33,57,0.10)]">
                 {/* Interactive Template Switcher Header */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-border-ui px-1">
-                  <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 mb-3 border-b border-border-ui">
+                  <div className="inline-flex items-center justify-center sm:justify-start gap-1.5 text-[12px] font-semibold text-ink-muted">
                     <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
                     <span>Live interactive preview</span>
                   </div>
-                  <div className="flex items-center gap-1 bg-canvas p-1 rounded-control border border-border-ui">
+                  <div className="flex items-center justify-between sm:justify-start gap-1 bg-canvas p-1 rounded-control border border-border-ui">
                     {HERO_TEMPLATES.map((tpl) => (
                       <button
                         key={tpl.slug}
                         type="button"
                         onClick={() => setHeroTemplate(tpl.slug)}
-                        className={`px-2.5 py-1 rounded-[7px] text-[12px] font-semibold transition-colors ${
+                        className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-[7px] text-[11px] sm:text-[12px] font-semibold text-center whitespace-nowrap transition-colors ${
                           heroTemplate === tpl.slug
                             ? "bg-accent text-white shadow-xs"
                             : "text-ink-muted hover:text-ink"
@@ -505,7 +510,7 @@ export const LandingPage: React.FC = () => {
                     variant="showcase"
                     templateOverride={heroTemplate}
                     backdropColor="#EEEBFF"
-                    className="w-full h-[380px] sm:h-[460px] border border-border-ui/70"
+                    className="w-full h-[340px] sm:h-[460px] border border-border-ui/70"
                   />
 
                   {/* Floating Telemetry Pills (Desktop/Tablet) */}
@@ -520,21 +525,35 @@ export const LandingPage: React.FC = () => {
                     </div>
                   </div>
                 </div>
+
+                {/* Compact Telemetry Strip (Mobile) */}
+                <div className="grid grid-cols-2 gap-2 mt-3 sm:hidden">
+                  <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-control bg-ink text-white text-[11px] font-semibold">
+                    <Sparkles className="w-3.5 h-3.5 text-accent-on-dark flex-shrink-0" />
+                    <span className="truncate">AI Match · 96%</span>
+                  </div>
+                  <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-control bg-success-soft text-success text-[11px] font-semibold border border-success/20">
+                    <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span className="truncate">ATS · 5/5 Passed</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
           {/* 4-Stat Capability Strip */}
-          <div className="mt-12 sm:mt-16 grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
+          <div className="mt-10 sm:mt-16 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             {METRICS.map((item) => (
               <div
                 key={item.label}
-                className="bg-surface/90 backdrop-blur-sm border border-border-ui rounded-card px-4 py-4 sm:px-5 sm:py-5"
+                className="bg-surface/90 backdrop-blur-sm border border-border-ui rounded-card px-3.5 py-3.5 sm:px-5 sm:py-5 text-center sm:text-left"
               >
-                <p className="text-[18px] sm:text-[22px] font-bold tracking-tight text-ink">
+                <p className="text-[15px] sm:text-[21px] font-bold tracking-tight text-ink whitespace-nowrap">
                   {item.value}
                 </p>
-                <p className="text-[13px] text-ink-muted mt-0.5">{item.label}</p>
+                <p className="text-[12px] sm:text-[13px] text-ink-muted mt-1 leading-snug">
+                  {item.label}
+                </p>
               </div>
             ))}
           </div>
@@ -544,7 +563,7 @@ export const LandingPage: React.FC = () => {
       {/* Dark Futuristic AI Engine Interactive Showcase */}
       <section
         id="ai-engine"
-        className="relative overflow-hidden bg-ink text-white py-16 sm:py-24"
+        className="relative overflow-hidden bg-ink text-white py-14 sm:py-24 scroll-mt-16"
       >
         <div
           className="pointer-events-none absolute inset-0"
@@ -556,22 +575,22 @@ export const LandingPage: React.FC = () => {
         />
 
         <div className="relative z-10 max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl space-y-3 mb-10">
+          <div className="max-w-2xl space-y-3 mb-8 sm:mb-10 text-center sm:text-left mx-auto sm:mx-0">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-accent-on-dark text-[12px] font-semibold uppercase tracking-[0.08em]">
               <Cpu className="w-3.5 h-3.5" />
               <span>AI-First Architecture</span>
             </div>
-            <h2 className="text-[28px] sm:text-[38px] font-bold tracking-tight leading-tight">
+            <h2 className="text-[26px] sm:text-[38px] font-bold tracking-tight leading-tight">
               Intelligent parsing &amp; enhancement—with you in full control.
             </h2>
-            <p className="text-[15px] sm:text-[16px] text-white/75 leading-relaxed">
+            <p className="text-[14px] sm:text-[16px] text-white/75 leading-relaxed">
               No black-box rewrites. Inspect every detected section, boost complex layouts
               with on-demand AI, and verify ATS guardrails before exporting.
             </p>
           </div>
 
-          {/* Interactive 3-Tab Switcher */}
-          <div className="flex flex-wrap gap-2 mb-8">
+          {/* Interactive 3-Tab Switcher (Single balanced row on mobile) */}
+          <div className="grid grid-cols-3 sm:inline-flex gap-2 mb-6 sm:mb-8">
             {AI_PIPELINE_TABS.map((tab) => {
               const isActive = tab.key === activeAiTab;
               return (
@@ -579,7 +598,7 @@ export const LandingPage: React.FC = () => {
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveAiTab(tab.key)}
-                  className={`px-4 min-h-[42px] rounded-control text-[13px] sm:text-[14px] font-semibold transition-all border ${
+                  className={`px-2 sm:px-4 min-h-[42px] rounded-control text-[12px] sm:text-[14px] font-semibold text-center leading-tight transition-all border ${
                     isActive
                       ? "bg-accent text-white border-accent-border shadow-[0_0_24px_rgba(87,66,206,0.45)]"
                       : "bg-white/5 text-white/75 border-white/10 hover:bg-white/10 hover:text-white"
@@ -782,12 +801,12 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* How It Works — 3-Step Pipeline */}
-      <section id="workflow" className="max-w-[1200px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
-        <div className="max-w-2xl mb-12">
+      <section id="workflow" className="max-w-[1200px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-14 sm:py-24 scroll-mt-16">
+        <div className="max-w-2xl mb-10 sm:mb-12 text-center sm:text-left mx-auto sm:mx-0">
           <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
             How it works
           </p>
-          <h2 className="text-[28px] sm:text-[34px] font-bold tracking-tight text-ink mt-1.5">
+          <h2 className="text-[26px] sm:text-[34px] font-bold tracking-tight text-ink mt-1.5">
             From raw file to interview-ready PDF in three steps
           </h2>
         </div>
@@ -819,29 +838,29 @@ export const LandingPage: React.FC = () => {
       {/* Templates Showcase with Category Filters */}
       <section
         id="templates"
-        className="bg-surface border-y border-border-ui py-16 sm:py-20"
+        className="bg-surface border-y border-border-ui py-14 sm:py-20 scroll-mt-16"
       >
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7 sm:mb-8 text-center md:text-left">
             <div>
               <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
                 ATS-Verified Layouts
               </p>
-              <h2 className="text-[28px] sm:text-[34px] font-bold tracking-tight text-ink mt-1">
+              <h2 className="text-[26px] sm:text-[34px] font-bold tracking-tight text-ink mt-1">
                 Templates built for clarity
               </h2>
-              <p className="text-[15px] text-ink-muted mt-1.5">
+              <p className="text-[14px] sm:text-[15px] text-ink-muted mt-1.5">
                 Compare layouts with your real content and switch anytime without losing a single word.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-4 sm:flex sm:flex-wrap items-center justify-center md:justify-end gap-1.5 sm:gap-2">
               {(["all", "executive", "modern", "technical"] as TemplateFilter[]).map((filter) => (
                 <button
                   key={filter}
                   type="button"
                   onClick={() => setTemplateFilter(filter)}
-                  className={`px-3.5 min-h-[36px] rounded-control text-[13px] font-semibold capitalize transition-colors ${
+                  className={`px-2 sm:px-3.5 min-h-[36px] rounded-control text-[12px] sm:text-[13px] font-semibold capitalize text-center transition-colors ${
                     templateFilter === filter
                       ? "bg-accent text-white"
                       : "bg-canvas text-ink-muted hover:text-ink border border-border-ui"
@@ -853,30 +872,30 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             {filteredTemplates.map((tpl, idx) => {
               const slug = tpl.realSlug || tpl.slug;
               return (
                 <div
                   key={tpl.slug}
-                  className="relative group bg-surface border border-border-ui rounded-card p-3 hover:border-accent-border hover:shadow-[0_10px_30px_rgba(87,66,206,0.10)] transition-all"
+                  className="relative group bg-surface border border-border-ui rounded-card p-2 sm:p-3 hover:border-accent-border hover:shadow-[0_10px_30px_rgba(87,66,206,0.10)] transition-all"
                 >
                   <LiveResumeThumbnail
                     templateOverride={slug}
                     backdropColor={getTemplateBackdropColor(slug, idx)}
-                    className="w-full h-[220px]"
+                    className="w-full h-[175px] sm:h-[220px]"
                   />
-                  <div className="pt-3.5 px-1 flex items-center justify-between gap-2">
-                    <div>
+                  <div className="pt-2.5 sm:pt-3.5 px-1 flex items-center justify-between gap-1.5">
+                    <div className="min-w-0">
                       <Link
                         to={isAuthenticated ? "/templates" : "/signup"}
-                        className="text-[16px] font-bold text-ink after:absolute after:inset-0 focus-visible:outline-none"
+                        className="text-[14px] sm:text-[16px] font-bold text-ink after:absolute after:inset-0 focus-visible:outline-none block truncate"
                       >
                         {tpl.name}
                       </Link>
-                      <p className="text-[13px] text-ink-muted">{tpl.subtitle}</p>
+                      <p className="text-[12px] sm:text-[13px] text-ink-muted truncate">{tpl.subtitle}</p>
                     </div>
-                    <ArrowRight className="w-4 h-4 text-accent opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <ArrowRight className="w-4 h-4 text-accent opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 hidden sm:block" />
                   </div>
                 </div>
               );
@@ -896,15 +915,15 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* Modular Bento Feature Grid */}
-      <section id="features" className="max-w-[1200px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
-        <div className="max-w-2xl mb-12">
+      <section id="features" className="max-w-[1200px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-14 sm:py-24 scroll-mt-16">
+        <div className="max-w-2xl mb-10 sm:mb-12 text-center sm:text-left mx-auto sm:mx-0">
           <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
             Built for modern job seekers
           </p>
-          <h2 className="text-[28px] sm:text-[34px] font-bold tracking-tight text-ink mt-1.5">
+          <h2 className="text-[26px] sm:text-[34px] font-bold tracking-tight text-ink mt-1.5">
             Everything you need, engineered without clutter
           </h2>
-          <p className="text-[15px] text-ink-muted mt-2 leading-relaxed">
+          <p className="text-[14px] sm:text-[15px] text-ink-muted mt-2 leading-relaxed">
             A futuristic AI-assisted workspace that keeps your content structured, versioned,
             and pixel-accurate from first draft to final export.
           </p>
@@ -1030,20 +1049,60 @@ export const LandingPage: React.FC = () => {
       {/* Competitive Comparison Matrix */}
       <section
         id="compare"
-        className="bg-surface border-y border-border-ui py-16 sm:py-20"
+        className="bg-surface border-y border-border-ui py-14 sm:py-20 scroll-mt-16"
       >
         <div className="max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-10">
+          <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
             <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
               Why switch
             </p>
-            <h2 className="text-[28px] sm:text-[34px] font-bold tracking-tight text-ink mt-1.5">
+            <h2 className="text-[26px] sm:text-[34px] font-bold tracking-tight text-ink mt-1.5">
               Built to beat broken docs and paywalled builders
             </h2>
           </div>
 
-          <div className="overflow-x-auto rounded-hero border border-border-ui bg-surface shadow-sm">
-            <table className="w-full text-left border-collapse min-w-[580px]">
+          {/* Mobile Stacked Comparison Cards (Zero horizontal scroll) */}
+          <div className="md:hidden space-y-3">
+            {COMPARISON_ROWS.map((row) => (
+              <div
+                key={row.feature}
+                className="rounded-card border border-border-ui bg-surface p-4 space-y-3"
+              >
+                <p className="text-[14px] font-semibold text-ink leading-snug">{row.feature}</p>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-control bg-accent-soft/70 border border-accent-border/30 px-2 py-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-accent">
+                      ResumeBuildr
+                    </p>
+                    <p className="text-[12px] font-bold text-success mt-1 inline-flex items-center justify-center gap-1">
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>Yes</span>
+                    </p>
+                  </div>
+                  <div className="rounded-control bg-canvas border border-border-ui px-2 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      Word / Docs
+                    </p>
+                    <p className="text-[11px] font-medium text-ink-muted mt-1">
+                      {row.word === true ? "Yes" : row.word === false ? "No" : row.word}
+                    </p>
+                  </div>
+                  <div className="rounded-control bg-canvas border border-border-ui px-2 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      Paywalled
+                    </p>
+                    <p className="text-[11px] font-medium text-ink-muted mt-1">
+                      {row.paywalled === true ? "Yes" : row.paywalled === false ? "No" : row.paywalled}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop 4-Column Comparison Table */}
+          <div className="hidden md:block overflow-x-auto rounded-hero border border-border-ui bg-surface shadow-sm">
+            <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border-ui bg-canvas/80">
                   <th className="py-4 px-5 text-[13px] font-semibold text-ink-muted">
@@ -1097,7 +1156,7 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* Categorized Interactive FAQ Accordion */}
-      <section id="faq" className="max-w-[900px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+      <section id="faq" className="max-w-[900px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-14 sm:py-24 scroll-mt-16">
         <div className="text-center max-w-xl mx-auto mb-8">
           <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
             FAQ
@@ -1197,22 +1256,22 @@ export const LandingPage: React.FC = () => {
             ))}
           </svg>
 
-          <div className="relative z-10 max-w-xl space-y-4">
+          <div className="relative z-10 max-w-xl space-y-4 text-center sm:text-left">
             <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-accent-on-dark">
               <Sparkles className="w-3.5 h-3.5" />
               <span>AI-First · Zero Paywalls</span>
             </p>
-            <h2 className="text-[28px] sm:text-[36px] font-bold tracking-tight leading-tight">
+            <h2 className="text-[26px] sm:text-[36px] font-bold tracking-tight leading-tight">
               Ready to upgrade your resume with AI?
             </h2>
-            <p className="text-[15px] text-white/80 leading-relaxed">
+            <p className="text-[14px] sm:text-[15px] text-white/80 leading-relaxed">
               Import an existing PDF or DOCX, refine sections with AI &amp; direct canvas
               editing, verify ATS checks, and download an exact A4 PDF in minutes.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-2">
               <Link
                 to={primaryCtaTo}
-                className="inline-flex items-center gap-2 px-6 min-h-[46px] rounded-control bg-surface text-ink text-[15px] font-semibold hover:bg-accent-soft transition-colors"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 min-h-[46px] rounded-control bg-surface text-ink text-[15px] font-semibold hover:bg-accent-soft transition-colors"
               >
                 <span>{primaryCtaLabel}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1220,7 +1279,7 @@ export const LandingPage: React.FC = () => {
               {!isAuthenticated && (
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-2 px-5 min-h-[46px] rounded-control border border-white/20 text-white text-[15px] font-semibold hover:bg-white/10 transition-colors"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 min-h-[46px] rounded-control border border-white/20 text-white text-[15px] font-semibold hover:bg-white/10 transition-colors"
                 >
                   Sign in
                 </Link>
