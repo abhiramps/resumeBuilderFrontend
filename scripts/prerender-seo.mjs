@@ -11,9 +11,9 @@ const ROUTES = [
   {
     route: "/",
     outputFile: path.join(distDir, "index.html"),
-    title: "ResumeBuildr - Free ATS Resume Builder for Software Engineers",
+    title: "ResumeBuildr - AI-First Free ATS Resume Builder",
     description:
-      "Build professional, ATS-friendly resumes for free with ResumeBuildr. Real-time preview, developer-focused templates, version history, and unlimited watermark-free PDF export.",
+      "Build an AI-structured, ATS-proof resume in minutes for free. Import PDF or DOCX with AI parsing, edit directly on a live A4 canvas, run transparent ATS checks, and export unlimited watermark-free PDFs.",
     canonical: `${SITE_URL}/`,
     structuredData: {
       "@context": "https://schema.org",
@@ -49,12 +49,13 @@ const ROUTES = [
             priceCurrency: "USD",
           },
           featureList: [
-            "ATS-optimized resume templates",
-            "Real-time live preview editor",
-            "Unlimited watermark-free PDF export",
-            "Resume version history and rollback",
-            "JSON import and export",
-            "Shareable recruiter links",
+            "AI-powered PDF, DOCX, TXT, and JSON resume import",
+            "On-demand AI layout & section enhancement",
+            "Direct inline canvas editing with live A4 pagination",
+            "Transparent 5-point ATS diagnostics with Fix jumps",
+            "Unlimited watermark-free A4 PDF export",
+            "Resume version history snapshots and rollback",
+            "Shareable recruiter links with view analytics",
           ],
         },
         {
