@@ -12,6 +12,7 @@ import {
   ForgotPasswordPage,
   EmailConfirmPage,
   DashboardPage,
+  TemplatesPage,
   ProfilePage,
   EditorPage,
   SharePage,
@@ -41,8 +42,8 @@ const AdminPlansPage = lazy(() => import("../pages/admin/AdminPlansPage"));
 const PublicResumePage = lazy(() => import("../pages/PublicResumePage"));
 
 const AdminSuspenseFallback = () => (
-  <div className="min-h-screen flex items-center justify-center bg-slate-50">
-    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+  <div className="min-h-screen flex items-center justify-center bg-canvas">
+    <div className="animate-spin rounded-full h-10 w-10 border-2 border-accent border-t-transparent"></div>
   </div>
 );
 
@@ -74,8 +75,8 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
+        <div className="animate-spin rounded-full h-10 w-10 border-2 border-accent border-t-transparent"></div>
       </div>
     );
   }
@@ -94,8 +95,8 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
+        <div className="animate-spin rounded-full h-10 w-10 border-2 border-accent border-t-transparent"></div>
       </div>
     );
   }
@@ -171,6 +172,14 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <DashboardPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/templates",
+    element: (
+      <ProtectedRoute>
+        <TemplatesPage />
       </ProtectedRoute>
     ),
   },

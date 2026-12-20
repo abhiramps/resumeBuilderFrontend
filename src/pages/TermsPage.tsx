@@ -1,11 +1,12 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { SEO } from "../components/common/SEO";
+import { BrandMark } from "../components/UI/BrandMark";
 
 export const TermsPage: React.FC = () => {
   return (
-    <div className="min-h-screen bg-gray-50 font-inter">
+    <div className="min-h-screen bg-canvas text-ink">
       <SEO
         title="Terms of Service"
         description="Read the ResumeBuildr terms of service governing your use of our free ATS resume builder."
@@ -13,80 +14,103 @@ export const TermsPage: React.FC = () => {
         useCompanyTitle={true}
       />
 
-      <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8 max-w-4xl">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8 sm:p-12">
-          {/* Header */}
-          <div className="border-b border-gray-100 pb-8 mb-8">
-            <Link
-              to="/"
-              className="inline-flex items-center text-sm text-gray-500 hover:text-gray-900 transition-colors mb-6"
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Home
-            </Link>
-            <div className="flex items-center space-x-3 mb-4">
-              <FileText className="h-8 w-8 text-primary" />
-              <h1 className="text-3xl font-bold text-gray-900">Terms of Service</h1>
-            </div>
-            <p className="text-gray-500">Last updated: December 7, 2025</p>
-          </div>
-
-          {/* Content */}
-          <div className="prose prose-blue max-w-none text-gray-600">
-            <p className="text-lg leading-relaxed mb-8">
-              Please read these Terms of Service ("Terms", "Terms of Service") carefully before using the ResumeBuilder website (the "Service") operated by ResumeBuilder ("us", "we", or "our").
-            </p>
-
-            <h2 className="text-xl font-bold text-gray-900 mb-4">1. Acceptance of Terms</h2>
-            <p className="mb-6">
-              By accessing and using the Service, you accept and agree to be bound by the terms and provision of this agreement. In addition, when using these particular services, you shall be subject to any posted guidelines or rules applicable to such services.
-            </p>
-
-            <h2 className="text-xl font-bold text-gray-900 mb-4">2. Description of Service</h2>
-            <p className="mb-6">
-              ResumeBuilder provides users with tools to create, edit, and export resumes. The Service is currently provided free of charge, though we reserve the right to introduce premium features in the future.
-            </p>
-
-            <h2 className="text-xl font-bold text-gray-900 mb-4">3. User Accounts</h2>
-            <p className="mb-6">
-              To access certain features of the Service, you may be required to register for an account. You agree to provide accurate, current, and complete information during the registration process and to update such information to keep it accurate, current, and complete. You are responsible for safeguarding your password and for any activities or actions under your account.
-            </p>
-
-            <h2 className="text-xl font-bold text-gray-900 mb-4">4. Content Ownership and Rights</h2>
-            <p className="mb-6">
-              You retain all rights to the resumes you create using our Service. By using the Service, you grant us a license to store and process your content solely for the purpose of providing the Service to you. We do not claim ownership over your content.
-            </p>
-
-            <h2 className="text-xl font-bold text-gray-900 mb-4">5. Acceptable Use</h2>
-            <p className="mb-6">
-              You agree not to use the Service to create any content that is illegal, offensive, or violates the rights of others. You also agree not to interfere with or disrupt the Service or servers or networks connected to the Service.
-            </p>
-
-            <h2 className="text-xl font-bold text-gray-900 mb-4">6. Disclaimer of Warranties</h2>
-            <p className="mb-6">
-              The Service is provided on an "as is" and "as available" basis. We make no warranties, expressed or implied, regarding the operation of the Service or the information, content, or materials included on the Service.
-            </p>
-
-            <h2 className="text-xl font-bold text-gray-900 mb-4">7. Limitation of Liability</h2>
-            <p className="mb-6">
-              In no event shall ResumeBuilder be liable for any indirect, incidental, special, consequential or punitive damages, including without limitation, loss of profits, data, use, goodwill, or other intangible losses, resulting from your access to or use of or inability to access or use the Service.
-            </p>
-
-            <h2 className="text-xl font-bold text-gray-900 mb-4">8. Changes to Terms</h2>
-            <p className="mb-6">
-              We reserve the right, at our sole discretion, to modify or replace these Terms at any time. If a revision is material, we will try to provide at least 30 days' notice prior to any new terms taking effect.
-            </p>
-
-            <h2 className="text-xl font-bold text-gray-900 mb-4">9. Contact Us</h2>
-            <p>
-              If you have any questions about these Terms, please contact us at{" "}
-              <a href="mailto:abhiramps776@gmail.com" className="text-primary hover:underline">
-                abhiramps776@gmail.com
-              </a>.
-            </p>
-          </div>
+      <header className="h-16 bg-surface border-b border-border-ui">
+        <div className="max-w-4xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between">
+          <Link to="/">
+            <BrandMark size="md" />
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-accent hover:underline"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to home</span>
+          </Link>
         </div>
-      </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-10">
+        <article className="bg-surface rounded-card border border-border-ui p-6 sm:p-10 space-y-6">
+          <div className="border-b border-border-ui pb-6">
+            <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-ink">
+              Terms of service
+            </h1>
+            <p className="text-[14px] text-ink-muted mt-1.5">
+              Last updated: December 7, 2025
+            </p>
+          </div>
+
+          <div className="space-y-5 text-[15px] leading-relaxed text-ink-muted">
+            <p>
+              Please read these Terms of Service (&ldquo;Terms&rdquo;) carefully before using ResumeBuildr
+              (the &ldquo;Service&rdquo;) operated by ResumeBuildr (&ldquo;us&rdquo;, &ldquo;we&rdquo;, or &ldquo;our&rdquo;).
+            </p>
+
+            <section className="space-y-2">
+              <h2 className="text-[18px] font-bold text-ink">1. Acceptance of terms</h2>
+              <p>
+                By accessing and using the Service, you accept and agree to be bound by the terms and provisions of this agreement.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-[18px] font-bold text-ink">2. Description of service</h2>
+              <p>
+                ResumeBuildr provides tools to create, edit, and export resumes. The Service is currently provided free of charge, though we reserve the right to introduce optional paid features in the future.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-[18px] font-bold text-ink">3. User accounts</h2>
+              <p>
+                To access certain features of the Service, you may register for an account. You are responsible for safeguarding your password and for any activities or actions under your account.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-[18px] font-bold text-ink">4. Content ownership and rights</h2>
+              <p>
+                You retain all rights to the resumes you create using our Service. By using the Service, you grant us a limited license to store and process your content solely to provide the Service to you. We do not claim ownership over your content.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-[18px] font-bold text-ink">5. Acceptable use</h2>
+              <p>
+                You agree not to use the Service to create illegal or abusive content, or to interfere with or disrupt the Service or its connected infrastructure.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-[18px] font-bold text-ink">6. Disclaimer of warranties</h2>
+              <p>
+                The Service is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis without warranties of any kind.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-[18px] font-bold text-ink">7. Limitation of liability</h2>
+              <p>
+                In no event shall ResumeBuildr be liable for any indirect, incidental, special, consequential, or punitive damages resulting from your use of or inability to use the Service.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-[18px] font-bold text-ink">8. Contact us</h2>
+              <p>
+                Questions about these Terms? Contact us at{" "}
+                <a
+                  href="mailto:abhiramps776@gmail.com"
+                  className="font-semibold text-accent hover:underline"
+                >
+                  abhiramps776@gmail.com
+                </a>
+                .
+              </p>
+            </section>
+          </div>
+        </article>
+      </main>
     </div>
   );
 };

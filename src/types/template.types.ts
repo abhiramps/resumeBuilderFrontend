@@ -272,9 +272,9 @@ export const TEMPLATE_CONFIGS: Record<BuiltinTemplateType, TemplateConfig> = {
   },
   "professional-sample-1": {
     id: "professional-sample-1",
-    name: "Professional Sample 1",
+    name: "Technical",
     description:
-      "ATS-optimized professional template with standard bullet points and enhanced certification details.",
+      "ATS-optimized technical template with standard bullet points and enhanced certification details.",
     preview: "",
     styles: {
       header: {
@@ -469,8 +469,8 @@ export const FALLBACK_API_TEMPLATES: ApiResumeTemplate[] = [
   {
     id: "builtin-professional-sample-1",
     slug: "professional-sample-1",
-    name: "Professional Sample 1",
-    description: "ATS-optimized professional template with standard bullets",
+    name: "Technical",
+    description: "ATS-optimized technical template with standard bullets",
     category: "professional",
     engineType: "builtin",
     atsScore: 100,

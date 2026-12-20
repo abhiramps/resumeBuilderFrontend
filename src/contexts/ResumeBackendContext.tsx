@@ -13,26 +13,74 @@ import type {
     PaginatedResponse,
 } from '../types/api.types';
 
+export type BackendSaveStatus = 'saved' | 'saving' | 'unsaved' | 'error';
+
+const LOCAL_DRAFT_PREFIX = 'rb_local_draft_';
+
+const saveLocalDraft = (resumeId: string, data: UpdateResumeRequest) => {
+    try {
+        localStorage.setItem(
+            `${LOCAL_DRAFT_PREFIX}${resumeId}`,
+            JSON.stringify({ data, savedAt: new Date().toISOString() })
+        );
+    } catch {
+        // Ignore storage quota errors
+    }
+};
+
+const getLocalDraft = (resumeId: string): { data: UpdateResumeRequest; savedAt: string } | null => {
+    try {
+        const raw = localStorage.getItem(`${LOCAL_DRAFT_PREFIX}${resumeId}`);
+        if (!raw) return null;
+        return JSON.parse(raw);
+    } catch {
+        return null;
+    }
+};
+
+const clearLocalDraft = (resumeId: string) => {
+    try {
+        localStorage.removeItem(`${LOCAL_DRAFT_PREFIX}${resumeId}`);
+    } catch {
+        // Ignore
+    }
+};
+
 interface ResumeBackendContextType {
     currentResume: ResumeResponse | null;
     resumes: ResumeResponse[];
     isLoading: boolean;
     isSaving: boolean;
+    saveStatus: BackendSaveStatus;
+    lastSavedAt: string | null;
     error: string | null;
     pagination: PaginatedResponse<ResumeResponse>['pagination'] | null;
 
     // CRUD operations
-    loadResume: (id: string) => Promise<void>;
-    updateResume: (data: UpdateResumeRequest) => void;
+    loadResume: (id: string, options?: { force?: boolean }) => Promise<void>;
+    prefetchResume: (id: string) => Promise<ResumeResponse | null>;
+    getCachedResume: (id: string) => ResumeResponse | null;
+    hasFreshCache: (id: string) => boolean;
+    updateResume: (data: UpdateResumeRequest) => Promise<void>;
+    retrySave: () => Promise<void>;
     createResume: (data: CreateResumeRequest) => Promise<ResumeResponse>;
     deleteResume: (id: string) => Promise<void>;
     duplicateResume: (id: string) => Promise<ResumeResponse>;
     listResumes: (query?: ResumeListQuery) => Promise<void>;
 
     // Utility methods
+    getLocalDraft: (id: string) => { data: UpdateResumeRequest; savedAt: string } | null;
+    clearLocalDraft: (id: string) => void;
     clearError: () => void;
     forceSync: () => Promise<void>;
 }
+
+interface CachedResumeEntry {
+    resume: ResumeResponse;
+    fetchedAt: number;
+}
+
+const RESUME_CACHE_TTL_MS = 15_000;
 
 const ResumeBackendContext = createContext<ResumeBackendContextType | undefined>(undefined);
 
@@ -42,54 +90,181 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     const [pagination, setPagination] = useState<PaginatedResponse<ResumeResponse>['pagination'] | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    const [saveStatus, setSaveStatus] = useState<BackendSaveStatus>('saved');
+    const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const pendingPayloadRef = useRef<UpdateResumeRequest | null>(null);
+    const resumeCacheRef = useRef<Map<string, CachedResumeEntry>>(new Map());
+    const inFlightLoadsRef = useRef<Map<string, Promise<ResumeResponse>>>(new Map());
+    const latestLoadRequestRef = useRef<number>(0);
 
     // Mirror currentResume in a ref so callbacks that need its id don't have to
     // depend on it — keeps their identity stable for downstream memoization.
     const currentResumeRef = useRef(currentResume);
+    const setCurrentResumeSync = useCallback((next: ResumeResponse | null) => {
+        currentResumeRef.current = next;
+        setCurrentResume(next);
+    }, []);
+
     useEffect(() => {
         currentResumeRef.current = currentResume;
     }, [currentResume]);
 
-    /**
-     * Load a resume by ID
-     */
-    const loadResume = useCallback(async (id: string) => {
-        setIsLoading(true);
-        setError(null);
-        try {
-            const resume = await resumeService.getResume(id);
-            setCurrentResume(resume);
-        } catch (err: any) {
-            const errorMessage = err.message || 'Failed to load resume';
-            setError(errorMessage);
-            throw new Error(errorMessage);
-        } finally {
-            setIsLoading(false);
-        }
+    const cacheResume = useCallback((resume: ResumeResponse) => {
+        if (!resume?.id || !resume.content) return;
+        resumeCacheRef.current.set(resume.id, {
+            resume,
+            fetchedAt: Date.now(),
+        });
+    }, []);
+
+    const getCachedResume = useCallback((id: string): ResumeResponse | null => {
+        return resumeCacheRef.current.get(id)?.resume ?? null;
+    }, []);
+
+    const hasFreshCache = useCallback((id: string): boolean => {
+        const entry = resumeCacheRef.current.get(id);
+        if (!entry) return false;
+        return Date.now() - entry.fetchedAt < RESUME_CACHE_TTL_MS;
     }, []);
 
     /**
-     * Update resume (manual save)
+     * Fetch a resume by ID with in-flight deduplication and short-lived caching.
+     */
+    const fetchAndCacheResume = useCallback(
+        (id: string, force = false): Promise<ResumeResponse> => {
+            if (!force) {
+                const inFlight = inFlightLoadsRef.current.get(id);
+                if (inFlight) return inFlight;
+            }
+
+            const request = resumeService
+                .getResume(id)
+                .then((resume) => {
+                    cacheResume(resume);
+                    return resume;
+                })
+                .finally(() => {
+                    if (inFlightLoadsRef.current.get(id) === request) {
+                        inFlightLoadsRef.current.delete(id);
+                    }
+                });
+
+            inFlightLoadsRef.current.set(id, request);
+            return request;
+        },
+        [cacheResume]
+    );
+
+    /**
+     * Best-effort background prefetch (e.g., on dashboard card hover/pointerdown)
+     * so clicking an existing resume opens immediately without a loading flash.
+     */
+    const prefetchResume = useCallback(
+        async (id: string): Promise<ResumeResponse | null> => {
+            if (!id) return null;
+            const cached = resumeCacheRef.current.get(id);
+            if (cached && Date.now() - cached.fetchedAt < RESUME_CACHE_TTL_MS) {
+                return cached.resume;
+            }
+            try {
+                return await fetchAndCacheResume(id, false);
+            } catch {
+                return null;
+            }
+        },
+        [fetchAndCacheResume]
+    );
+
+    /**
+     * Load a resume by ID
+     */
+    const loadResume = useCallback(
+        async (id: string, options?: { force?: boolean }) => {
+            const force = options?.force ?? false;
+            const requestToken = ++latestLoadRequestRef.current;
+            pendingPayloadRef.current = null;
+            setError(null);
+
+            if (!force) {
+                const cached = resumeCacheRef.current.get(id);
+                if (cached && Date.now() - cached.fetchedAt < RESUME_CACHE_TTL_MS) {
+                    setCurrentResumeSync(cached.resume);
+                    setSaveStatus('saved');
+                    setLastSavedAt(cached.resume.updatedAt || null);
+                    setIsLoading(false);
+                    return;
+                }
+            }
+
+            setIsLoading(true);
+            try {
+                const resume = await fetchAndCacheResume(id, force);
+                if (latestLoadRequestRef.current !== requestToken) return;
+                setCurrentResumeSync(resume);
+                setSaveStatus('saved');
+                setLastSavedAt(resume.updatedAt || null);
+            } catch (err: any) {
+                if (latestLoadRequestRef.current !== requestToken) return;
+                const errorMessage = err.message || 'Failed to load resume';
+                setError(errorMessage);
+                throw new Error(errorMessage);
+            } finally {
+                if (latestLoadRequestRef.current === requestToken) {
+                    setIsLoading(false);
+                }
+            }
+        },
+        [fetchAndCacheResume, setCurrentResumeSync]
+    );
+
+    /**
+     * Update resume with local draft fallback on failure
      */
     const updateResume = useCallback(async (data: UpdateResumeRequest) => {
         const current = currentResumeRef.current;
         if (!current) return;
 
+        const mergedPayload: UpdateResumeRequest = {
+            ...(pendingPayloadRef.current || {}),
+            ...data,
+        };
+        pendingPayloadRef.current = mergedPayload;
         setIsSaving(true);
+        setSaveStatus('saving');
         setError(null);
         try {
-            const updated = await resumeService.updateResume(current.id, data);
-            setCurrentResume(updated);
+            const updated = await resumeService.updateResume(current.id, mergedPayload);
+            cacheResume(updated);
+            clearLocalDraft(current.id);
+            setResumes((prev) =>
+                prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r))
+            );
+            if (currentResumeRef.current?.id === current.id) {
+                setCurrentResumeSync(updated);
+                pendingPayloadRef.current = null;
+                setSaveStatus('saved');
+                setLastSavedAt(updated.updatedAt || new Date().toISOString());
+            }
         } catch (err: any) {
             const errorMessage = err.message || 'Failed to save resume';
+            saveLocalDraft(current.id, pendingPayloadRef.current || mergedPayload);
+            setSaveStatus('error');
             setError(errorMessage);
             console.error('Save failed:', err);
             throw new Error(errorMessage);
         } finally {
             setIsSaving(false);
         }
-    }, []);
+    }, [cacheResume, setCurrentResumeSync]);
+
+    /**
+     * Retry the last failed save payload
+     */
+    const retrySave = useCallback(async () => {
+        if (!pendingPayloadRef.current) return;
+        await updateResume(pendingPayloadRef.current);
+    }, [updateResume]);
 
     /**
      * Create a new resume
@@ -99,7 +274,8 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
         setError(null);
         try {
             const resume = await resumeService.createResume(data);
-            setCurrentResume(resume);
+            cacheResume(resume);
+            setCurrentResumeSync(resume);
             setResumes((prev) => [resume, ...prev]);
             return resume;
         } catch (err: any) {
@@ -109,20 +285,21 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
         } finally {
             setIsLoading(false);
         }
-    }, []);
+    }, [cacheResume, setCurrentResumeSync]);
 
     /**
      * Delete a resume
      */
     const deleteResume = useCallback(async (id: string) => {
-        setIsLoading(true);
         setError(null);
         try {
             await resumeService.deleteResume(id);
+            resumeCacheRef.current.delete(id);
+            clearLocalDraft(id);
 
             // Clear current resume if it's the one being deleted
             if (currentResumeRef.current?.id === id) {
-                setCurrentResume(null);
+                setCurrentResumeSync(null);
             }
 
             // Remove from list
@@ -131,29 +308,25 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             const errorMessage = err.message || 'Failed to delete resume';
             setError(errorMessage);
             throw new Error(errorMessage);
-        } finally {
-            setIsLoading(false);
         }
-    }, []);
+    }, [setCurrentResumeSync]);
 
     /**
      * Duplicate a resume
      */
     const duplicateResume = useCallback(async (id: string): Promise<ResumeResponse> => {
-        setIsLoading(true);
         setError(null);
         try {
             const duplicated = await resumeService.duplicateResume(id);
+            cacheResume(duplicated);
             setResumes((prev) => [duplicated, ...prev]);
             return duplicated;
         } catch (err: any) {
             const errorMessage = err.message || 'Failed to duplicate resume';
             setError(errorMessage);
             throw new Error(errorMessage);
-        } finally {
-            setIsLoading(false);
         }
-    }, []);
+    }, [cacheResume]);
 
     /**
      * List resumes with pagination and filters
@@ -194,14 +367,22 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             resumes,
             isLoading,
             isSaving,
+            saveStatus,
+            lastSavedAt,
             error,
             pagination,
             loadResume,
+            prefetchResume,
+            getCachedResume,
+            hasFreshCache,
             updateResume,
+            retrySave,
             createResume,
             deleteResume,
             duplicateResume,
             listResumes,
+            getLocalDraft,
+            clearLocalDraft,
             clearError,
             forceSync,
         }),
@@ -210,10 +391,16 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             resumes,
             isLoading,
             isSaving,
+            saveStatus,
+            lastSavedAt,
             error,
             pagination,
             loadResume,
+            prefetchResume,
+            getCachedResume,
+            hasFreshCache,
             updateResume,
+            retrySave,
             createResume,
             deleteResume,
             duplicateResume,
@@ -239,4 +426,11 @@ export const useResumeBackend = () => {
         throw new Error('useResumeBackend must be used within ResumeBackendProvider');
     }
     return context;
+};
+
+/**
+ * Optional hook for contexts that may render outside ResumeBackendProvider (e.g. unit tests)
+ */
+export const useOptionalResumeBackend = () => {
+    return useContext(ResumeBackendContext);
 };

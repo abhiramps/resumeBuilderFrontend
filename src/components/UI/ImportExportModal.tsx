@@ -11,7 +11,6 @@ import {
     Upload,
     FileJson,
     FileText,
-    File,
     CheckCircle,
     AlertCircle
 } from 'lucide-react';
@@ -141,24 +140,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
     const formatOptions = [
         {
             value: 'json' as ExportFormat,
-            label: 'JSON',
-            description: 'Editable format for backup and transfer',
+            label: 'JSON Backup',
+            description: 'Editable backup format with full structure, sections, and layout preserved',
             icon: FileJson,
             available: true,
-        },
-        {
-            value: 'pdf' as ExportFormat,
-            label: 'PDF',
-            description: 'Print-ready format for applications',
-            icon: FileText,
-            available: mode === 'single',
-        },
-        {
-            value: 'docx' as ExportFormat,
-            label: 'DOCX',
-            description: 'Editable Word document',
-            icon: File,
-            available: mode === 'single',
         },
     ];
 
@@ -172,22 +157,24 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
             <div className="space-y-6">
                 {/* Tabs */}
                 {mode === 'single' && (
-                    <div className="flex gap-2 border-b border-gray-200">
+                    <div className="flex gap-2 border-b border-border-ui">
                         <button
+                            type="button"
                             onClick={() => setActiveTab('export')}
-                            className={`px-4 py-2 font-medium text-sm border-b-2 transition-colors ${activeTab === 'export'
-                                ? 'border-blue-600 text-blue-600'
-                                : 'border-transparent text-gray-600 hover:text-gray-900'
+                            className={`px-4 py-2.5 font-semibold text-[14px] border-b-2 transition-colors ${activeTab === 'export'
+                                ? 'border-accent text-accent'
+                                : 'border-transparent text-ink-muted hover:text-ink'
                                 }`}
                         >
                             <Download className="w-4 h-4 inline mr-2" />
                             Export
                         </button>
                         <button
+                            type="button"
                             onClick={() => setActiveTab('import')}
-                            className={`px-4 py-2 font-medium text-sm border-b-2 transition-colors ${activeTab === 'import'
-                                ? 'border-blue-600 text-blue-600'
-                                : 'border-transparent text-gray-600 hover:text-gray-900'
+                            className={`px-4 py-2.5 font-semibold text-[14px] border-b-2 transition-colors ${activeTab === 'import'
+                                ? 'border-accent text-accent'
+                                : 'border-transparent text-ink-muted hover:text-ink'
                                 }`}
                         >
                             <Upload className="w-4 h-4 inline mr-2" />
@@ -198,26 +185,26 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
 
                 {/* Success Message */}
                 {successMessage && (
-                    <div className="flex items-center gap-2 p-4 bg-green-50 border border-green-200 rounded-md">
-                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                        <p className="text-sm text-green-800">{successMessage}</p>
+                    <div className="flex items-center gap-2.5 p-3.5 bg-success-soft border border-success/20 rounded-control">
+                        <CheckCircle className="w-5 h-5 text-success flex-shrink-0" />
+                        <p className="text-[13px] font-medium text-success">{successMessage}</p>
                     </div>
                 )}
 
                 {/* Error Message */}
                 {error && (
-                    <div className="flex items-center gap-2 p-4 bg-red-50 border border-red-200 rounded-md">
-                        <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
-                        <p className="text-sm text-red-800">{error}</p>
+                    <div role="alert" className="flex items-center gap-2.5 p-3.5 bg-danger-soft border border-danger/25 rounded-control">
+                        <AlertCircle className="w-5 h-5 text-danger flex-shrink-0" />
+                        <p className="text-[13px] font-medium text-danger">{error}</p>
                     </div>
                 )}
 
                 {/* Export Tab */}
                 {(activeTab === 'export' || mode === 'bulk') && (
-                    <div className="space-y-6">
+                    <div className="space-y-5">
                         <div>
-                            <h3 className="text-sm font-medium text-gray-900 mb-4">
-                                {mode === 'bulk' ? 'Select Export Format' : 'Choose Export Format'}
+                            <h3 className="text-[14px] font-semibold text-ink mb-3">
+                                {mode === 'bulk' ? 'Select export format' : 'Choose export format'}
                             </h3>
                             <div className="grid grid-cols-1 gap-3">
                                 {formatOptions
@@ -226,37 +213,43 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                                         const Icon = option.icon;
                                         return (
                                             <button
+                                                type="button"
                                                 key={option.value}
                                                 onClick={() => setSelectedFormat(option.value)}
-                                                className={`flex items-start gap-4 p-4 border-2 rounded-lg transition-all ${selectedFormat === option.value
-                                                    ? 'border-blue-600 bg-blue-50'
-                                                    : 'border-gray-200 hover:border-gray-300'
+                                                className={`flex items-start gap-4 p-4 border-2 rounded-card transition-all ${selectedFormat === option.value
+                                                    ? 'border-accent bg-accent-soft/60'
+                                                    : 'border-border-ui bg-surface hover:border-border-ui-strong'
                                                     }`}
                                             >
-                                                <Icon className={`w-6 h-6 flex-shrink-0 ${selectedFormat === option.value ? 'text-blue-600' : 'text-gray-400'
+                                                <Icon className={`w-6 h-6 flex-shrink-0 ${selectedFormat === option.value ? 'text-accent' : 'text-ink-subtle'
                                                     }`} />
                                                 <div className="flex-1 text-left">
-                                                    <div className="font-medium text-gray-900">{option.label}</div>
-                                                    <div className="text-sm text-gray-600">{option.description}</div>
+                                                    <div className="font-semibold text-[14px] text-ink">{option.label}</div>
+                                                    <div className="text-[13px] text-ink-muted mt-0.5">{option.description}</div>
                                                 </div>
                                                 {selectedFormat === option.value && (
-                                                    <CheckCircle className="w-5 h-5 text-blue-600 flex-shrink-0" />
+                                                    <CheckCircle className="w-5 h-5 text-accent flex-shrink-0" />
                                                 )}
                                             </button>
                                         );
                                     })}
                             </div>
+                            {mode === 'single' && (
+                                <p className="mt-3 text-[12px] text-ink-muted">
+                                    Need a print-ready PDF? Open the resume in the editor and click <strong className="text-ink">Export PDF</strong>.
+                                </p>
+                            )}
                         </div>
 
                         {mode === 'bulk' && (
-                            <div className="p-4 bg-blue-50 border border-blue-200 rounded-md">
-                                <p className="text-sm text-blue-800">
-                                    <strong>{resumes.length}</strong> resume{resumes.length !== 1 ? 's' : ''} will be exported
+                            <div className="p-3.5 bg-accent-soft border border-accent-border rounded-control">
+                                <p className="text-[13px] font-medium text-accent">
+                                    <strong>{resumes.length}</strong> resume{resumes.length !== 1 ? 's' : ''} will be exported as a JSON archive.
                                 </p>
                             </div>
                         )}
 
-                        <div className="flex justify-end gap-3">
+                        <div className="flex justify-end gap-2.5">
                             <Button variant="secondary" onClick={onClose}>
                                 Cancel
                             </Button>
@@ -275,24 +268,24 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
 
                 {/* Import Tab */}
                 {activeTab === 'import' && mode === 'single' && (
-                    <div className="space-y-6">
+                    <div className="space-y-5">
                         <div>
-                            <h3 className="text-sm font-medium text-gray-900 mb-4">
-                                Import Resume
+                            <h3 className="text-[14px] font-semibold text-ink mb-3">
+                                Import resume
                             </h3>
 
                             {/* Drag and Drop Area */}
                             <div
                                 onDragOver={handleDragOver}
                                 onDrop={handleDrop}
-                                className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors cursor-pointer"
+                                className="border-2 border-dashed border-border-ui-strong rounded-card p-8 text-center bg-canvas hover:border-accent hover:bg-accent-soft/30 transition-colors cursor-pointer"
                                 onClick={() => fileInputRef.current?.click()}
                             >
-                                <Upload className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                                <p className="text-sm font-medium text-gray-900 mb-1">
+                                <Upload className="w-10 h-10 text-accent mx-auto mb-3" />
+                                <p className="text-[14px] font-semibold text-ink mb-1">
                                     Drop your resume file here, or click to browse
                                 </p>
-                                <p className="text-xs text-gray-600">
+                                <p className="text-[12px] text-ink-muted">
                                     Supports JSON, PDF, and DOCX files
                                 </p>
                             </div>
@@ -307,21 +300,21 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                         </div>
 
                         {/* Import Info */}
-                        <div className="space-y-3">
-                            <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-md">
-                                <FileJson className="w-5 h-5 text-gray-600 flex-shrink-0 mt-0.5" />
-                                <div className="text-sm">
-                                    <div className="font-medium text-gray-900">JSON Files</div>
-                                    <div className="text-gray-600">
+                        <div className="space-y-2.5">
+                            <div className="flex items-start gap-3 p-3.5 bg-canvas border border-border-ui rounded-control">
+                                <FileJson className="w-5 h-5 text-accent flex-shrink-0 mt-0.5" />
+                                <div className="text-[13px]">
+                                    <div className="font-semibold text-ink">JSON files</div>
+                                    <div className="text-ink-muted">
                                         Import previously exported resumes with full data preservation
                                     </div>
                                 </div>
                             </div>
-                            <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-md">
-                                <FileText className="w-5 h-5 text-gray-600 flex-shrink-0 mt-0.5" />
-                                <div className="text-sm">
-                                    <div className="font-medium text-gray-900">PDF / DOCX Files</div>
-                                    <div className="text-gray-600">
+                            <div className="flex items-start gap-3 p-3.5 bg-canvas border border-border-ui rounded-control">
+                                <FileText className="w-5 h-5 text-accent flex-shrink-0 mt-0.5" />
+                                <div className="text-[13px]">
+                                    <div className="font-semibold text-ink">PDF / DOCX files</div>
+                                    <div className="text-ink-muted">
                                         Layout-aware parsing to extract sections, contact details, and entries
                                     </div>
                                 </div>
@@ -329,10 +322,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                         </div>
 
                         {isImporting && (
-                            <div className="flex items-center justify-center py-8">
+                            <div className="flex items-center justify-center py-6">
                                 <div className="text-center">
-                                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                                    <p className="text-sm text-gray-600">Importing resume...</p>
+                                    <div className="animate-spin rounded-full h-10 w-10 border-2 border-accent border-t-transparent mx-auto mb-3"></div>
+                                    <p className="text-[13px] font-medium text-ink-muted">Importing resume…</p>
                                 </div>
                             </div>
                         )}

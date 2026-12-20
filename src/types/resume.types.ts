@@ -254,9 +254,20 @@ export interface ATSIssue {
   suggestion?: string;
 }
 
+export interface ATSCheckItem {
+  id: string;
+  category: "contact" | "formatting";
+  label: string;
+  passed: boolean;
+  detail: string;
+  fixSection?: string;
+  fixField?: string;
+}
+
 export interface ATSValidation {
   score: number;
   issues: ATSIssue[];
+  checks?: ATSCheckItem[];
   lastValidated: string;
 }
 

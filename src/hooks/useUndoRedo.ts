@@ -10,7 +10,7 @@
  * @module useUndoRedo
  */
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { Resume } from '../types/resume.types';
 
 const MAX_HISTORY_SIZE = 50;
@@ -43,6 +43,7 @@ export const useUndoRedo = (
         present: currentState,
         future: [],
     });
+    const [, setHistoryVersion] = useState(0);
 
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isUndoRedoActionRef = useRef(false);
@@ -65,6 +66,7 @@ export const useUndoRedo = (
                 present: currentState,
                 future: [],
             };
+            setHistoryVersion((v) => v + 1);
             return;
         }
 
@@ -105,6 +107,7 @@ export const useUndoRedo = (
             present: state,
             future: [], // Clear future when new state is recorded
         };
+        setHistoryVersion((v) => v + 1);
     }, []);
 
     // Undo action
@@ -123,6 +126,7 @@ export const useUndoRedo = (
             present: previous,
             future: [present, ...future],
         };
+        setHistoryVersion((v) => v + 1);
 
         isUndoRedoActionRef.current = true;
         setState(previous);
@@ -144,6 +148,7 @@ export const useUndoRedo = (
             present: next,
             future: newFuture,
         };
+        setHistoryVersion((v) => v + 1);
 
         isUndoRedoActionRef.current = true;
         setState(next);
@@ -156,6 +161,7 @@ export const useUndoRedo = (
             present: currentState,
             future: [],
         };
+        setHistoryVersion((v) => v + 1);
     }, [currentState]);
 
     // Keyboard shortcuts

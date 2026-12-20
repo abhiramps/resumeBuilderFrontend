@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
-import { Button, Input, Select } from "../UI";
+import { Button, Input, Modal, Select } from "../UI";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { Education } from "../../types/resume.types";
@@ -122,10 +122,10 @@ const CourseworkManager: React.FC<CourseworkManagerProps> = ({
     };
 
     return (
-        <div className="space-y-2">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-1">
-                <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Relevant Coursework (Optional)</h5>
-                <span className="text-xs text-gray-500">
+        <div className="space-y-2.5">
+            <div className="flex items-center justify-between border-b border-border-ui pb-1.5">
+                <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">Relevant Coursework (Optional)</h5>
+                <span className="text-xs text-ink-muted">
                     {coursework.length}/{maxCourses}
                 </span>
             </div>
@@ -137,12 +137,13 @@ const CourseworkManager: React.FC<CourseworkManagerProps> = ({
                     onKeyPress={handleKeyPress}
                     placeholder="Enter course name and press Enter..."
                     disabled={coursework.length >= maxCourses}
-                    className="flex-1 text-sm"
+                    containerClassName="flex-1"
+                    className="text-sm"
                 />
                 <Button
                     type="button"
-                    variant="ghost"
-                    size="sm"
+                    variant="soft"
+                    size="md"
                     onClick={addCourse}
                     disabled={!inputValue.trim() || coursework.length >= maxCourses}
                 >
@@ -155,13 +156,14 @@ const CourseworkManager: React.FC<CourseworkManagerProps> = ({
                     {coursework.map((course, index) => (
                         <span
                             key={index}
-                            className="inline-flex items-center px-1.5 py-0.5 rounded text-xs bg-blue-100 text-blue-800"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control text-xs font-medium bg-accent-soft text-accent"
                         >
                             {course}
                             <button
                                 type="button"
                                 onClick={() => removeCourse(index)}
-                                className="ml-1 text-blue-600 hover:text-blue-800"
+                                className="text-accent/70 hover:text-danger transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+                                aria-label={`Remove ${course}`}
                             >
                                 ×
                             </button>
@@ -171,7 +173,7 @@ const CourseworkManager: React.FC<CourseworkManagerProps> = ({
             )}
 
             {coursework.length >= maxCourses && (
-                <p className="text-xs text-orange-600">
+                <p className="text-xs text-warning">
                     Maximum {maxCourses} courses reached.
                 </p>
             )}
@@ -223,14 +225,7 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
         setEndYear(eYear);
     }, [education]);
 
-    // Cleanup on unmount
-    useEffect(() => {
-        return () => {
-            if (debounceTimerRef.current) {
-                clearTimeout(debounceTimerRef.current);
-            }
-        };
-    }, []);
+    const flushPendingUpdatesRef = useRef<() => void>(() => {});
 
     const flushPendingUpdates = useCallback(() => {
         if (debounceTimerRef.current) {
@@ -243,6 +238,15 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
             onUpdate(education.id, updates);
         }
     }, [education.id, onUpdate]);
+
+    flushPendingUpdatesRef.current = flushPendingUpdates;
+
+    // Flush pending edits on unmount so navigating sections never loses changes
+    useEffect(() => {
+        return () => {
+            flushPendingUpdatesRef.current();
+        };
+    }, []);
 
     const handleFieldUpdate = (field: keyof Education, value: any) => {
         // Update local state immediately for instant UI feedback
@@ -306,7 +310,7 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
     };
 
     return (
-        <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
+        <div className="bg-surface border border-border-ui rounded-card p-4 space-y-3">
             {/* Entry Header */}
             <div className="flex items-start justify-between gap-2">
                 <button
@@ -317,19 +321,19 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                         }
                         onToggleEdit(education.id);
                     }}
-                    className="flex items-start space-x-2.5 flex-1 min-w-0 text-left group"
+                    className="flex items-start space-x-2.5 flex-1 min-w-0 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
                 >
-                    <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <svg className="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div className="w-9 h-9 bg-accent-soft text-accent rounded-control flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
                         </svg>
                     </div>
                     <div className="flex-1 min-w-0">
-                        <h4 className="text-xs font-bold text-gray-800 group-hover:text-blue-600 transition-colors truncate">
+                        <h4 className="text-[14px] font-semibold text-ink group-hover:text-accent transition-colors truncate">
                             {education.degree || "New Education"}
                         </h4>
-                        <p className="text-xs text-gray-500 truncate">
+                        <p className="text-xs text-ink-muted truncate mt-0.5">
                             {education.institution && `${education.institution}${education.location ? ` • ${education.location}` : ""}`}
                         </p>
                     </div>
@@ -340,8 +344,9 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                     <button
                         type="button"
                         onClick={() => onMoveUp(education.id)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         title="Move up"
+                        aria-label="Move up"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
@@ -350,8 +355,9 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                     <button
                         type="button"
                         onClick={() => onMoveDown(education.id)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         title="Move down"
+                        aria-label="Move down"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -367,15 +373,20 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                             }
                             onToggleEdit(education.id);
                         }}
-                        className="px-2 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
+                        className={`px-2.5 py-1.5 text-xs font-semibold rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                            isEditing
+                                ? "bg-accent-soft text-accent"
+                                : "text-ink-subtle hover:text-ink hover:bg-canvas"
+                        }`}
                     >
                         {isEditing ? "Done" : "Edit"}
                     </button>
                     <button
                         type="button"
                         onClick={() => onDuplicate(education.id)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         title="Duplicate entry"
+                        aria-label="Duplicate entry"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -384,8 +395,9 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                     <button
                         type="button"
                         onClick={() => setShowDeleteConfirm(true)}
-                        className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded"
+                        className="p-1.5 text-danger hover:bg-danger-soft rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
                         title="Delete entry"
+                        aria-label="Delete entry"
                     >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -395,34 +407,34 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
             </div>
 
             {/* Delete Confirmation Modal */}
-            {showDeleteConfirm && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Education</h3>
-                        <p className="text-gray-600 mb-4">
-                            Are you sure you want to delete this education entry? This action cannot be undone.
-                        </p>
-                        <div className="flex justify-end space-x-3">
-                            <Button
-                                variant="secondary"
-                                onClick={() => setShowDeleteConfirm(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                variant="danger"
-                                onClick={handleDeleteConfirm}
-                            >
-                                Delete
-                            </Button>
-                        </div>
-                    </div>
+            <Modal
+                isOpen={showDeleteConfirm}
+                onClose={() => setShowDeleteConfirm(false)}
+                title="Delete Education"
+                size="sm"
+            >
+                <p className="text-[14px] text-ink-muted mb-5">
+                    Are you sure you want to delete this education entry? This action cannot be undone.
+                </p>
+                <div className="flex justify-end gap-2.5">
+                    <Button
+                        variant="secondary"
+                        onClick={() => setShowDeleteConfirm(false)}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        variant="danger"
+                        onClick={handleDeleteConfirm}
+                    >
+                        Delete
+                    </Button>
                 </div>
-            )}
+            </Modal>
 
             {/* Entry Form */}
             {isEditing && (
-                <div className="space-y-3 border-t border-gray-200 pt-3">
+                <div className="space-y-4 border-t border-border-ui pt-4">
                     {/* Degree with suggestions */}
                     <div>
                         <Input
@@ -461,8 +473,8 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                     </div>
 
                     {/* Date Range */}
-                    <div className="space-y-2">
-                        <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-1">Study Period</h5>
+                    <div className="space-y-2.5">
+                        <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1.5">Study Period</h5>
 
                         <div className="grid grid-cols-1 gap-3">
                             <div className="grid grid-cols-2 gap-2">
@@ -525,21 +537,21 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
 
             {/* Summary View (when not editing) */}
             {!isEditing && (
-                <div className="space-y-2 border-t border-gray-200 pt-3">
+                <div className="space-y-2 border-t border-border-ui pt-3">
                     {education.gpa && (
-                        <p className="text-xs text-gray-600">
-                            <span className="font-medium">GPA:</span> {education.gpa}
+                        <p className="text-xs text-ink-muted">
+                            <span className="font-semibold text-ink">GPA:</span> {education.gpa}
                         </p>
                     )}
 
                     {education.coursework && education.coursework.length > 0 && (
                         <div>
-                            <h5 className="text-xs font-medium text-gray-700 mb-1.5">Relevant Coursework:</h5>
-                            <div className="flex flex-wrap gap-1">
+                            <h5 className="text-xs font-semibold text-ink-subtle mb-1.5">Relevant Coursework:</h5>
+                            <div className="flex flex-wrap gap-1.5">
                                 {education.coursework.map((course, index) => (
                                     <span
                                         key={index}
-                                        className="inline-flex items-center px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-700"
+                                        className="inline-flex items-center px-2 py-0.5 rounded-control text-xs font-medium bg-canvas border border-border-ui text-ink-subtle"
                                     >
                                         {course}
                                     </span>
@@ -549,7 +561,7 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                     )}
 
                     {education.startDate && education.endDate && (
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-ink-muted">
                             {formatMonthYear(education.startDate)}
                             {" - "}
                             {formatMonthYear(education.endDate)}
@@ -762,46 +774,58 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
     return (
         <div className={className}>
             <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                    <p className="text-xs text-gray-500">
+                <div className="flex items-center justify-between gap-2">
+                    <p className="text-[13px] text-ink-muted">
                         {educationEntries.length} {educationEntries.length === 1 ? "entry" : "entries"}
                     </p>
-                    <button
+                    <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
                         onClick={addEducation}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gray-700 hover:bg-gray-800 rounded-md transition-colors"
+                        leftIcon={
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                            </svg>
+                        }
                     >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                        </svg>
                         Add Education
-                    </button>
+                    </Button>
                 </div>
 
                 {/* Education Entries */}
                 {educationEntries.length === 0 ? (
-                    <div className="text-center py-8 text-gray-500 border-2 border-dashed border-gray-200 rounded-lg">
-                        <svg
-                            className="w-10 h-10 mx-auto mb-3 text-gray-300"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-                        </svg>
-                        <h4 className="text-sm font-medium text-gray-900 mb-1">No education entries added</h4>
-                        <p className="text-xs text-gray-500 mb-3">
-                            Add your educational background to showcase your qualifications.
-                        </p>
-                        <button
-                            onClick={addEducation}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gray-700 hover:bg-gray-800 rounded-md transition-colors"
-                        >
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                    <div className="rounded-card bg-canvas border border-border-ui p-6 text-center space-y-3">
+                        <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center mx-auto">
+                            <svg
+                                className="w-5 h-5"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
                             </svg>
+                        </div>
+                        <div>
+                            <h4 className="text-[15px] font-semibold text-ink">No education entries added</h4>
+                            <p className="text-[13px] text-ink-muted mt-1">
+                                Add your educational background to showcase your qualifications.
+                            </p>
+                        </div>
+                        <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            onClick={addEducation}
+                            leftIcon={
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                                </svg>
+                            }
+                        >
                             Add Your First Education
-                        </button>
+                        </Button>
                     </div>
                 ) : (
                     educationEntries.map((education) => (

@@ -62,21 +62,21 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         : props;
 
     return (
-      <div className={`space-y-1 ${containerClassName}`}>
+      <div className={`space-y-1.5 ${containerClassName}`}>
         {label && (
           <label
             htmlFor={inputId}
-            className="flex items-center text-xs font-medium text-gray-700"
+            className="flex items-center text-[13px] font-semibold text-ink"
           >
             <span>{label}</span>
-            {required && <span className="text-red-500 ml-1">*</span>}
+            {required && <span className="text-danger ml-1">*</span>}
           </label>
         )}
 
         <div className="relative">
           {leftIcon && (
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <div className="text-gray-400">{leftIcon}</div>
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+              <div className="text-ink-muted">{leftIcon}</div>
             </div>
           )}
 
@@ -84,18 +84,18 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             id={inputId}
             className={`
-              block w-full px-2 py-1.5 text-sm border rounded-md shadow-sm placeholder-gray-400
-              focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent
-              transition-colors duration-200
+              block w-full px-3.5 py-2.5 min-h-[44px] text-[14px] border rounded-control placeholder-[#8A95AA]
+              focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent
+              transition-colors duration-150
               ${leftIcon ? "pl-10" : ""}
               ${rightIcon ? "pr-10" : ""}
               ${hasError
-                ? "border-red-300 focus:ring-red-500 focus:border-red-500"
-                : "border-gray-300 focus:ring-primary focus:border-primary"
+                ? "border-danger focus:ring-danger/20 focus:border-danger"
+                : "border-border-ui-strong hover:border-[#B2BBD0]"
               }
               ${props.disabled
-                ? "bg-gray-50 text-gray-500 cursor-not-allowed"
-                : "bg-white text-gray-900"
+                ? "bg-canvas text-ink-muted cursor-not-allowed"
+                : "bg-surface text-ink"
               }
               ${className}
             `}
@@ -111,8 +111,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           />
 
           {rightIcon && (
-            <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-              <div className="text-gray-400">{rightIcon}</div>
+            <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none">
+              <div className="text-ink-muted">{rightIcon}</div>
             </div>
           )}
         </div>
@@ -120,7 +120,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {error && (
           <p
             id={`${inputId}-error`}
-            className="text-sm text-red-600"
+            className="text-[13px] text-danger"
             role="alert"
           >
             {error}
@@ -128,7 +128,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         )}
 
         {helperText && !error && (
-          <p id={`${inputId}-helper`} className="text-sm text-gray-500">
+          <p id={`${inputId}-helper`} className="text-[13px] text-ink-muted">
             {helperText}
           </p>
         )}

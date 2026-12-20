@@ -12,6 +12,7 @@ import type {
     AuthResponse,
     SessionResponse,
 } from '../types/api.types';
+import type { User } from '../types/auth.types';
 import { Session } from '@supabase/supabase-js';
 
 interface OAuthResponse {
@@ -141,6 +142,45 @@ export const authService = {
         // The backend auth.service.ts has resetPassword method, so let's call backend
         
         await apiClient.post(API_CONFIG.ENDPOINTS.AUTH.RESET_PASSWORD, { email });
+    },
+
+    /**
+     * Update current user's profile
+     */
+    async updateProfile(data: { fullName?: string; avatarUrl?: string | null }): Promise<User> {
+        const response = await apiClient.put<User>(
+            API_CONFIG.ENDPOINTS.USER.UPDATE_PROFILE,
+            data
+        );
+        const updatedUser = response.data;
+        if (updatedUser) {
+            const stored = this.getStoredUser();
+            localStorage.setItem(
+                STORAGE_KEYS.USER,
+                JSON.stringify({ ...(stored || {}), ...updatedUser })
+            );
+        }
+        return updatedUser;
+    },
+
+    /**
+     * Clear local session without invoking remote signout endpoints
+     * (used after account deletion when the user no longer exists remotely)
+     */
+    async clearLocalSession(): Promise<void> {
+        clearAuthToken();
+        Object.keys(localStorage).forEach(key => {
+            if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
+                localStorage.removeItem(key);
+            }
+        });
+    },
+
+    /**
+     * Permanently delete the current user's account
+     */
+    async deleteAccount(): Promise<void> {
+        await apiClient.delete(API_CONFIG.ENDPOINTS.USER.DELETE_ACCOUNT);
     },
 
     /**
