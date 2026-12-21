@@ -74,14 +74,15 @@ export const dateHelpers = {
     current: boolean = false,
     format: 'month-year' | 'full' | 'year' | 'short' = 'month-year'
   ): string => {
-    const start = dateHelpers.formatDate(startDate, format);
+    const start = dateHelpers.formatDate(startDate, format).trim();
 
     if (current) {
-      return `${start} - Present`;
+      return start ? `${start} - Present` : 'Present';
     }
 
-    const end = dateHelpers.formatDate(endDate, format);
-    return `${start} - ${end}`;
+    const end = dateHelpers.formatDate(endDate, format).trim();
+    if (start && end) return `${start} - ${end}`;
+    return start || end;
   },
 
   /**
