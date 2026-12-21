@@ -179,7 +179,7 @@ export const LiveResumeThumbnail: React.FC<LiveResumeThumbnailProps> = ({
             height: `${A4_HEIGHT}px`,
             transform: `scale(${scale})`,
             transformOrigin: "top left",
-            padding: `${(resolvedResume.layout?.pageMargins?.top ?? 0.6) * 96}px ${(resolvedResume.layout?.pageMargins?.right ?? 0.6) * 96}px ${(resolvedResume.layout?.pageMargins?.bottom ?? 0.6) * 96}px ${(resolvedResume.layout?.pageMargins?.left ?? 0.6) * 96}px`,
+            padding: `${(resolvedResume.layout?.pageMargins?.top ?? 0.5) * 96}px ${(resolvedResume.layout?.pageMargins?.right ?? 0.5) * 96}px ${(resolvedResume.layout?.pageMargins?.bottom ?? 0.5) * 96}px ${(resolvedResume.layout?.pageMargins?.left ?? 0.5) * 96}px`,
           }}
         >
           <ResumePreview resume={resolvedResume} printMode />

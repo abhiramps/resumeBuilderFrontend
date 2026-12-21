@@ -50,7 +50,7 @@ const COLOR_PRESETS = [
 ];
 
 const DEFAULT_LAYOUT: LayoutSettings = {
-  pageMargins: { top: 0.75, right: 0.75, bottom: 0.75, left: 0.75 },
+  pageMargins: { top: 0.5, right: 0.5, bottom: 0.5, left: 0.5 },
   sectionSpacing: 16,
   lineHeight: 1.4,
   fontSize: {
