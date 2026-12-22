@@ -20,10 +20,10 @@ const defaultPersonalInfo = {
 // Default layout settings
 const defaultLayout = {
   pageMargins: {
-    top: 1.0,
-    right: 1.0,
-    bottom: 1.0,
-    left: 1.0,
+    top: 0.5,
+    right: 0.5,
+    bottom: 0.5,
+    left: 0.5,
   },
   sectionSpacing: 16,
   lineHeight: 1.4,

@@ -280,7 +280,7 @@ export const TemplatesPage: React.FC = () => {
                       height: '1121px',
                       transform: `scale(${previewScale})`,
                       transformOrigin: 'top left',
-                      padding: `${(pageResume.layout?.pageMargins?.top ?? 0.6) * 96}px ${(pageResume.layout?.pageMargins?.right ?? 0.6) * 96}px ${(pageResume.layout?.pageMargins?.bottom ?? 0.6) * 96}px ${(pageResume.layout?.pageMargins?.left ?? 0.6) * 96}px`,
+                      padding: `${(pageResume.layout?.pageMargins?.top ?? 0.5) * 96}px ${(pageResume.layout?.pageMargins?.right ?? 0.5) * 96}px ${(pageResume.layout?.pageMargins?.bottom ?? 0.5) * 96}px ${(pageResume.layout?.pageMargins?.left ?? 0.5) * 96}px`,
                     }}
                     className="pointer-events-none select-none"
                   >
