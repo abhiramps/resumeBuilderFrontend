@@ -954,6 +954,9 @@ const EditorPageContent: React.FC = () => {
               <div className="h-full overflow-y-auto px-5 py-5 custom-scrollbar pb-24 lg:pb-8">
                 <ATSScorePanel
                   validation={atsValidation}
+                  resume={resume}
+                  resumeId={id}
+                  dispatch={dispatch}
                   onJumpToSection={handleJumpToSection}
                 />
               </div>

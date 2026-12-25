@@ -1,151 +1,607 @@
-import React from 'react';
-import { Check, AlertCircle, ArrowRight } from 'lucide-react';
-import { ATSValidation, ATSCheckItem } from '../../types/resume.types';
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  AlertCircle,
+  ArrowRight,
+  Sparkles,
+  Loader2,
+  RefreshCw,
+  X,
+  Lightbulb,
+  Target,
+  ListChecks,
+  LayoutDashboard,
+} from 'lucide-react';
+import type {
+  ATSValidation,
+  ATSCheckItem,
+  ATSCheckCategory,
+  Resume,
+} from '../../types/resume.types';
+import type { AtsSuggestion, AtsSuggestionPriority } from '../../types/ats.types';
+import { useAtsAnalysis } from '../../hooks/useAtsAnalysis';
+import { extractPlaceholders } from '../../utils/atsPayload';
 
 interface ATSScorePanelProps {
   validation: ATSValidation;
+  resume: Resume;
+  resumeId?: string;
+  dispatch: React.Dispatch<any>;
   className?: string;
   defaultExpanded?: boolean;
   onJumpToSection?: (sectionName: string, fieldName?: string) => void;
 }
 
-/**
- * Transparent ATS Check Panel matching Web-ATS & Mobile-ATS.
- * Separates contact details from formatting checks, explains each rule plainly,
- * links Fix directly to the relevant field, and never promises employer acceptance.
- */
-export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
-  validation,
-  className = '',
-  onJumpToSection,
-}) => {
-  const checks: ATSCheckItem[] = validation.checks ?? [];
-  const totalChecks = checks.length;
-  const passedChecks = checks.filter((c) => c.passed);
-  const attentionChecks = checks.filter((c) => !c.passed);
+type PanelTab = 'overview' | 'suggestions' | 'keywords' | 'checks';
 
-  const summaryHeadline =
-    totalChecks > 0
-      ? `${passedChecks.length} of ${totalChecks} checks passed`
-      : `${validation.score} / 100 score`;
+const RULE_WEIGHT = 0.4;
+const AI_WEIGHT = 0.6;
+const MAX_JD_CHARS = 8000;
 
-  const summarySubtitle =
-    attentionChecks.length === 0
-      ? 'All formatting and basic contact checks look good.'
-      : attentionChecks.length === 1
-      ? 'One detail needs your attention.'
-      : `${attentionChecks.length} details need your attention.`;
+const CATEGORY_ORDER: ATSCheckCategory[] = [
+  'contact',
+  'structure',
+  'formatting',
+  'content',
+  'completeness',
+];
+const CATEGORY_LABEL: Record<ATSCheckCategory, string> = {
+  contact: 'Contact details',
+  structure: 'Structure',
+  formatting: 'Formatting',
+  content: 'Content quality',
+  completeness: 'Completeness',
+};
 
-  const allPassed = attentionChecks.length === 0;
+const PRIORITY_STYLE: Record<AtsSuggestionPriority, string> = {
+  high: 'bg-danger-soft text-danger',
+  medium: 'bg-warning-soft text-warning',
+  low: 'bg-accent-soft text-accent',
+};
 
-  // Order failed/attention items first, followed by passed checks (matches Web-ATS / Mobile-ATS)
-  const orderedChecks = [...attentionChecks, ...passedChecks];
+const scoreTone = (score: number): { text: string; stroke: string; bar: string } => {
+  if (score >= 80) return { text: 'text-success', stroke: '#09755C', bar: 'bg-success' };
+  if (score >= 60) return { text: 'text-warning', stroke: '#B9772F', bar: 'bg-[#B9772F]' };
+  return { text: 'text-danger', stroke: '#A73543', bar: 'bg-danger' };
+};
 
-  const contactChecks = orderedChecks.filter((c) => c.category === 'contact');
-  const formattingChecks = orderedChecks.filter((c) => c.category === 'formatting');
+const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 104 }) => {
+  const r = (size - 12) / 2;
+  const c = 2 * Math.PI * r;
+  const tone = scoreTone(score);
+  return (
+    <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#EEF0F6" strokeWidth={10} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={tone.stroke}
+          strokeWidth={10}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c - (Math.max(0, Math.min(100, score)) / 100) * c}
+          style={{ transition: 'stroke-dashoffset 400ms ease' }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className={`text-[28px] font-bold leading-none ${tone.text}`}>{score}</span>
+        <span className="text-[11px] text-ink-muted mt-0.5">/ 100</span>
+      </div>
+    </div>
+  );
+};
 
-  const renderCheckCard = (check: ATSCheckItem) => {
-    if (!check.passed) {
-      return (
-        <div
-          key={check.id}
-          className="rounded-[12px] bg-warning-soft border border-[#F3DFC1] px-4 py-3.5 transition-colors"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <AlertCircle className="w-4 h-4 text-warning mt-0.5 flex-shrink-0" />
-              <div className="min-w-0">
-                <p className="text-[14px] font-semibold text-ink leading-snug">
-                  {check.label}
-                </p>
-                <p className="text-[12px] text-warning mt-0.5 leading-relaxed">
-                  {check.detail}
-                </p>
-              </div>
+const ScoreBar: React.FC<{ label: string; score: number; hint?: string }> = ({ label, score, hint }) => (
+  <div>
+    <div className="flex items-center justify-between text-[13px]">
+      <span className="font-medium text-ink">{label}</span>
+      <span className={`font-semibold ${scoreTone(score).text}`}>{score}</span>
+    </div>
+    <div
+      className="mt-1 h-1.5 rounded-full bg-canvas overflow-hidden"
+      role="progressbar"
+      aria-valuenow={score}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={label}
+    >
+      <div className={`h-full rounded-full ${scoreTone(score).bar}`} style={{ width: `${score}%` }} />
+    </div>
+    {hint && <p className="text-[12px] text-ink-muted mt-1 leading-snug">{hint}</p>}
+  </div>
+);
+
+const SuggestionCard: React.FC<{
+  suggestion: AtsSuggestion;
+  applied: boolean;
+  canApply: boolean;
+  onApply: (text: string) => void;
+  onDismiss: () => void;
+}> = ({ suggestion: s, applied, canApply, onApply, onDismiss }) => {
+  const placeholders = useMemo(() => (s.rewrite ? extractPlaceholders(s.rewrite) : []), [s.rewrite]);
+  const [fills, setFills] = useState<Record<string, string>>({});
+  const filled = placeholders.every((p) => (fills[p] || '').trim());
+  const finalText = useMemo(() => {
+    let text = s.rewrite || '';
+    placeholders.forEach((p) => {
+      text = text.split(p).join((fills[p] || '').trim());
+    });
+    return text;
+  }, [s.rewrite, placeholders, fills]);
+
+  return (
+    <div className="rounded-[12px] border border-border-ui bg-surface px-4 py-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <span
+            className={`inline-block text-[11px] font-semibold uppercase tracking-wide rounded-full px-2 py-0.5 ${PRIORITY_STYLE[s.priority]}`}
+          >
+            {s.priority}
+          </span>
+          <p className="text-[14px] font-semibold text-ink leading-snug mt-1.5">{s.title}</p>
+        </div>
+        {!applied && (
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label={`Dismiss suggestion: ${s.title}`}
+            className="p-1 rounded-control text-ink-muted hover:text-ink hover:bg-canvas flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+      <p className="text-[13px] text-ink-muted mt-1 leading-relaxed">{s.detail}</p>
+
+      {s.applicable && s.original && s.rewrite && (
+        <div className="mt-3 space-y-2">
+          <div className="rounded-control bg-danger-soft px-3 py-2">
+            <p className="text-[11px] font-semibold text-danger uppercase tracking-wide">Current</p>
+            <p className="text-[13px] text-ink mt-0.5 leading-snug">{s.original}</p>
+          </div>
+          <div className="rounded-control bg-success-soft px-3 py-2">
+            <p className="text-[11px] font-semibold text-success uppercase tracking-wide">Suggested</p>
+            <p className="text-[13px] text-ink mt-0.5 leading-snug">{s.rewrite}</p>
+          </div>
+
+          {placeholders.length > 0 && !applied && (
+            <div className="space-y-1.5">
+              <p className="text-[12px] text-ink-muted">
+                Fill in your real numbers (we never invent metrics):
+              </p>
+              {placeholders.map((p) => (
+                <label key={p} className="flex items-center gap-2 text-[12px] text-ink">
+                  <span className="w-16 font-mono text-ink-muted flex-shrink-0">{p}</span>
+                  <input
+                    type="text"
+                    value={fills[p] || ''}
+                    onChange={(e) => setFills((prev) => ({ ...prev, [p]: e.target.value }))}
+                    placeholder="Your value"
+                    className="flex-1 min-w-0 rounded-control border border-border-ui px-2.5 py-1.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent"
+                  />
+                </label>
+              ))}
             </div>
+          )}
 
-            {check.fixSection && onJumpToSection && (
+          <div className="flex items-center gap-2 pt-1">
+            {applied ? (
+              <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-success">
+                <Check className="w-4 h-4" /> Applied. Use Undo to revert.
+              </span>
+            ) : canApply ? (
               <button
                 type="button"
-                onClick={() => onJumpToSection(check.fixSection!, check.fixField)}
-                className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent hover:underline flex-shrink-0 min-h-[36px] px-1.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                disabled={!filled}
+                onClick={() => onApply(finalText)}
+                className="inline-flex items-center gap-1.5 rounded-control bg-accent text-white text-[13px] font-semibold px-3.5 min-h-[36px] hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
               >
-                <span>Fix</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <Check className="w-4 h-4" /> Apply
               </button>
+            ) : (
+              <span className="text-[12px] text-ink-muted">
+                This text changed since the analysis, so it can&apos;t be applied automatically.
+              </span>
             )}
           </div>
         </div>
-      );
-    }
+      )}
+    </div>
+  );
+};
 
-    return (
-      <div
-        key={check.id}
-        className="rounded-[12px] bg-surface border border-border-ui px-4 py-3.5 flex items-center gap-2.5"
-      >
-        <Check className="w-4 h-4 text-success stroke-[2.5] flex-shrink-0" />
-        <div className="min-w-0">
-          <p className="text-[14px] font-semibold text-success leading-snug">
-            {check.label}
-          </p>
+/**
+ * ATS check panel.
+ * - Rule-based checks run instantly on every edit (free, deterministic).
+ * - AI analysis is on demand: score blend, categorised suggestions with one-click rewrites,
+ *   and optional job-description keyword matching. Never promises employer acceptance.
+ */
+export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
+  validation,
+  resume,
+  resumeId,
+  dispatch,
+  className = '',
+  onJumpToSection,
+}) => {
+  const [tab, setTab] = useState<PanelTab>('overview');
+  const ai = useAtsAnalysis({ resume, resumeId, ruleScore: validation.score, dispatch });
+  const { result } = ai;
+
+  const checks: ATSCheckItem[] = validation.checks ?? [];
+  const failedChecks = checks.filter((c) => !c.passed);
+  const passedChecks = checks.filter((c) => c.passed);
+
+  const overall = result
+    ? Math.round(RULE_WEIGHT * validation.score + AI_WEIGHT * result.aiScore)
+    : validation.score;
+
+  const visibleSuggestions = (result?.suggestions ?? []).filter((s) => !ai.dismissedIds.has(s.id));
+  const pendingCount = visibleSuggestions.filter((s) => !ai.appliedIds.has(s.id)).length;
+
+  const quotaExhausted = Boolean(ai.quota && ai.quota.limit !== -1 && ai.quota.remaining <= 0);
+  const quotaText = ai.quota
+    ? ai.quota.limit === -1
+      ? 'Unlimited AI analyses'
+      : `${Math.max(0, ai.quota.remaining)} of ${ai.quota.limit} AI analyses left this period`
+    : null;
+
+  const jdChanged = Boolean(result && ai.jobDescription.trim() !== ai.ranJobDescription);
+
+  const badge = result
+    ? ai.isStale
+      ? { text: 'AI result out of date', cls: 'bg-warning-soft text-warning' }
+      : { text: 'AI-verified', cls: 'bg-success-soft text-success' }
+    : { text: 'Rules only', cls: 'bg-canvas text-ink-muted' };
+
+  const renderRunButton = (label?: string) => (
+    <button
+      type="button"
+      onClick={ai.run}
+      disabled={ai.isRunning || quotaExhausted}
+      className="inline-flex items-center justify-center gap-2 rounded-control bg-accent text-white text-[14px] font-semibold px-4 min-h-[44px] hover:bg-accent-hover disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+    >
+      {ai.isRunning ? (
+        <>
+          <Loader2 className="w-4 h-4 animate-spin" /> Analyzing with AI…
+        </>
+      ) : result ? (
+        <>
+          <RefreshCw className="w-4 h-4" /> {label || 'Re-run AI analysis'}
+        </>
+      ) : (
+        <>
+          <Sparkles className="w-4 h-4" /> {label || 'Run AI analysis'}
+        </>
+      )}
+    </button>
+  );
+
+  const renderCheck = (check: ATSCheckItem) =>
+    !check.passed ? (
+      <div key={check.id} className="rounded-[12px] bg-warning-soft border border-[#F3DFC1] px-4 py-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertCircle className="w-4 h-4 text-warning mt-0.5 flex-shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[14px] font-semibold text-ink leading-snug">{check.label}</p>
+              <p className="text-[12px] text-warning mt-0.5 leading-relaxed">{check.detail}</p>
+            </div>
+          </div>
+          {check.fixSection && onJumpToSection && (
+            <button
+              type="button"
+              onClick={() => onJumpToSection(check.fixSection!, check.fixField)}
+              className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent hover:underline flex-shrink-0 min-h-[36px] px-1.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <span>Fix</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
+    ) : (
+      <div
+        key={check.id}
+        className="rounded-[12px] bg-surface border border-border-ui px-4 py-3 flex items-center gap-2.5"
+      >
+        <Check className="w-4 h-4 text-success stroke-[2.5] flex-shrink-0" />
+        <p className="text-[14px] font-semibold text-success leading-snug">{check.label}</p>
+      </div>
     );
-  };
+
+  const tabs: Array<{ id: PanelTab; label: string; icon: React.ReactNode; count?: number }> = [
+    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+    { id: 'suggestions', label: 'Suggestions', icon: <Lightbulb className="w-3.5 h-3.5" />, count: result ? pendingCount : undefined },
+    { id: 'keywords', label: 'Keywords', icon: <Target className="w-3.5 h-3.5" /> },
+    { id: 'checks', label: 'Checks', icon: <ListChecks className="w-3.5 h-3.5" />, count: failedChecks.length || undefined },
+  ];
 
   return (
     <div className={`space-y-5 ${className}`}>
       <h2 className="text-[24px] font-bold tracking-tight text-ink">ATS check</h2>
 
-      {/* Summary Banner */}
-      <div
-        className={`rounded-card px-5 py-5 border ${
-          allPassed
-            ? 'bg-success-soft border-success/15'
-            : 'bg-warning-soft border-warning/20'
-        }`}
-      >
-        <p
-          className={`text-[22px] font-bold tracking-tight ${
-            allPassed ? 'text-success' : 'text-warning'
-          }`}
-        >
-          {summaryHeadline}
-        </p>
-        <p
-          className={`text-[14px] mt-1 ${
-            allPassed ? 'text-success/90' : 'text-warning/90'
-          }`}
-        >
-          {summarySubtitle}
-        </p>
+      <div role="tablist" aria-label="ATS check sections" className="flex gap-1 rounded-control bg-canvas p-1">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            type="button"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-[8px] px-2 min-h-[36px] text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              tab === t.id ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            {t.icon}
+            <span>{t.label}</span>
+            {t.count !== undefined && t.count > 0 && (
+              <span className="rounded-full bg-accent-soft text-accent text-[11px] px-1.5">{t.count}</span>
+            )}
+          </button>
+        ))}
       </div>
 
-      {/* Contact Details Group */}
-      {contactChecks.length > 0 && (
-        <div className="space-y-2.5">
-          <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">
-            Contact details
-          </p>
-          {contactChecks.map(renderCheckCard)}
+      {ai.error && (
+        <div role="alert" className="rounded-[12px] bg-danger-soft border border-danger/20 px-4 py-3 text-[13px] text-danger">
+          {ai.error.message}
         </div>
       )}
 
-      {/* Formatting Checks Group */}
-      {formattingChecks.length > 0 && (
-        <div className="space-y-2.5">
-          <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">
-            Formatting checks
-          </p>
-          {formattingChecks.map(renderCheckCard)}
+      {/* ---------------- Overview ---------------- */}
+      {tab === 'overview' && (
+        <div className="space-y-5">
+          <div className="rounded-card border border-border-ui bg-surface px-5 py-5">
+            <div className="flex items-center gap-5">
+              <ScoreRing score={overall} />
+              <div className="min-w-0">
+                <span className={`inline-block text-[11px] font-semibold rounded-full px-2 py-0.5 ${badge.cls}`}>
+                  {badge.text}
+                </span>
+                <p className="text-[18px] font-bold text-ink mt-1.5 leading-tight">ATS score</p>
+                <p className="text-[12px] text-ink-muted mt-1">
+                  Rules {validation.score}
+                  {result ? ` · AI ${result.aiScore}` : ''}
+                </p>
+                {failedChecks.length > 0 ? (
+                  <p className="text-[12px] text-warning mt-0.5">
+                    {failedChecks.length} check{failedChecks.length === 1 ? '' : 's'} need attention
+                  </p>
+                ) : (
+                  <p className="text-[12px] text-success mt-0.5">All rule checks passed</p>
+                )}
+              </div>
+            </div>
+            {result?.verdict && <p className="text-[13px] text-ink mt-4 leading-relaxed">{result.verdict}</p>}
+          </div>
+
+          <div className="rounded-card border border-border-ui bg-surface px-5 py-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-accent" />
+              <p className="text-[14px] font-semibold text-ink">AI review</p>
+            </div>
+            {!result && (
+              <p className="text-[13px] text-ink-muted leading-relaxed">
+                Get an AI score for impact and clarity, specific rewrites you can apply in one click,
+                and an optional match against a job description.
+              </p>
+            )}
+            {renderRunButton()}
+            {quotaText && <p className="text-[12px] text-ink-muted">{quotaText}</p>}
+            {quotaExhausted && (
+              <p className="text-[12px] text-warning">
+                You&apos;ve reached your AI analysis limit for this period. Rule-based checks still update live.
+              </p>
+            )}
+            <p className="text-[11px] text-ink-muted leading-relaxed">
+              Running AI analysis sends your resume text (and job description, if added) to our AI provider.
+              It is not stored by us beyond your score.
+            </p>
+          </div>
+
+          {result && result.categories.length > 0 && (
+            <div className="space-y-3">
+              <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">
+                AI breakdown
+              </p>
+              {result.categories.map((c) => (
+                <ScoreBar key={c.id} label={c.label} score={c.score} hint={c.summary} />
+              ))}
+            </div>
+          )}
+
+          {result && result.strengths.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">
+                What&apos;s working
+              </p>
+              <ul className="space-y-1.5">
+                {result.strengths.map((s, i) => (
+                  <li key={i} className="flex items-start gap-2 text-[13px] text-ink">
+                    <Check className="w-4 h-4 text-success mt-0.5 flex-shrink-0" /> <span>{s}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {validation.categoryScores && (
+            <div className="space-y-3">
+              <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">
+                Rule checks
+              </p>
+              {validation.categoryScores.map((c) => (
+                <ScoreBar key={c.id} label={`${c.label} (${c.passed}/${c.total})`} score={c.score} />
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Honest Disclaimer */}
+      {/* ---------------- Suggestions ---------------- */}
+      {tab === 'suggestions' && (
+        <div className="space-y-3">
+          {!result ? (
+            <div className="rounded-card border border-border-ui bg-surface px-5 py-5 space-y-3">
+              <p className="text-[14px] font-semibold text-ink">No AI suggestions yet</p>
+              <p className="text-[13px] text-ink-muted">
+                Run the AI analysis to get prioritised suggestions and ready-to-apply rewrites.
+              </p>
+              {renderRunButton()}
+              {quotaText && <p className="text-[12px] text-ink-muted">{quotaText}</p>}
+            </div>
+          ) : (
+            <>
+              {ai.isStale && (
+                <p className="text-[12px] text-warning bg-warning-soft rounded-control px-3 py-2">
+                  You edited your resume after this analysis. Suggestions may no longer match; re-run for fresh ones.
+                </p>
+              )}
+              {visibleSuggestions.length === 0 && (
+                <p className="text-[13px] text-ink-muted">No open suggestions. Nice work.</p>
+              )}
+              {visibleSuggestions.map((s) => (
+                <SuggestionCard
+                  key={s.id}
+                  suggestion={s}
+                  applied={ai.appliedIds.has(s.id)}
+                  canApply={ai.canApply(s)}
+                  onApply={(text) => ai.apply(s, text)}
+                  onDismiss={() => ai.dismiss(s)}
+                />
+              ))}
+              {result.meta.truncated && (
+                <p className="text-[12px] text-ink-muted">
+                  Your resume was long, so the AI reviewed only the first part of it.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ---------------- Keywords ---------------- */}
+      {tab === 'keywords' && (
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <label htmlFor="ats-jd" className="text-[14px] font-semibold text-ink">
+              Job description <span className="font-normal text-ink-muted">(optional)</span>
+            </label>
+            <textarea
+              id="ats-jd"
+              value={ai.jobDescription}
+              onChange={(e) => ai.setJobDescription(e.target.value.slice(0, MAX_JD_CHARS))}
+              rows={7}
+              placeholder="Paste the job posting here to see which keywords your resume is missing."
+              className="w-full rounded-control border border-border-ui px-3 py-2.5 text-[13px] text-ink focus:outline-none focus:ring-2 focus:ring-accent resize-y"
+            />
+            <div className="flex items-center justify-between text-[11px] text-ink-muted">
+              <span>
+                {ai.jobDescription.length}/{MAX_JD_CHARS}
+              </span>
+              {quotaText && <span>{quotaText}</span>}
+            </div>
+            {renderRunButton(result ? 'Re-run with this job description' : 'Analyze with job description')}
+            {jdChanged && (
+              <p className="text-[12px] text-warning">
+                The job description changed since the last run. Re-run to update the match.
+              </p>
+            )}
+          </div>
+
+          {result?.keywords ? (
+            <div className="space-y-4">
+              <div className="rounded-card border border-border-ui bg-surface px-5 py-4 flex items-center gap-4">
+                <ScoreRing score={result.keywords.matchScore} size={80} />
+                <div>
+                  <p className="text-[15px] font-bold text-ink">Keyword match</p>
+                  <p className="text-[12px] text-ink-muted mt-0.5">
+                    {result.keywords.matched.length} of{' '}
+                    {result.keywords.matched.length + result.keywords.missing.length} job keywords found
+                  </p>
+                </div>
+              </div>
+
+              {result.keywords.missing.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted">
+                    Missing keywords
+                  </p>
+                  <ul className="space-y-2">
+                    {result.keywords.missing.map((k) => (
+                      <li key={k.keyword} className="rounded-[12px] border border-border-ui bg-surface px-3.5 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[13px] font-semibold text-ink">{k.keyword}</span>
+                          <span
+                            className={`text-[10px] font-semibold uppercase rounded-full px-1.5 py-0.5 ${PRIORITY_STYLE[k.importance]}`}
+                          >
+                            {k.importance}
+                          </span>
+                        </div>
+                        {k.hint && <p className="text-[12px] text-ink-muted mt-0.5">{k.hint}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-[11px] text-ink-muted">
+                    Only add keywords for skills you genuinely have.
+                  </p>
+                </div>
+              )}
+
+              {result.keywords.matched.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted">
+                    Found in your resume
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {result.keywords.matched.map((k) => (
+                      <span key={k} className="rounded-full bg-success-soft text-success text-[12px] font-medium px-2.5 py-1">
+                        {k}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            result && (
+              <p className="text-[13px] text-ink-muted">
+                {result.meta.jobDescriptionUsed
+                  ? 'The AI could not extract keywords from that job description. Try pasting more of the posting.'
+                  : 'Add a job description and re-run to see your keyword match.'}
+              </p>
+            )
+          )}
+        </div>
+      )}
+
+      {/* ---------------- Checks ---------------- */}
+      {tab === 'checks' && (
+        <div className="space-y-5">
+          {CATEGORY_ORDER.map((cat) => {
+            const inCat = [
+              ...failedChecks.filter((c) => c.category === cat),
+              ...passedChecks.filter((c) => c.category === cat),
+            ];
+            if (inCat.length === 0) return null;
+            return (
+              <div key={cat} className="space-y-2.5">
+                <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">
+                  {CATEGORY_LABEL[cat]}
+                </p>
+                {inCat.map(renderCheck)}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       <p className="text-[13px] text-ink-muted leading-relaxed pt-2">
-        These checks cover formatting and basic details. Employers may use different
-        screening criteria.
+        These checks cover formatting, content quality and basic details. Employers may use different
+        screening criteria, so treat the score as guidance rather than a guarantee.
       </p>
     </div>
   );

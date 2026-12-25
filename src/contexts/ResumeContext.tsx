@@ -24,13 +24,6 @@ import { frontendResumeToBackendContent } from "../utils/resumeConverter";
 // Initial state
 const initialState: Resume = createDefaultResume();
 
-// Initial ATS validation state
-const initialATSValidation: ATSValidation = {
-  score: 100,
-  issues: [],
-  lastValidated: new Date().toISOString(),
-};
-
 // Resume reducer with all required action handlers
 const resumeReducer = (state: Resume, action: AppAction): Resume => {
   const now = new Date().toISOString();
@@ -754,7 +747,7 @@ interface ResumeProviderProps {
 export const ResumeProvider: React.FC<ResumeProviderProps> = ({ children }) => {
   const [resume, dispatch] = useReducer(resumeReducer, initialState);
   const [atsValidation, setAtsValidation] =
-    React.useState<ATSValidation>(initialATSValidation);
+    React.useState<ATSValidation>(() => validateATS(initialState));
   const [isLoading] = React.useState(false);
   const [error] = React.useState<string | null>(null);
 
