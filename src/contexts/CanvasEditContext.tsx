@@ -156,6 +156,8 @@ export interface CanvasEditContextValue {
   pendingFocusKey: string | null;
   requestFocus: (key: string) => void;
   consumeFocus: (key: string) => boolean;
+  /** Preserve focus when an actively focused field unmounts due to a cross-page reflow */
+  preserveFocusOnUnmount: (key: string) => void;
 
   /** Temporarily revealed empty optional fields (e.g. + Role summary, + LinkedIn, + GPA) */
   revealField: (fieldKey: string, focusKey?: string) => void;
@@ -565,6 +567,8 @@ export const CanvasEditProvider: React.FC<CanvasEditProviderProps> = ({
   const resumeRef = useRef<Resume>(resume);
   const pendingFocusKeyRef = useRef<string | null>(null);
   const focusClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const detachedFocusKeyRef = useRef<string | null>(null);
+  const detachedFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSaveFnRef = useRef<(() => void) | null>(null);
   const undoSnapshotRef = useRef<{ id: number; label: string; previousResume: Resume } | null>(
@@ -586,6 +590,7 @@ export const CanvasEditProvider: React.FC<CanvasEditProviderProps> = ({
       }
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
       if (focusClearTimerRef.current) clearTimeout(focusClearTimerRef.current);
+      if (detachedFocusTimerRef.current) clearTimeout(detachedFocusTimerRef.current);
     };
   }, []);
 
@@ -618,6 +623,16 @@ export const CanvasEditProvider: React.FC<CanvasEditProviderProps> = ({
     }, 600);
   }, []);
 
+  const preserveFocusOnUnmount = useCallback((key: string) => {
+    detachedFocusKeyRef.current = key;
+    if (detachedFocusTimerRef.current) clearTimeout(detachedFocusTimerRef.current);
+    detachedFocusTimerRef.current = setTimeout(() => {
+      if (detachedFocusKeyRef.current === key) {
+        detachedFocusKeyRef.current = null;
+      }
+    }, 300);
+  }, []);
+
   const consumeFocus = useCallback((key: string): boolean => {
     if (pendingFocusKeyRef.current === key) {
       pendingFocusKeyRef.current = null;
@@ -625,6 +640,14 @@ export const CanvasEditProvider: React.FC<CanvasEditProviderProps> = ({
       if (focusClearTimerRef.current) {
         clearTimeout(focusClearTimerRef.current);
         focusClearTimerRef.current = null;
+      }
+      return true;
+    }
+    if (detachedFocusKeyRef.current === key) {
+      detachedFocusKeyRef.current = null;
+      if (detachedFocusTimerRef.current) {
+        clearTimeout(detachedFocusTimerRef.current);
+        detachedFocusTimerRef.current = null;
       }
       return true;
     }
@@ -1988,6 +2011,7 @@ export const CanvasEditProvider: React.FC<CanvasEditProviderProps> = ({
         pendingFocusKey,
         requestFocus,
         consumeFocus,
+        preserveFocusOnUnmount,
         revealField,
         hideRevealedField,
         isFieldRevealed,

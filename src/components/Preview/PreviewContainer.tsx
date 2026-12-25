@@ -84,7 +84,6 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   const { resume } = useResumeContext();
   const { previewRef, zoom, setZoom } = usePDFExportContext();
 
-  const [isEditingField, setIsEditingField] = useState(false);
   const [showCanvasTip, setShowCanvasTip] = useState<boolean>(() => {
     if (!enableDirectEdit || typeof window === "undefined") return false;
     try {
@@ -103,9 +102,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
     }
   }, []);
 
-  const { paginatedResumes, isCalculating } = useResumePagination(resume, {
-    paused: isEditingField,
-  });
+  const { paginatedResumes, isCalculating } = useResumePagination(resume);
 
   const isCanvasEditable = enableDirectEdit;
 
@@ -361,7 +358,6 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
       enabled={isCanvasEditable}
       canvasScale={scale}
       onFocusSection={onFocusSection}
-      onEditingFieldChange={setIsEditingField}
       onFirstCanvasInteraction={dismissCanvasTip}
     >
       <div className={`preview-container relative flex flex-col h-full bg-canvas ${className}`}>

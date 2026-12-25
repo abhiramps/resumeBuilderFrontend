@@ -53,7 +53,9 @@ export const CanvasBulletItem: React.FC<CanvasBulletItemProps> = ({
     return (
       <Tag style={style} className={className || undefined}>
         {marker}
-        <span style={textStyle}>{value}</span>
+        <span style={textStyle} data-empty-bullet={value ? undefined : 'true'}>
+          {value}
+        </span>
       </Tag>
     );
   }
