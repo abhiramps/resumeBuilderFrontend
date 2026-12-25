@@ -3,7 +3,8 @@ import {
   DndContext,
   closestCenter,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   DragEndEvent,
@@ -134,14 +135,14 @@ const SortableOutlineRow: React.FC<SortableOutlineRowProps> = ({
           : 'bg-canvas hover:bg-[#ECEFF7]'
       }`}
     >
-      {/* Drag Handle (supports pointer + keyboard Space/Enter + Arrow reordering) */}
+      {/* Drag Handle (supports mouse, touch, and keyboard Space/Enter + Arrow reordering) */}
       <button
         type="button"
         {...attributes}
         {...listeners}
         aria-label={`Reorder ${section.title}`}
         title="Drag or press Space and Arrow keys to reorder"
-        className="w-8 h-10 -ml-1 flex items-center justify-center text-ink-muted hover:text-ink cursor-grab active:cursor-grabbing rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="w-8 h-10 -ml-1 flex items-center justify-center text-ink-muted hover:text-ink cursor-grab active:cursor-grabbing rounded-control touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <GripVertical className="w-4 h-4" />
       </button>
@@ -263,7 +264,8 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 

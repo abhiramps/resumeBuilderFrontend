@@ -122,7 +122,7 @@ export const SectionEntryCard: React.FC<SectionEntryCardProps> = ({
               {...sortable.listeners}
               aria-label={`Reorder ${title}`}
               title="Drag or press Space and Arrow keys to reorder"
-              className="w-7 h-9 -ml-1.5 mt-0.5 flex items-center justify-center text-ink-muted hover:text-ink cursor-grab active:cursor-grabbing rounded-control flex-shrink-0 touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="w-8 h-10 -ml-1.5 flex items-center justify-center text-ink-muted hover:text-ink cursor-grab active:cursor-grabbing rounded-control flex-shrink-0 touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <GripVertical className="w-4 h-4" />
             </button>
