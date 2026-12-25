@@ -58,6 +58,7 @@ export const API_CONFIG = {
 
       // Import
       PARSE: '/resumes/parse',
+      ATS_ANALYZE: '/resumes/ats-analyze',
       IMPORT: '/resumes/import',
     },
 

@@ -345,7 +345,11 @@ export const DashboardPage: React.FC = () => {
                 onClick={() => navigate(`/editor/${latestResume.id}?tab=ats`)}
                 className="inline-flex items-center gap-1.5 min-h-[44px] px-2 text-[14px] font-semibold text-white/90 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-control"
               >
-                <span>Review ATS</span>
+                <span>
+                  {typeof latestResume.atsScore === 'number'
+                    ? `Review ATS (last score ${latestResume.atsScore})`
+                    : 'Review ATS'}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
