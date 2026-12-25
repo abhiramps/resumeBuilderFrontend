@@ -88,6 +88,10 @@ export const InlineEditableText: React.FC<InlineEditableTextProps> = ({
   const isFocusedRef = useRef(false);
   const originalValueRef = useRef(value);
   const skipNextBlurCommitRef = useRef(false);
+  const editCtxRef = useRef(editCtx);
+  const focusKeyRef = useRef(focusKey);
+  editCtxRef.current = editCtx;
+  focusKeyRef.current = focusKey;
 
   const isEditable = Boolean(editCtx?.enabled);
   // In edit mode, when raw value is empty and a placeholder is provided, show true empty text
@@ -109,9 +113,9 @@ export const InlineEditableText: React.FC<InlineEditableTextProps> = ({
   }, [renderedText, isEditable]);
 
   // Auto-focus when this field's focusKey was requested (e.g. after clicking + Add bullet / + Add item)
+  // or when the field remounted on a new page after a cross-page pagination reflow.
   useEffect(() => {
-    if (!isEditable || !focusKey || !editCtx || editCtx.pendingFocusKey !== focusKey) return;
-    if (!elRef.current) return;
+    if (!isEditable || !focusKey || !editCtx || !elRef.current) return;
     if (editCtx.consumeFocus(focusKey)) {
       const node = elRef.current;
       requestAnimationFrame(() => {
@@ -120,6 +124,21 @@ export const InlineEditableText: React.FC<InlineEditableTextProps> = ({
       });
     }
   }, [isEditable, focusKey, editCtx?.pendingFocusKey, editCtx]);
+
+  // If this element unmounts while focused (e.g. pagination moved its item to the next page,
+  // or the item was deleted), clear the active editing indicator and record its focusKey
+  // so a remounted instance on the next page can immediately re-acquire focus.
+  useEffect(() => {
+    return () => {
+      if (isFocusedRef.current && editCtxRef.current) {
+        isFocusedRef.current = false;
+        editCtxRef.current.setEditingField(false, null);
+        if (focusKeyRef.current) {
+          editCtxRef.current.preserveFocusOnUnmount(focusKeyRef.current);
+        }
+      }
+    };
+  }, []);
 
   // Static read-only rendering (zero overhead / zero print risk)
   if (!isEditable) {

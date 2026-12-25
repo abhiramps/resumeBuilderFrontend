@@ -497,6 +497,11 @@
   pointer-events: none;
 }
 
+/* Match 1-line placeholder height for newly added empty bullets inside the hidden pagination container */
+.measurement-preview [data-empty-bullet="true"]::before {
+  content: "\00a0";
+}
+
 /* Inline date range trigger: zero box-model delta so right-aligned dates stay flush */
 .canvas-date-trigger {
   position: relative;

@@ -41,23 +41,28 @@ export const useResumePagination = (
     const paused = options?.paused ?? false;
     const { template: apiTemplate } = useTemplateBySlug(resume?.template);
     const templateSignature = `${resume?.id ?? ''}::${resume?.template ?? ''}::${apiTemplate?.engineType ?? 'builtin'}::${apiTemplate?.updatedAt ?? ''}`;
+    const structureSignature = computeStructureSignature(resume);
 
     // Start with the full resume as page 1 so the preview renders immediately on frame 1
     // instead of showing a blank gray canvas while pagination measures in the background.
     const [paginatedResumes, setPaginatedResumes] = useState<Resume[]>(() => [resume]);
     const [isCalculating, setIsCalculating] = useState(false);
     const lastMeasuredSignatureRef = useRef<string | null>(null);
+    const lastMeasuredStructureRef = useRef<string | null>(null);
 
     const calculatePages = useCallback(async (isCancelled: () => boolean) => {
         setIsCalculating(true);
 
-        // Create a hidden container for measurement
+        // Create a hidden container for measurement matching .resume-page horizontal box model
         const container = document.createElement('div');
         container.style.position = 'fixed';
         container.style.top = '0';
         container.style.left = '0';
         container.style.visibility = 'hidden';
+        container.style.boxSizing = 'border-box';
         container.style.width = '210mm'; // A4 width
+        container.style.paddingLeft = `${resume.layout.pageMargins.left}in`;
+        container.style.paddingRight = `${resume.layout.pageMargins.right}in`;
         container.style.backgroundColor = 'white';
         container.style.zIndex = '-1000';
         document.body.appendChild(container);
@@ -398,6 +403,7 @@ export const useResumePagination = (
 
         if (!isCancelled()) {
             lastMeasuredSignatureRef.current = templateSignature;
+            lastMeasuredStructureRef.current = structureSignature;
             setPaginatedResumes(pages);
             setIsCalculating(false);
         }
@@ -407,16 +413,19 @@ export const useResumePagination = (
                 container.parentNode.removeChild(container);
             }
         }
-    }, [resume, templateSignature]);
+    }, [resume, templateSignature, structureSignature]);
 
     useEffect(() => {
         if (paused) return;
         let cancelled = false;
-        const isImmediate = lastMeasuredSignatureRef.current !== templateSignature;
+        const isImmediate =
+            lastMeasuredSignatureRef.current !== templateSignature ||
+            lastMeasuredStructureRef.current !== structureSignature;
 
         if (isImmediate) {
             // Schedule on the next animation frame (0ms debounce) for initial load,
-            // resume switch, or template change — avoids blocking first paint or React flushSync warnings.
+            // resume switch, template change, or structural edits (add/remove/reorder
+            // sections, items, or bullets) so overflowing sections move to the next page immediately.
             let rafId: number | null = null;
             let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
             const run = () => {
@@ -444,7 +453,7 @@ export const useResumePagination = (
             cancelled = true;
             clearTimeout(timer);
         };
-    }, [calculatePages, paused, templateSignature]);
+    }, [calculatePages, paused, templateSignature, structureSignature]);
 
     // Never leak stale pages from a different resume ID or template,
     // and synchronously project live edits onto existing page buckets so
@@ -459,6 +468,35 @@ export const useResumePagination = (
 
     return { paginatedResumes: effectivePaginatedResumes, isCalculating };
 };
+
+function computeStructureSignature(resume: Resume): string {
+    if (!resume?.sections) return '';
+    return resume.sections
+        .filter((s) => s.enabled)
+        .sort((a, b) => a.order - b.order)
+        .map((s) => {
+            const c = s.content as any;
+            switch (s.type) {
+                case 'experience':
+                    return `${s.id}:${(c?.experiences || []).map((e: any) => `${e.id}(${e.achievements?.length || 0})`).join(',')}`;
+                case 'education':
+                    return `${s.id}:${(c?.education || []).map((e: any) => e.id).join(',')}`;
+                case 'projects':
+                    return `${s.id}:${(c?.projects || []).map((p: any) => `${p.id}(${p.achievements?.length || 0})`).join(',')}`;
+                case 'certifications':
+                    return `${s.id}:${(c?.certifications || []).map((x: any) => x.id).join(',')}`;
+                case 'additional-info':
+                    return `${s.id}:${(c?.additionalInfo || []).map((a: any) => `${a.id}(${a.content?.length || 0})`).join(',')}`;
+                case 'skills':
+                    return `${s.id}:${(c?.skills || []).length}`;
+                case 'custom':
+                    return `${s.id}:${(c?.custom?.content || '').split('\n').length}`;
+                default:
+                    return s.id;
+            }
+        })
+        .join('|');
+}
 
 function getSectionItemsById(section: ResumeSection): Array<{ id: string }> | null {
     const c = section.content as any;
