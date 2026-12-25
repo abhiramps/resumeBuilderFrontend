@@ -3,19 +3,16 @@ import { ResumePreview } from "./ResumePreview";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { usePDFExportContext } from "../../contexts/PDFExportContext";
 import { useResumePagination } from "../../hooks/useResumePagination";
-import { Minus, Plus, ChevronLeft, ChevronRight } from "lucide-react";
-import { CanvasEditProvider } from "../../contexts/CanvasEditContext";
+import { Minus, Plus, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CanvasEditProvider, useCanvasEdit } from "../../contexts/CanvasEditContext";
+import { CanvasEditHintPill, CanvasMobileActionBar, CanvasUndoToast } from "./canvas";
 
 export interface PreviewContainerProps {
   className?: string;
   showZoomControls?: boolean;
   showPrintMode?: boolean;
+  /** Always-editable Canva-style direct editing on the resume preview */
   enableDirectEdit?: boolean;
-  /** Controlled direct-edit state (shared with Editor header) */
-  directEditEnabled?: boolean;
-  onToggleDirectEdit?: () => void;
-  /** Show inline Direct edit button in the preview bar (used on mobile) */
-  showInlineDirectEditToggle?: boolean;
   onFocusSection?: (sectionTarget: string) => void;
   /** Currently active section being edited ('personal-info' | section.id | null) for scroll & highlight */
   activeSectionId?: string | null;
@@ -30,10 +27,47 @@ const A4_WIDTH_PX = 793.7;
 const A4_HEIGHT_PX = 1120.6;
 const PAGE_GAP_PX = 28;
 const ZOOM_LEVELS = [35, 45, 55, 65, 75, 85, 100, 115, 130, 150];
+const CANVAS_TIP_DISMISSED_KEY = "resumeBuilder_canvasTipDismissed";
+
+const ToolbarCanvasStatus: React.FC = () => {
+  const editCtx = useCanvasEdit();
+  if (!editCtx?.enabled) return null;
+  return (
+    <CanvasEditHintPill
+      isEditingField={editCtx.isEditingField}
+      activeFieldLabel={editCtx.activeFieldLabel}
+    />
+  );
+};
+
+const CanvasBackdropDeselector: React.FC<{
+  viewportRef: React.RefObject<HTMLDivElement>;
+  onScroll: () => void;
+  onTouchStart: (e: React.TouchEvent) => void;
+  onTouchMove: (e: React.TouchEvent) => void;
+  onTouchEnd: () => void;
+  children: React.ReactNode;
+}> = ({ viewportRef, onScroll, onTouchStart, onTouchMove, onTouchEnd, children }) => {
+  const editCtx = useCanvasEdit();
+  return (
+    <div
+      ref={viewportRef}
+      onScroll={onScroll}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onClick={() => editCtx?.setSelectedTarget(null)}
+      className="preview-area flex-1 w-full overflow-auto custom-scrollbar pt-2 pb-44 lg:pb-10 print:bg-white print:p-0 print:overflow-visible print:pb-0"
+    >
+      {children}
+    </div>
+  );
+};
 
 /**
  * Preview Container Component
- * - Clean top toolbar inset (never overlaps or clips the resume header)
+ * - Always-editable Canva-style A4 canvas when enableDirectEdit is true
+ * - Clean top toolbar inset with live blinking-caret status pill & zoom controls
  * - Auto-fit width recalculation via ResizeObserver
  * - Touch pinch-to-zoom support without altering PDF font sizes
  * - Page jump navigation for multi-page resumes
@@ -42,9 +76,6 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   className = "",
   showZoomControls = true,
   enableDirectEdit = false,
-  directEditEnabled: controlledDirectEdit,
-  onToggleDirectEdit,
-  showInlineDirectEditToggle = false,
   onFocusSection,
   activeSectionId = null,
   isVisible = true,
@@ -53,23 +84,30 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   const { resume } = useResumeContext();
   const { previewRef, zoom, setZoom } = usePDFExportContext();
 
-  const [internalDirectEdit, setInternalDirectEdit] = useState(false);
-  const directEditEnabled =
-    controlledDirectEdit !== undefined ? controlledDirectEdit : internalDirectEdit;
-  const toggleDirectEdit = () => {
-    if (onToggleDirectEdit) {
-      onToggleDirectEdit();
-    } else {
-      setInternalDirectEdit((prev) => !prev);
-    }
-  };
-
   const [isEditingField, setIsEditingField] = useState(false);
+  const [showCanvasTip, setShowCanvasTip] = useState<boolean>(() => {
+    if (!enableDirectEdit || typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem(CANVAS_TIP_DISMISSED_KEY) !== "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const dismissCanvasTip = useCallback(() => {
+    setShowCanvasTip(false);
+    try {
+      localStorage.setItem(CANVAS_TIP_DISMISSED_KEY, "true");
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   const { paginatedResumes, isCalculating } = useResumePagination(resume, {
     paused: isEditingField,
   });
 
-  const isCanvasEditable = enableDirectEdit && directEditEnabled;
+  const isCanvasEditable = enableDirectEdit;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -80,6 +118,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
   const [autoFitZoom, setAutoFitZoom] = useState(85);
   const [hasMeasuredViewport, setHasMeasuredViewport] = useState(false);
   const [enableZoomTransition, setEnableZoomTransition] = useState(false);
+  const [isPinching, setIsPinching] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
   const pageCount = Math.max(1, paginatedResumes.length);
@@ -138,8 +177,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
     }
   }, [resume.id]);
 
-  // Smoothly scroll & briefly pulse when the user selects a section (or switches to Preview on mobile),
-  // while keeping the subtle active highlight intact across live edits without re-scrolling on keystrokes.
+  // Smoothly scroll & briefly pulse when the user selects a section in the sidebar
   useEffect(() => {
     const root = previewRef.current;
     const viewport = viewportRef.current;
@@ -275,13 +313,14 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
     setCurrentPage(Math.max(1, Math.min(pageCount, estimated)));
   };
 
-  // Pinch-to-zoom handlers for touchscreens
+  // Pinch-to-zoom handlers for touchscreens (disable CSS transition while actively pinching for 60fps feel)
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 2) {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       pinchStartDistanceRef.current = Math.hypot(dx, dy);
       pinchStartZoomRef.current = effectiveZoom;
+      setIsPinching(true);
     }
   };
 
@@ -297,131 +336,161 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
 
   const handleTouchEnd = () => {
     pinchStartDistanceRef.current = null;
+    setIsPinching(false);
   };
 
-  const zoomWrapperStyle: React.CSSProperties = {
+  const isReadableMobileZoom = !isAutoFit && effectiveZoom >= 80;
+  const handleToggleReadableZoom = () => {
+    if (isReadableMobileZoom) {
+      enableAutoFit();
+    } else {
+      handleManualZoom(85);
+    }
+  };
+
+  const zoomWrapperStyle = {
     transform: `scale(${scale})`,
     transformOrigin: "top left",
     width: `${A4_WIDTH_PX}px`,
-    transition: enableZoomTransition ? "transform 0.15s ease-out" : "none",
-  };
+    transition: enableZoomTransition && !isPinching ? "transform 0.15s ease-out" : "none",
+    "--canvas-scale": String(scale),
+  } as React.CSSProperties;
 
   return (
-    <div className={`preview-container flex flex-col h-full bg-canvas ${className}`}>
-      {/* Clean Inset Top Toolbar matching Web-Preview & Mobile-Preview */}
-      {showZoomControls && (
-        <div className="flex-shrink-0 px-4 sm:px-8 pt-3.5 pb-2.5 flex items-center justify-between gap-2 print:hidden">
-          {/* Page indicator + jump arrows */}
-          <div className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-muted">
-            <span>
-              Page {currentPage} of {pageCount}
-            </span>
-            {pageCount > 1 && (
-              <div className="inline-flex items-center ml-1">
+    <CanvasEditProvider
+      enabled={isCanvasEditable}
+      canvasScale={scale}
+      onFocusSection={onFocusSection}
+      onEditingFieldChange={setIsEditingField}
+      onFirstCanvasInteraction={dismissCanvasTip}
+    >
+      <div className={`preview-container relative flex flex-col h-full bg-canvas ${className}`}>
+        {/* Clean Inset Top Toolbar (compact on 360px phones so multi-page controls never wrap) */}
+        {showZoomControls && (
+          <div className="flex-shrink-0 px-3 sm:px-8 pt-3 sm:pt-3.5 pb-2 sm:pb-2.5 flex items-center justify-between gap-1.5 sm:gap-2 print:hidden">
+            {/* Page indicator + jump arrows */}
+            <div className="inline-flex items-center gap-1 sm:gap-1.5 text-[12.5px] sm:text-[13px] font-medium text-ink-muted whitespace-nowrap">
+              <span className="hidden sm:inline">
+                Page {currentPage} of {pageCount}
+              </span>
+              <span className="sm:hidden">
+                {currentPage}/{pageCount}
+              </span>
+              {pageCount > 1 && (
+                <div className="inline-flex items-center sm:ml-1">
+                  <button
+                    type="button"
+                    onClick={() => jumpToPage(currentPage - 1)}
+                    disabled={currentPage <= 1}
+                    aria-label="Previous page"
+                    className="w-7 h-7 rounded-control flex items-center justify-center hover:bg-surface disabled:opacity-35 transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => jumpToPage(currentPage + 1)}
+                    disabled={currentPage >= pageCount}
+                    aria-label="Next page"
+                    className="w-7 h-7 rounded-control flex items-center justify-center hover:bg-surface disabled:opacity-35 transition-colors"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+              {isCalculating && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse ml-1"
+                  title="Updating pagination"
+                />
+              )}
+            </div>
+
+            {/* Center/Right: Live Blinking-Caret Canvas Status Pill + Zoom Pill */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+              <ToolbarCanvasStatus />
+
+              <div className="inline-flex items-center bg-surface border border-border-ui rounded-control px-0.5 sm:px-1 min-h-[36px] sm:min-h-[38px] flex-shrink-0">
                 <button
                   type="button"
-                  onClick={() => jumpToPage(currentPage - 1)}
-                  disabled={currentPage <= 1}
-                  aria-label="Previous page"
-                  className="w-7 h-7 rounded-control flex items-center justify-center hover:bg-surface disabled:opacity-35 transition-colors"
+                  onClick={zoomOut}
+                  disabled={effectiveZoom <= ZOOM_LEVELS[0]}
+                  aria-label="Zoom out"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-[7px] flex items-center justify-center text-ink hover:bg-canvas disabled:opacity-35 transition-colors"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <Minus className="w-3.5 h-3.5" />
                 </button>
+
                 <button
                   type="button"
-                  onClick={() => jumpToPage(currentPage + 1)}
-                  disabled={currentPage >= pageCount}
-                  aria-label="Next page"
-                  className="w-7 h-7 rounded-control flex items-center justify-center hover:bg-surface disabled:opacity-35 transition-colors"
+                  onClick={enableAutoFit}
+                  className="px-2 sm:px-2.5 h-7 sm:h-8 rounded-[7px] text-[12.5px] sm:text-[13px] font-semibold text-ink hover:bg-canvas transition-colors"
+                  title="Fit paper to available width"
                 >
-                  <ChevronRight className="w-4 h-4" />
+                  {isAutoFit ? "Fit" : `${effectiveZoom}%`}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={zoomIn}
+                  disabled={effectiveZoom >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+                  aria-label="Zoom in"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-[7px] flex items-center justify-center text-ink hover:bg-canvas disabled:opacity-35 transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
                 </button>
               </div>
-            )}
-            {isCalculating && (
-              <span
-                className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse ml-1"
-                title="Updating pagination"
-              />
-            )}
-          </div>
-
-          {/* Right controls: optional Mobile Direct edit + compact − Fit + pill */}
-          <div className="flex items-center gap-2">
-            {enableDirectEdit && showInlineDirectEditToggle && (
-              <button
-                type="button"
-                data-tutorial="direct-edit"
-                onClick={toggleDirectEdit}
-                aria-pressed={directEditEnabled}
-                className={`lg:hidden px-3.5 min-h-[38px] rounded-control text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                  directEditEnabled
-                    ? "bg-accent text-white"
-                    : "bg-accent-soft text-accent hover:bg-[#E2DCFF]"
-                }`}
-              >
-                Direct edit
-              </button>
-            )}
-
-            <div className="inline-flex items-center bg-surface border border-border-ui rounded-control px-1 min-h-[38px]">
-              <button
-                type="button"
-                onClick={zoomOut}
-                disabled={effectiveZoom <= ZOOM_LEVELS[0]}
-                aria-label="Zoom out"
-                className="w-8 h-8 rounded-[7px] flex items-center justify-center text-ink hover:bg-canvas disabled:opacity-35 transition-colors"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={enableAutoFit}
-                className="px-2.5 h-8 rounded-[7px] text-[13px] font-semibold text-ink hover:bg-canvas transition-colors"
-                title="Fit paper to available width"
-              >
-                {isAutoFit ? "Fit" : `${effectiveZoom}%`}
-              </button>
-
-              <button
-                type="button"
-                onClick={zoomIn}
-                disabled={effectiveZoom >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
-                aria-label="Zoom in"
-                className="w-8 h-8 rounded-[7px] flex items-center justify-center text-ink hover:bg-canvas disabled:opacity-35 transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Preview Canvas */}
-      <div
-        ref={viewportRef}
-        onScroll={handleScroll}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        className="preview-area flex-1 w-full overflow-auto custom-scrollbar pt-2 pb-24 lg:pb-10 print:bg-white print:p-0 print:overflow-visible print:pb-0"
-      >
-        <div className="preview-wrapper min-w-fit flex justify-center px-3.5 sm:px-8 print:block print:px-0">
-          <div
-            className="print:w-auto print:h-auto"
-            style={{
-              width: `${scaledWidth}px`,
-              height: `${scaledHeight}px`,
-              position: "relative",
-            }}
-          >
-            <div className="preview-zoom-wrapper" style={zoomWrapperStyle}>
-              <CanvasEditProvider
-                enabled={isCanvasEditable}
-                onFocusSection={onFocusSection}
-                onEditingFieldChange={setIsEditingField}
-              >
+        {/* Preview Canvas */}
+        <CanvasBackdropDeselector
+          viewportRef={viewportRef}
+          onScroll={handleScroll}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          {/* First-visit subtle Canva discoverability banner (concise single line on mobile) */}
+          {isCanvasEditable && showCanvasTip && (
+            <div
+              data-canvas-ui="true"
+              className="flex justify-center px-3 sm:px-4 mb-2.5 print:hidden"
+            >
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface border border-accent/25 shadow-[0_2px_10px_rgba(87,66,206,0.08)] text-[12px] text-ink-subtle">
+                <span className="canvas-live-caret canvas-live-caret-active" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  <strong className="font-semibold text-ink">Direct canvas editor:</strong> click any text or date to type, or hover sections &amp; bullets to add or delete.
+                </span>
+                <span className="sm:hidden">
+                  <strong className="font-semibold text-ink">Tap any text or date</strong> to edit directly
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    dismissCanvasTip();
+                  }}
+                  aria-label="Dismiss tip"
+                  className="w-5 h-5 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors flex-shrink-0"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="preview-wrapper min-w-fit flex justify-center px-3.5 sm:px-8 print:block print:px-0">
+            <div
+              className="print:w-auto print:h-auto"
+              style={{
+                width: `${scaledWidth}px`,
+                height: `${scaledHeight}px`,
+                position: "relative",
+              }}
+            >
+              <div className="preview-zoom-wrapper" style={zoomWrapperStyle}>
                 <div
                   ref={previewRef}
                   className="print-wrapper animate-preview-reveal flex flex-col items-center print:block"
@@ -438,7 +507,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
                         width: "210mm",
                         height: "296.5mm",
                         position: "relative",
-                        overflow: "hidden",
+                        overflow: isCanvasEditable ? "visible" : "hidden",
                         padding: `${resume.layout.pageMargins.top}in ${resume.layout.pageMargins.right}in ${resume.layout.pageMargins.bottom}in ${resume.layout.pageMargins.left}in`,
                         pageBreakAfter: i < paginatedResumes.length - 1 ? "always" : "auto",
                       }}
@@ -452,12 +521,21 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
                     </div>
                   ))}
                 </div>
-              </CanvasEditProvider>
+              </div>
             </div>
           </div>
-        </div>
+        </CanvasBackdropDeselector>
+
+        {/* Canva-style Mobile & Tablet Contextual Action Bar (< 1024px) */}
+        <CanvasMobileActionBar
+          isReadableZoom={isReadableMobileZoom}
+          onToggleReadableZoom={handleToggleReadableZoom}
+        />
+
+        {/* Floating Undo Toast for instant reversible canvas deletes */}
+        <CanvasUndoToast />
       </div>
-    </div>
+    </CanvasEditProvider>
   );
 };
 

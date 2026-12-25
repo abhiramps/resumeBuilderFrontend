@@ -58,11 +58,11 @@ const TUTORIAL_STEPS: TutorialStep[] = [
   },
   {
     id: 'direct-edit',
-    title: 'Edit text directly on the page',
+    title: 'Edit directly on the page like Canva',
     description:
-      'Turn on Direct edit to click any heading, role, or bullet right on the resume canvas and edit in place—synced live with your forms.',
-    tip: 'Toggle Direct edit off anytime for clean read-only review.',
-    targetSelectors: ['[data-tutorial="direct-edit"]', '[data-tutorial="preview-tab"]'],
+      'Your resume preview is always editable. Click any heading, role, bullet, or date right on the page to edit in place—and hover any section, item, or bullet to add, reorder, or delete.',
+    tip: 'Every canvas delete is instant and reversible with Undo (or ⌘Z / Ctrl+Z).',
+    targetSelectors: ['[data-tutorial="canvas-edit-status"]', '[data-tutorial="live-preview"]', '[data-tutorial="preview-tab"]'],
     preferredPosition: 'bottom',
     icon: MousePointerClick,
   },
