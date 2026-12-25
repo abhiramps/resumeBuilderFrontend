@@ -1,9 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { ArrowUp, ArrowDown, Trash2, Plus, FileText } from 'lucide-react';
 import { ResumeSection } from '../../types/resume.types';
 import { frontendResumeToBackendContent as mapResumeToContent } from '../../utils/resumeConverter';
 import { useResumeContext } from '../../contexts/ResumeContext';
 import { useResumeBackend } from '../../contexts/ResumeBackendContext';
-import { Button, Input } from '../UI';
+import { Button, Input, Textarea } from '../UI';
+import { SectionEmptyState } from './SectionEmptyState';
 
 interface CustomSectionEditorProps {
     section: ResumeSection;
@@ -173,99 +175,85 @@ export const CustomSectionEditor: React.FC<CustomSectionEditorProps> = ({ sectio
     return (
         <div className="space-y-4">
             <Input
-                label="Section Title"
+                label="Section title"
                 value={title}
                 onChange={handleTitleChange}
                 placeholder="e.g., Volunteering, Awards, Hobbies"
                 className="font-medium"
             />
 
-            <div className="space-y-2.5">
+            <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                    <label className="block text-[13px] font-semibold text-ink">
-                        List Items
-                    </label>
+                    <p className="text-[13px] font-medium text-ink-muted">
+                        {items.length} {items.length === 1 ? 'item' : 'items'}
+                    </p>
                     <Button
                         type="button"
-                        variant="soft"
+                        variant="primary"
                         size="sm"
                         onClick={handleAddItem}
-                        leftIcon={
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                            </svg>
-                        }
                     >
-                        Add Item
+                        <Plus className="w-3.5 h-3.5 mr-1.5" />
+                        Add item
                     </Button>
                 </div>
 
                 <div className="space-y-2.5">
-                    {items.length === 0 && (
-                        <div className="rounded-card bg-canvas border border-border-ui p-5 text-center space-y-2">
-                            <p className="text-[13px] text-ink-muted">No items added yet.</p>
-                            <button
-                                type="button"
-                                onClick={handleAddItem}
-                                className="text-[13px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
-                            >
-                                Add your first item
-                            </button>
-                        </div>
+                    {items.length === 0 ? (
+                        <SectionEmptyState
+                            icon={<FileText className="w-5 h-5" />}
+                            title="No items added yet"
+                            description="Add bullet points or entries for this custom section."
+                            actionLabel="Add your first item"
+                            onAction={handleAddItem}
+                        />
+                    ) : (
+                        items.map((item, index) => (
+                            <div key={index} className="flex items-start gap-2 group">
+                                <div className="flex flex-col gap-0.5 mt-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleMoveItem(index, 'up')}
+                                        disabled={index === 0}
+                                        className="p-1 text-ink-muted hover:text-ink hover:bg-canvas rounded-control disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                                        aria-label="Move item up"
+                                        title="Move up"
+                                    >
+                                        <ArrowUp className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleMoveItem(index, 'down')}
+                                        disabled={index === items.length - 1}
+                                        className="p-1 text-ink-muted hover:text-ink hover:bg-canvas rounded-control disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                                        aria-label="Move item down"
+                                        title="Move down"
+                                    >
+                                        <ArrowDown className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+
+                                <div className="flex-1">
+                                    <Textarea
+                                        value={item}
+                                        onChange={(e) => handleItemChange(index, e.target.value)}
+                                        rows={2}
+                                        placeholder="Description..."
+                                    />
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onClick={() => handleDeleteItem(index)}
+                                    className="mt-1.5 p-1.5 text-ink-muted hover:text-danger hover:bg-danger-soft rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
+                                    title="Delete item"
+                                    aria-label="Delete item"
+                                >
+                                    <Trash2 className="w-4 h-4" />
+                                </button>
+                            </div>
+                        ))
                     )}
-
-                    {items.map((item, index) => (
-                        <div key={index} className="flex items-start gap-2 group">
-                            <div className="flex flex-col gap-0.5 mt-1.5">
-                                <button
-                                    type="button"
-                                    onClick={() => handleMoveItem(index, 'up')}
-                                    disabled={index === 0}
-                                    className="p-1 text-ink-muted hover:text-ink hover:bg-canvas rounded-control disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                                    aria-label="Move item up"
-                                    title="Move up"
-                                >
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                                    </svg>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => handleMoveItem(index, 'down')}
-                                    disabled={index === items.length - 1}
-                                    className="p-1 text-ink-muted hover:text-ink hover:bg-canvas rounded-control disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                                    aria-label="Move item down"
-                                    title="Move down"
-                                >
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </button>
-                            </div>
-                            
-                            <div className="flex-1">
-                                <textarea
-                                    value={item}
-                                    onChange={(e) => handleItemChange(index, e.target.value)}
-                                    rows={2}
-                                    className="w-full px-3.5 py-2.5 text-[14px] leading-relaxed bg-surface text-ink border border-border-ui-strong hover:border-[#B2BBD0] rounded-control placeholder-[#8A95AA] focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent transition-colors duration-150 resize-none"
-                                    placeholder="Description..."
-                                />
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={() => handleDeleteItem(index)}
-                                className="mt-1.5 p-1.5 text-ink-muted hover:text-danger hover:bg-danger-soft rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
-                                title="Delete item"
-                                aria-label="Delete item"
-                            >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                            </button>
-                        </div>
-                    ))}
                 </div>
             </div>
         </div>

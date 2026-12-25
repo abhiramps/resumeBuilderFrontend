@@ -1,5 +1,11 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
+import { arrayMove } from "@dnd-kit/sortable";
+import { Tag, Plus } from "lucide-react";
 import { Button, Input, Modal } from "../UI";
+import { SectionEntryCard } from "./SectionEntryCard";
+import { SectionEmptyState } from "./SectionEmptyState";
+import { SortableEntryList } from "./SortableEntryList";
+import { SectionNewEntryComposer } from "./SectionNewEntryComposer";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { Skill, SkillCategory } from "../../types/resume.types";
@@ -27,8 +33,10 @@ export interface SkillsEditorProps {
  * Individual Skill Category Props
  */
 export interface SkillCategoryComponentProps {
+    sortableId: string;
     category: SkillCategory;
     categoryIndex: number;
+    total: number;
     isEditing: boolean;
     onUpdate: (index: number, updates: Partial<SkillCategory>) => void;
     onDelete: (index: number) => void;
@@ -330,8 +338,10 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
  * Individual Skill Category Component
  */
 const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
+    sortableId,
     category,
     categoryIndex,
+    total,
     isEditing,
     onUpdate,
     onDelete,
@@ -378,135 +388,62 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
     };
 
     return (
-        <div className="bg-surface border border-border-ui rounded-card p-4 space-y-3">
-            {/* Category Header */}
-            <div className="flex items-start justify-between gap-2">
-                <button
-                    type="button"
-                    onClick={() => onToggleEdit(categoryIndex)}
-                    className="flex items-start space-x-2.5 flex-1 min-w-0 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
+        <SectionEntryCard
+            sortableId={sortableId}
+            icon={<Tag className="w-4 h-4" />}
+            title={category.categoryName || "New category"}
+            subtitle={`${category.skills.length} ${category.skills.length === 1 ? "skill" : "skills"}`}
+            isEditing={isEditing}
+            index={categoryIndex}
+            total={total}
+            onToggleEdit={() => onToggleEdit(categoryIndex)}
+            onMoveUp={() => onMoveUp(categoryIndex)}
+            onMoveDown={() => onMoveDown(categoryIndex)}
+            onDuplicate={() => onDuplicate(categoryIndex)}
+            onDeleteRequest={() => setShowDeleteConfirm(true)}
+            badges={
+                isEditing ? (
+                    <div className="flex flex-wrap gap-1.5">
+                        {hasValidationErrors(validationErrors) ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-danger-soft text-danger">
+                                ⚠ Issues
+                            </span>
+                        ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-soft text-success">
+                                ✓ Valid
+                            </span>
+                        )}
+                    </div>
+                ) : undefined
+            }
+            modal={
+                <Modal
+                    isOpen={showDeleteConfirm}
+                    onClose={() => setShowDeleteConfirm(false)}
+                    title="Delete category"
+                    size="sm"
                 >
-                    <div className="w-9 h-9 bg-accent-soft text-accent rounded-control flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                        </svg>
+                    <p className="text-[14px] text-ink-muted mb-5">
+                        Are you sure you want to delete this skill category and all its skills? This action cannot be undone.
+                    </p>
+                    <div className="flex justify-end gap-2.5">
+                        <Button
+                            variant="secondary"
+                            onClick={() => setShowDeleteConfirm(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="danger"
+                            onClick={handleDeleteConfirm}
+                        >
+                            Delete
+                        </Button>
                     </div>
-                    <div className="flex-1 min-w-0">
-                        <h4 className="text-[14px] font-semibold text-ink group-hover:text-accent transition-colors truncate">
-                            {category.categoryName || "New Category"}
-                        </h4>
-                        <p className="text-xs text-ink-muted mt-0.5">
-                            {category.skills.length} {category.skills.length === 1 ? "skill" : "skills"}
-                        </p>
-                    </div>
-                </button>
-
-                <div className="flex items-center gap-1 flex-shrink-0">
-                    {/* Move buttons */}
-                    <button
-                        type="button"
-                        onClick={() => onMoveUp(categoryIndex)}
-                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        title="Move up"
-                        aria-label="Move up"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onMoveDown(categoryIndex)}
-                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        title="Move down"
-                        aria-label="Move down"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </button>
-
-                    {/* Action buttons */}
-                    <button
-                        type="button"
-                        onClick={() => onToggleEdit(categoryIndex)}
-                        className={`px-2.5 py-1.5 text-xs font-semibold rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                            isEditing
-                                ? "bg-accent-soft text-accent"
-                                : "text-ink-subtle hover:text-ink hover:bg-canvas"
-                        }`}
-                    >
-                        {isEditing ? "Done" : "Edit"}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onDuplicate(categoryIndex)}
-                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        title="Duplicate category"
-                        aria-label="Duplicate category"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setShowDeleteConfirm(true)}
-                        className="p-1.5 text-danger hover:bg-danger-soft rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
-                        title="Delete category"
-                        aria-label="Delete category"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-            {/* Validation Status */}
-            {isEditing && (
-                <div className="flex flex-wrap gap-1.5">
-                    {hasValidationErrors(validationErrors) ? (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-danger-soft text-danger">
-                            ⚠ Issues
-                        </span>
-                    ) : (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-soft text-success">
-                            ✓ Valid
-                        </span>
-                    )}
-                </div>
-            )}
-
-            {/* Delete Confirmation Modal */}
-            <Modal
-                isOpen={showDeleteConfirm}
-                onClose={() => setShowDeleteConfirm(false)}
-                title="Delete Category"
-                size="sm"
-            >
-                <p className="text-[14px] text-ink-muted mb-5">
-                    Are you sure you want to delete this skill category and all its skills? This action cannot be undone.
-                </p>
-                <div className="flex justify-end gap-2.5">
-                    <Button
-                        variant="secondary"
-                        onClick={() => setShowDeleteConfirm(false)}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="danger"
-                        onClick={handleDeleteConfirm}
-                    >
-                        Delete
-                    </Button>
-                </div>
-            </Modal>
-
-            {/* Category Form */}
-            {isEditing && (
-                <div className="space-y-4 border-t border-border-ui pt-4">
+                </Modal>
+            }
+            editContent={
+                <>
                     <Input
                         label="Category Name"
                         value={category.categoryName}
@@ -526,33 +463,29 @@ const SkillCategoryComponent: React.FC<SkillCategoryComponentProps> = ({
                     {validationErrors.general && (
                         <p className="text-xs text-danger">{validationErrors.general}</p>
                     )}
-                </div>
-            )}
-
-            {/* Summary View (when not editing) */}
-            {!isEditing && (
-                <div className="space-y-2 border-t border-border-ui pt-3">
-                    {category.skills.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5">
-                            {category.skills.map((skill) => {
-                                const levelInfo = SKILL_LEVELS.find(l => l.value === skill.level) || SKILL_LEVELS[1];
-                                return (
-                                    <span
-                                        key={skill.id}
-                                        className={`inline-flex items-center px-2 py-0.5 rounded-control text-xs font-medium ${levelInfo.color}`}
-                                        title={`${skill.name} - ${levelInfo.label}`}
-                                    >
-                                        {skill.name}
-                                    </span>
-                                );
-                            })}
-                        </div>
-                    ) : (
-                        <p className="text-xs text-ink-muted italic">No skills added to this category yet.</p>
-                    )}
-                </div>
-            )}
-        </div>
+                </>
+            }
+            summaryContent={
+                category.skills.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                        {category.skills.map((skill) => {
+                            const levelInfo = SKILL_LEVELS.find(l => l.value === skill.level) || SKILL_LEVELS[1];
+                            return (
+                                <span
+                                    key={skill.id}
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-control text-xs font-medium ${levelInfo.color}`}
+                                    title={`${skill.name} - ${levelInfo.label}`}
+                                >
+                                    {skill.name}
+                                </span>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <p className="text-xs text-ink-muted italic">No skills added to this category yet.</p>
+                )
+            }
+        />
     );
 };
 
@@ -573,6 +506,11 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
     const { resume, dispatch } = useResumeContext();
     const [editingCategoryIndex, setEditingCategoryIndex] = useState<number | null>(null);
     const [showTemplates, setShowTemplates] = useState(false);
+    const [isAdding, setIsAdding] = useState(false);
+    const [draftCategory, setDraftCategory] = useState<SkillCategory>({
+        categoryName: "",
+        skills: [],
+    });
 
     // Find the skills section
     const skillsSection = (resume.sections || []).find(
@@ -626,6 +564,9 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
     const [skillCategories, setSkillCategories] = useState<SkillCategory[]>(() =>
         buildCategoriesFromSkills(flatSkills, storageKey)
     );
+    const [categoryIds, setCategoryIds] = useState<string[]>(() =>
+        buildCategoriesFromSkills(flatSkills, storageKey).map(() => generateId())
+    );
 
     const lastDispatchedSkillsRef = useRef<string>(JSON.stringify(flatSkills));
 
@@ -634,7 +575,9 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
         const serialized = JSON.stringify(flatSkills);
         if (serialized !== lastDispatchedSkillsRef.current) {
             lastDispatchedSkillsRef.current = serialized;
-            setSkillCategories(buildCategoriesFromSkills(flatSkills, storageKey));
+            const rebuilt = buildCategoriesFromSkills(flatSkills, storageKey);
+            setSkillCategories(rebuilt);
+            setCategoryIds(rebuilt.map(() => generateId()));
             setEditingCategoryIndex(null);
         }
     }, [flatSkills, storageKey, buildCategoriesFromSkills]);
@@ -754,16 +697,33 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
     /**
      * Add new skill category
      */
-    const addCategory = () => {
-        const newCategory: SkillCategory = {
-            categoryName: "",
-            skills: [],
-        };
+    const handleStartAddCategory = () => {
+        setEditingCategoryIndex(null);
+        setShowTemplates(false);
+        setDraftCategory({ categoryName: "", skills: [] });
+        setIsAdding(true);
+    };
 
-        const updatedCategories = [...skillCategories, newCategory];
+    const handleCancelAddCategory = () => {
+        setIsAdding(false);
+        setDraftCategory({ categoryName: "", skills: [] });
+    };
+
+    const handleConfirmAddCategory = () => {
+        const trimmedName = draftCategory.categoryName.trim() || "Skills";
+        const normalizedCategory: SkillCategory = {
+            categoryName: trimmedName,
+            skills: draftCategory.skills.map((skill) => ({
+                ...skill,
+                category: trimmedName,
+            })),
+        };
+        const updatedCategories = [...skillCategories, normalizedCategory];
+        setCategoryIds((prev) => [...prev, generateId()]);
         updateSkillCategories(updatedCategories);
-        saveToBackend(updatedCategories); // Ensure immediate save
-        setEditingCategoryIndex(updatedCategories.length - 1);
+        saveToBackend(updatedCategories);
+        setIsAdding(false);
+        setDraftCategory({ categoryName: "", skills: [] });
     };
 
     /**
@@ -793,6 +753,7 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
      */
     const deleteCategory = (index: number) => {
         const updatedCategories = skillCategories.filter((_, i) => i !== index);
+        setCategoryIds((prev) => prev.filter((_, i) => i !== index));
         updateSkillCategories(updatedCategories);
         saveToBackend(updatedCategories);
         if (editingCategoryIndex === index) {
@@ -819,6 +780,7 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                 })),
             };
             const updatedCategories = [...skillCategories, duplicatedCategory];
+            setCategoryIds((prev) => [...prev, generateId()]);
             updateSkillCategories(updatedCategories);
             saveToBackend(updatedCategories);
             setEditingCategoryIndex(updatedCategories.length - 1);
@@ -834,20 +796,31 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
     };
 
     /**
+     * Reorder categories by index (used by both drag-and-drop and Move up/down)
+     */
+    const reorderCategories = (oldIndex: number, newIndex: number) => {
+        if (oldIndex === newIndex) return;
+        const updatedCategories = arrayMove(skillCategories, oldIndex, newIndex);
+        setCategoryIds((prev) => arrayMove(prev, oldIndex, newIndex));
+        updateSkillCategories(updatedCategories);
+        saveToBackend(updatedCategories);
+        if (editingCategoryIndex !== null) {
+            if (editingCategoryIndex === oldIndex) {
+                setEditingCategoryIndex(newIndex);
+            } else if (oldIndex < editingCategoryIndex && newIndex >= editingCategoryIndex) {
+                setEditingCategoryIndex(editingCategoryIndex - 1);
+            } else if (oldIndex > editingCategoryIndex && newIndex <= editingCategoryIndex) {
+                setEditingCategoryIndex(editingCategoryIndex + 1);
+            }
+        }
+    };
+
+    /**
      * Move category up
      */
     const moveCategoryUp = (index: number) => {
         if (index > 0) {
-            const updatedCategories = [...skillCategories];
-            [updatedCategories[index - 1], updatedCategories[index]] =
-                [updatedCategories[index], updatedCategories[index - 1]];
-            updateSkillCategories(updatedCategories);
-            saveToBackend(updatedCategories);
-            if (editingCategoryIndex === index) {
-                setEditingCategoryIndex(index - 1);
-            } else if (editingCategoryIndex === index - 1) {
-                setEditingCategoryIndex(index);
-            }
+            reorderCategories(index, index - 1);
         }
     };
 
@@ -856,16 +829,7 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
      */
     const moveCategoryDown = (index: number) => {
         if (index < skillCategories.length - 1) {
-            const updatedCategories = [...skillCategories];
-            [updatedCategories[index], updatedCategories[index + 1]] =
-                [updatedCategories[index + 1], updatedCategories[index]];
-            updateSkillCategories(updatedCategories);
-            saveToBackend(updatedCategories);
-            if (editingCategoryIndex === index) {
-                setEditingCategoryIndex(index + 1);
-            } else if (editingCategoryIndex === index + 1) {
-                setEditingCategoryIndex(index);
-            }
+            reorderCategories(index, index + 1);
         }
     };
 
@@ -907,6 +871,13 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                 }
             });
 
+            const addedCount = mergedCategories.length - skillCategories.length;
+            if (addedCount > 0) {
+                setCategoryIds((prev) => [
+                    ...prev,
+                    ...Array.from({ length: addedCount }, () => generateId()),
+                ]);
+            }
             updateSkillCategories(mergedCategories);
             saveToBackend(mergedCategories);
             setShowTemplates(false);
@@ -925,13 +896,21 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
 
     return (
         <div className={className}>
-            <div className="space-y-3">
-                {/* Header Section */}
-                <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                        <p className="text-[13px] text-ink-muted">
-                            {skillCategories.length} {skillCategories.length === 1 ? "category" : "categories"}, {totalSkills} skills
+            <div className="space-y-4">
+                {/* Unified Single-Row Toolbar */}
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <p className="text-[13px] font-medium text-ink-muted truncate">
+                            {skillCategories.length} {skillCategories.length === 1 ? "category" : "categories"} · {totalSkills} {totalSkills === 1 ? "skill" : "skills"}
                         </p>
+                        {!atsCheck.isCompliant && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-soft text-warning flex-shrink-0">
+                                ⚠ ATS
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-shrink-0">
                         <Button
                             type="button"
                             variant={showTemplates ? "soft" : "secondary"}
@@ -940,35 +919,63 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                         >
                             Templates
                         </Button>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2">
-                        {/* ATS Status */}
-                        {atsCheck.isCompliant ? (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-soft text-success">
-                                ✓ ATS-Friendly
-                            </span>
-                        ) : (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-warning-soft text-warning">
-                                ⚠ ATS Issues
-                            </span>
-                        )}
-
                         <Button
                             type="button"
                             variant="primary"
                             size="sm"
-                            onClick={addCategory}
-                            leftIcon={
-                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                </svg>
-                            }
+                            onClick={handleStartAddCategory}
+                            disabled={isAdding}
                         >
-                            Add Category
+                            <Plus className="w-3.5 h-3.5 mr-1.5" />
+                            Add category
                         </Button>
                     </div>
                 </div>
+
+                {/* New Category Draft Composer */}
+                {isAdding && (
+                    <SectionNewEntryComposer
+                        icon={<Tag className="w-4 h-4" />}
+                        title="New category"
+                        submitLabel="Add category"
+                        submitDisabled={
+                            !draftCategory.categoryName.trim() && draftCategory.skills.length === 0
+                        }
+                        onCancel={handleCancelAddCategory}
+                        onSubmit={handleConfirmAddCategory}
+                    >
+                        <Input
+                            label="Category Name"
+                            value={draftCategory.categoryName}
+                            onChange={(e) =>
+                                setDraftCategory((prev) => ({
+                                    ...prev,
+                                    categoryName: e.target.value,
+                                    skills: prev.skills.map((s) => ({
+                                        ...s,
+                                        category: e.target.value,
+                                    })),
+                                }))
+                            }
+                            required
+                            placeholder="e.g., Programming Languages"
+                            className="text-sm"
+                        />
+                        <SkillTagInput
+                            skills={draftCategory.skills}
+                            categoryName={draftCategory.categoryName || "Other"}
+                            onSkillsUpdate={(skills) =>
+                                setDraftCategory((prev) => ({
+                                    ...prev,
+                                    skills: skills.map((s) => ({
+                                        ...s,
+                                        category: prev.categoryName,
+                                    })),
+                                }))
+                            }
+                        />
+                    </SectionNewEntryComposer>
+                )}
 
                 {/* Skills Content */}
                 <div className="space-y-3">
@@ -976,7 +983,7 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                     {showTemplates && (
                         <div className="bg-canvas border border-border-ui rounded-card p-4 space-y-3">
                             <div>
-                                <h4 className="text-[14px] font-semibold text-ink">Category Templates</h4>
+                                <h4 className="text-[14px] font-semibold text-ink">Category templates</h4>
                                 <p className="text-xs text-ink-muted mt-1">
                                     Choose a template to quickly set up skill categories for your role. Templates will merge with existing skills.
                                 </p>
@@ -997,7 +1004,7 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                                             size="sm"
                                             onClick={() => applyTemplate(id)}
                                         >
-                                            Apply Template
+                                            Apply template
                                         </Button>
                                     </div>
                                 ))}
@@ -1008,75 +1015,48 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                                 size="sm"
                                 onClick={() => setShowTemplates(false)}
                             >
-                                Close Templates
+                                Close templates
                             </Button>
                         </div>
                     )}
 
                     {/* Skill Categories */}
-                    {skillCategories.length === 0 ? (
-                        <div className="rounded-card bg-canvas border border-border-ui p-6 text-center space-y-3">
-                            <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center mx-auto">
-                                <svg
-                                    className="w-5 h-5"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        strokeWidth={2}
-                                        d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
+                    {skillCategories.length === 0 && !isAdding ? (
+                        <SectionEmptyState
+                            icon={<Tag className="w-5 h-5" />}
+                            title="No skill categories added"
+                            description="Organize your technical skills into categories to showcase your expertise effectively."
+                            actionLabel="Add your first category"
+                            onAction={handleStartAddCategory}
+                            secondaryActionLabel="Use template"
+                            onSecondaryAction={() => setShowTemplates(true)}
+                        />
+                    ) : skillCategories.length > 0 ? (
+                        <SortableEntryList
+                            itemIds={skillCategories.map((_, i) => categoryIds[i] || `cat-${i}`)}
+                            onReorder={reorderCategories}
+                        >
+                            {skillCategories.map((category, index) => {
+                                const stableId = categoryIds[index] || `cat-${index}`;
+                                return (
+                                    <SkillCategoryComponent
+                                        key={stableId}
+                                        sortableId={stableId}
+                                        category={category}
+                                        categoryIndex={index}
+                                        total={skillCategories.length}
+                                        isEditing={editingCategoryIndex === index}
+                                        onUpdate={updateCategory}
+                                        onDelete={deleteCategory}
+                                        onDuplicate={duplicateCategory}
+                                        onToggleEdit={toggleEditCategory}
+                                        onMoveUp={moveCategoryUp}
+                                        onMoveDown={moveCategoryDown}
                                     />
-                                </svg>
-                            </div>
-                            <div>
-                                <h4 className="text-[15px] font-semibold text-ink">No skill categories added</h4>
-                                <p className="text-[13px] text-ink-muted mt-1">
-                                    Organize your technical skills into categories to showcase your expertise effectively.
-                                </p>
-                            </div>
-                            <div className="flex flex-wrap justify-center gap-2">
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => setShowTemplates(true)}
-                                >
-                                    Use Template
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={addCategory}
-                                    leftIcon={
-                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                        </svg>
-                                    }
-                                >
-                                    Add Your First Category
-                                </Button>
-                            </div>
-                        </div>
-                    ) : (
-                        skillCategories.map((category, index) => (
-                            <SkillCategoryComponent
-                                key={index}
-                                category={category}
-                                categoryIndex={index}
-                                isEditing={editingCategoryIndex === index}
-                                onUpdate={updateCategory}
-                                onDelete={deleteCategory}
-                                onDuplicate={duplicateCategory}
-                                onToggleEdit={toggleEditCategory}
-                                onMoveUp={moveCategoryUp}
-                                onMoveDown={moveCategoryDown}
-                            />
-                        ))
-                    )}
+                                );
+                            })}
+                        </SortableEntryList>
+                    ) : null}
 
                     {/* ATS Issues */}
                     {!atsCheck.isCompliant && atsCheck.issues.length > 0 && (

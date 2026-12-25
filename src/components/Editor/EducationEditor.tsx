@@ -1,5 +1,11 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
+import { arrayMove } from "@dnd-kit/sortable";
+import { GraduationCap, Plus } from "lucide-react";
 import { Button, Input, Modal, Select } from "../UI";
+import { SectionEntryCard } from "./SectionEntryCard";
+import { SectionEmptyState } from "./SectionEmptyState";
+import { SortableEntryList } from "./SortableEntryList";
+import { SectionNewEntryComposer } from "./SectionNewEntryComposer";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { Education } from "../../types/resume.types";
@@ -17,6 +23,8 @@ export interface EducationEditorProps {
  */
 export interface EducationEntryProps {
     education: Education;
+    index: number;
+    total: number;
     isEditing: boolean;
     onUpdate: (id: string, updates: Partial<Education>) => void;
     onDelete: (id: string) => void;
@@ -186,6 +194,8 @@ const CourseworkManager: React.FC<CourseworkManagerProps> = ({
  */
 const EducationEntry: React.FC<EducationEntryProps> = ({
     education,
+    index,
+    total,
     isEditing,
     onUpdate,
     onDelete,
@@ -309,132 +319,57 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
         setShowDeleteConfirm(false);
     };
 
+    const subtitle = education.institution
+        ? `${education.institution}${education.location ? ` · ${education.location}` : ""}`
+        : undefined;
+
     return (
-        <div className="bg-surface border border-border-ui rounded-card p-4 space-y-3">
-            {/* Entry Header */}
-            <div className="flex items-start justify-between gap-2">
-                <button
-                    type="button"
-                    onClick={() => {
-                        if (isEditing) {
-                            flushPendingUpdates();
-                        }
-                        onToggleEdit(education.id);
-                    }}
-                    className="flex items-start space-x-2.5 flex-1 min-w-0 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
+        <SectionEntryCard
+            sortableId={education.id}
+            icon={<GraduationCap className="w-4 h-4" />}
+            title={education.degree || "New education"}
+            subtitle={subtitle}
+            isEditing={isEditing}
+            index={index}
+            total={total}
+            onToggleEdit={() => {
+                if (isEditing) {
+                    flushPendingUpdates();
+                }
+                onToggleEdit(education.id);
+            }}
+            onMoveUp={() => onMoveUp(education.id)}
+            onMoveDown={() => onMoveDown(education.id)}
+            onDuplicate={() => onDuplicate(education.id)}
+            onDeleteRequest={() => setShowDeleteConfirm(true)}
+            modal={
+                <Modal
+                    isOpen={showDeleteConfirm}
+                    onClose={() => setShowDeleteConfirm(false)}
+                    title="Delete education"
+                    size="sm"
                 >
-                    <div className="w-9 h-9 bg-accent-soft text-accent rounded-control flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-                        </svg>
+                    <p className="text-[14px] text-ink-muted mb-5">
+                        Are you sure you want to delete this education entry? This action cannot be undone.
+                    </p>
+                    <div className="flex justify-end gap-2.5">
+                        <Button
+                            variant="secondary"
+                            onClick={() => setShowDeleteConfirm(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="danger"
+                            onClick={handleDeleteConfirm}
+                        >
+                            Delete
+                        </Button>
                     </div>
-                    <div className="flex-1 min-w-0">
-                        <h4 className="text-[14px] font-semibold text-ink group-hover:text-accent transition-colors truncate">
-                            {education.degree || "New Education"}
-                        </h4>
-                        <p className="text-xs text-ink-muted truncate mt-0.5">
-                            {education.institution && `${education.institution}${education.location ? ` • ${education.location}` : ""}`}
-                        </p>
-                    </div>
-                </button>
-
-                <div className="flex items-center gap-1 flex-shrink-0">
-                    {/* Move buttons */}
-                    <button
-                        type="button"
-                        onClick={() => onMoveUp(education.id)}
-                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        title="Move up"
-                        aria-label="Move up"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onMoveDown(education.id)}
-                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        title="Move down"
-                        aria-label="Move down"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </button>
-
-                    {/* Action buttons */}
-                    <button
-                        type="button"
-                        onClick={() => {
-                            if (isEditing) {
-                                flushPendingUpdates();
-                            }
-                            onToggleEdit(education.id);
-                        }}
-                        className={`px-2.5 py-1.5 text-xs font-semibold rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                            isEditing
-                                ? "bg-accent-soft text-accent"
-                                : "text-ink-subtle hover:text-ink hover:bg-canvas"
-                        }`}
-                    >
-                        {isEditing ? "Done" : "Edit"}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onDuplicate(education.id)}
-                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        title="Duplicate entry"
-                        aria-label="Duplicate entry"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setShowDeleteConfirm(true)}
-                        className="p-1.5 text-danger hover:bg-danger-soft rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
-                        title="Delete entry"
-                        aria-label="Delete entry"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-            {/* Delete Confirmation Modal */}
-            <Modal
-                isOpen={showDeleteConfirm}
-                onClose={() => setShowDeleteConfirm(false)}
-                title="Delete Education"
-                size="sm"
-            >
-                <p className="text-[14px] text-ink-muted mb-5">
-                    Are you sure you want to delete this education entry? This action cannot be undone.
-                </p>
-                <div className="flex justify-end gap-2.5">
-                    <Button
-                        variant="secondary"
-                        onClick={() => setShowDeleteConfirm(false)}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="danger"
-                        onClick={handleDeleteConfirm}
-                    >
-                        Delete
-                    </Button>
-                </div>
-            </Modal>
-
-            {/* Entry Form */}
-            {isEditing && (
-                <div className="space-y-4 border-t border-border-ui pt-4">
+                </Modal>
+            }
+            editContent={
+                <>
                     {/* Degree with suggestions */}
                     <div>
                         <Input
@@ -447,8 +382,8 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                             className="text-sm"
                         />
                         <datalist id="degree-suggestions">
-                            {DEGREE_SUGGESTIONS.map((degree, index) => (
-                                <option key={index} value={degree} />
+                            {DEGREE_SUGGESTIONS.map((degree, idx) => (
+                                <option key={idx} value={degree} />
                             ))}
                         </datalist>
                     </div>
@@ -532,44 +467,46 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                         coursework={localEducation.coursework || []}
                         onUpdate={(coursework) => handleFieldUpdate("coursework", coursework)}
                     />
-                </div>
-            )}
+                </>
+            }
+            summaryContent={
+                (education.gpa ||
+                    (education.coursework && education.coursework.length > 0) ||
+                    (education.startDate && education.endDate)) ? (
+                    <>
+                        {education.gpa && (
+                            <p className="text-xs text-ink-muted">
+                                <span className="font-semibold text-ink">GPA:</span> {education.gpa}
+                            </p>
+                        )}
 
-            {/* Summary View (when not editing) */}
-            {!isEditing && (
-                <div className="space-y-2 border-t border-border-ui pt-3">
-                    {education.gpa && (
-                        <p className="text-xs text-ink-muted">
-                            <span className="font-semibold text-ink">GPA:</span> {education.gpa}
-                        </p>
-                    )}
-
-                    {education.coursework && education.coursework.length > 0 && (
-                        <div>
-                            <h5 className="text-xs font-semibold text-ink-subtle mb-1.5">Relevant Coursework:</h5>
-                            <div className="flex flex-wrap gap-1.5">
-                                {education.coursework.map((course, index) => (
-                                    <span
-                                        key={index}
-                                        className="inline-flex items-center px-2 py-0.5 rounded-control text-xs font-medium bg-canvas border border-border-ui text-ink-subtle"
-                                    >
-                                        {course}
-                                    </span>
-                                ))}
+                        {education.coursework && education.coursework.length > 0 && (
+                            <div>
+                                <h5 className="text-xs font-semibold text-ink-subtle mb-1.5">Relevant coursework</h5>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {education.coursework.map((course, idx) => (
+                                        <span
+                                            key={idx}
+                                            className="inline-flex items-center px-2 py-0.5 rounded-control text-xs font-medium bg-canvas border border-border-ui text-ink-subtle"
+                                        >
+                                            {course}
+                                        </span>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    {education.startDate && education.endDate && (
-                        <p className="text-xs text-ink-muted">
-                            {formatMonthYear(education.startDate)}
-                            {" - "}
-                            {formatMonthYear(education.endDate)}
-                        </p>
-                    )}
-                </div>
-            )}
-        </div>
+                        {education.startDate && education.endDate && (
+                            <p className="text-xs text-ink-muted">
+                                {formatMonthYear(education.startDate)}
+                                {" - "}
+                                {formatMonthYear(education.endDate)}
+                            </p>
+                        )}
+                    </>
+                ) : undefined
+            }
+        />
     );
 };
 
@@ -585,12 +522,169 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
  * - Collapsible entries for space efficiency
  * - Real-time auto-save integration
  */
+interface NewEducationComposerProps {
+    onCancel: () => void;
+    onSubmit: (education: Education) => void;
+}
+
+const NewEducationComposer: React.FC<NewEducationComposerProps> = ({
+    onCancel,
+    onSubmit,
+}) => {
+    const [draft, setDraft] = useState<Education>({
+        id: "",
+        degree: "",
+        institution: "",
+        location: "",
+        startDate: "",
+        endDate: "",
+        gpa: "",
+        coursework: [],
+    });
+    const [startMonth, setStartMonth] = useState<string | undefined>(undefined);
+    const [startYear, setStartYear] = useState<string | undefined>(undefined);
+    const [endMonth, setEndMonth] = useState<string | undefined>(undefined);
+    const [endYear, setEndYear] = useState<string | undefined>(undefined);
+
+    const updateDate = (
+        field: "startDate" | "endDate",
+        month: string | undefined,
+        year: string | undefined
+    ) => {
+        if (field === "startDate") {
+            if (month !== undefined) setStartMonth(month);
+            if (year !== undefined) setStartYear(year);
+            const m = month !== undefined ? month : startMonth;
+            const y = year !== undefined ? year : startYear;
+            if (m && y) setDraft((prev) => ({ ...prev, startDate: `${y}-${m}` }));
+        } else {
+            if (month !== undefined) setEndMonth(month);
+            if (year !== undefined) setEndYear(year);
+            const m = month !== undefined ? month : endMonth;
+            const y = year !== undefined ? year : endYear;
+            if (m && y) setDraft((prev) => ({ ...prev, endDate: `${y}-${m}` }));
+        }
+    };
+
+    const handleSubmit = () => {
+        onSubmit({
+            ...draft,
+            id: Math.random().toString(36).slice(2, 11),
+        });
+    };
+
+    return (
+        <SectionNewEntryComposer
+            icon={<GraduationCap className="w-4 h-4" />}
+            title="New education"
+            submitLabel="Add education"
+            submitDisabled={!draft.degree.trim() && !draft.institution.trim()}
+            onCancel={onCancel}
+            onSubmit={handleSubmit}
+        >
+            <div>
+                <Input
+                    label="Degree/Certification"
+                    value={draft.degree}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, degree: e.target.value }))}
+                    required
+                    placeholder="e.g., Bachelor of Science in Computer Science"
+                    list="degree-suggestions-new"
+                    className="text-sm"
+                />
+                <datalist id="degree-suggestions-new">
+                    {DEGREE_SUGGESTIONS.map((degree, idx) => (
+                        <option key={idx} value={degree} />
+                    ))}
+                </datalist>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                    label="University/Institution"
+                    value={draft.institution}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, institution: e.target.value }))}
+                    required
+                    placeholder="e.g., Stanford University"
+                    className="text-sm"
+                />
+                <Input
+                    label="Location"
+                    value={draft.location}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, location: e.target.value }))}
+                    placeholder="e.g., Stanford, CA"
+                    className="text-sm"
+                />
+            </div>
+
+            <div className="space-y-2.5">
+                <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1.5">
+                    Study Period
+                </h5>
+                <div className="grid grid-cols-1 gap-3">
+                    <div className="grid grid-cols-2 gap-2">
+                        <Select
+                            label="Start Month"
+                            options={MONTH_OPTIONS}
+                            value={startMonth}
+                            onChange={(value) => updateDate("startDate", value, startYear)}
+                            placeholder="Month"
+                            className="text-sm"
+                        />
+                        <Select
+                            label="Start Year"
+                            options={YEAR_OPTIONS}
+                            value={startYear}
+                            onChange={(value) => updateDate("startDate", startMonth, value)}
+                            placeholder="Year"
+                            className="text-sm"
+                        />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                        <Select
+                            label="End Month"
+                            options={MONTH_OPTIONS}
+                            value={endMonth}
+                            onChange={(value) => updateDate("endDate", value, endYear)}
+                            placeholder="Month"
+                            className="text-sm"
+                        />
+                        <Select
+                            label="End Year"
+                            options={YEAR_OPTIONS}
+                            value={endYear}
+                            onChange={(value) => updateDate("endDate", endMonth, value)}
+                            placeholder="Year"
+                            className="text-sm"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <Input
+                label="GPA (Optional)"
+                value={draft.gpa || ""}
+                onChange={(e) => setDraft((prev) => ({ ...prev, gpa: e.target.value }))}
+                placeholder="e.g., 3.8/4.0"
+                maxLength={10}
+                className="text-sm"
+            />
+
+            <CourseworkManager
+                coursework={draft.coursework || []}
+                onUpdate={(coursework) => setDraft((prev) => ({ ...prev, coursework }))}
+            />
+        </SectionNewEntryComposer>
+    );
+};
+
 export const EducationEditor: React.FC<EducationEditorProps> = ({
     className = "",
 }) => {
     const { resume, dispatch } = useResumeContext();
     const { updateResume } = useResumeBackend();
     const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+    const [isAdding, setIsAdding] = useState(false);
 
     // Find the education section
     const educationSection = (resume.sections || []).find(
@@ -608,9 +702,11 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
         return Math.random().toString(36).substr(2, 9);
     };
 
-    // Ref to store the debounce timers
+    // Refs to store the debounce timers & pending flushes
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const backendSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const pendingLocalFlushRef = useRef<(() => void) | null>(null);
+    const pendingBackendFlushRef = useRef<(() => void) | null>(null);
 
     /**
      * Debounced update function
@@ -620,7 +716,9 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
             if (debounceTimerRef.current) {
                 clearTimeout(debounceTimerRef.current);
             }
-            debounceTimerRef.current = setTimeout(() => {
+            const commit = () => {
+                pendingLocalFlushRef.current = null;
+                debounceTimerRef.current = null;
                 if (educationSection) {
                     dispatch({
                         type: "UPDATE_SECTION",
@@ -632,19 +730,25 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
                         },
                     });
                 }
-            }, 300);
+            };
+            pendingLocalFlushRef.current = commit;
+            debounceTimerRef.current = setTimeout(commit, 300);
         },
         [dispatch, educationSection]
     );
 
-    // Cleanup debounce timers on unmount
+    // Flush pending timers on unmount so switching sections never loses edits
     useEffect(() => {
         return () => {
             if (debounceTimerRef.current) {
                 clearTimeout(debounceTimerRef.current);
+                debounceTimerRef.current = null;
+                pendingLocalFlushRef.current?.();
             }
             if (backendSaveTimerRef.current) {
                 clearTimeout(backendSaveTimerRef.current);
+                backendSaveTimerRef.current = null;
+                pendingBackendFlushRef.current?.();
             }
         };
     }, []);
@@ -664,22 +768,24 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
     /**
      * Add new education entry
      */
-    const addEducation = () => {
-        const newEducation: Education = {
-            id: generateId(),
-            degree: "",
-            institution: "",
-            location: "",
-            startDate: "",
-            endDate: "",
-            gpa: "",
-            coursework: [],
-        };
+    const handleStartAddEducation = () => {
+        setEditingEntryId(null);
+        setIsAdding(true);
+    };
 
+    const handleConfirmAddEducation = (newEducation: Education) => {
         const updatedEducation = [...educationEntries, newEducation];
-        debouncedUpdate(updatedEducation);
+        if (educationSection) {
+            dispatch({
+                type: "UPDATE_SECTION",
+                payload: {
+                    id: educationSection.id,
+                    updates: { content: { education: updatedEducation } },
+                },
+            });
+        }
         saveToBackend(updatedEducation);
-        setEditingEntryId(newEducation.id);
+        setIsAdding(false);
     };
 
     /**
@@ -693,9 +799,13 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
         if (backendSaveTimerRef.current) {
             clearTimeout(backendSaveTimerRef.current);
         }
-        backendSaveTimerRef.current = setTimeout(() => {
+        const commitBackend = () => {
+            pendingBackendFlushRef.current = null;
+            backendSaveTimerRef.current = null;
             saveToBackend(updatedEducation);
-        }, 1000);
+        };
+        pendingBackendFlushRef.current = commitBackend;
+        backendSaveTimerRef.current = setTimeout(commitBackend, 1000);
     };
 
     /**
@@ -766,6 +876,12 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
         }
     };
 
+    const reorderEducation = (oldIndex: number, newIndex: number) => {
+        const updatedEducation = arrayMove(educationEntries, oldIndex, newIndex);
+        debouncedUpdate(updatedEducation);
+        saveToBackend(updatedEducation);
+    };
+
     // Don't render if no education section exists
     if (!educationSection) {
         return null;
@@ -773,75 +889,61 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
 
     return (
         <div className={className}>
-            <div className="space-y-3">
+            <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                    <p className="text-[13px] text-ink-muted">
+                    <p className="text-[13px] font-medium text-ink-muted">
                         {educationEntries.length} {educationEntries.length === 1 ? "entry" : "entries"}
                     </p>
                     <Button
                         type="button"
                         variant="primary"
                         size="sm"
-                        onClick={addEducation}
-                        leftIcon={
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                            </svg>
-                        }
+                        onClick={handleStartAddEducation}
+                        disabled={isAdding}
                     >
-                        Add Education
+                        <Plus className="w-3.5 h-3.5 mr-1.5" />
+                        Add education
                     </Button>
                 </div>
 
-                {/* Education Entries */}
-                {educationEntries.length === 0 ? (
-                    <div className="rounded-card bg-canvas border border-border-ui p-6 text-center space-y-3">
-                        <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center mx-auto">
-                            <svg
-                                className="w-5 h-5"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                            >
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-                            </svg>
-                        </div>
-                        <div>
-                            <h4 className="text-[15px] font-semibold text-ink">No education entries added</h4>
-                            <p className="text-[13px] text-ink-muted mt-1">
-                                Add your educational background to showcase your qualifications.
-                            </p>
-                        </div>
-                        <Button
-                            type="button"
-                            variant="primary"
-                            size="sm"
-                            onClick={addEducation}
-                            leftIcon={
-                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                </svg>
-                            }
-                        >
-                            Add Your First Education
-                        </Button>
-                    </div>
-                ) : (
-                    educationEntries.map((education) => (
-                        <EducationEntry
-                            key={education.id}
-                            education={education}
-                            isEditing={editingEntryId === education.id}
-                            onUpdate={updateEducation}
-                            onDelete={deleteEducation}
-                            onDuplicate={duplicateEducation}
-                            onToggleEdit={toggleEditEntry}
-                            onMoveUp={moveEducationUp}
-                            onMoveDown={moveEducationDown}
-                        />
-                    ))
+                {isAdding && (
+                    <NewEducationComposer
+                        onCancel={() => setIsAdding(false)}
+                        onSubmit={handleConfirmAddEducation}
+                    />
                 )}
+
+                {/* Education Entries */}
+                {educationEntries.length === 0 && !isAdding ? (
+                    <SectionEmptyState
+                        icon={<GraduationCap className="w-5 h-5" />}
+                        title="No education entries added"
+                        description="Add your educational background to showcase your qualifications."
+                        actionLabel="Add your first education"
+                        onAction={handleStartAddEducation}
+                    />
+                ) : educationEntries.length > 0 ? (
+                    <SortableEntryList
+                        itemIds={educationEntries.map((edu) => edu.id)}
+                        onReorder={reorderEducation}
+                    >
+                        {educationEntries.map((education, idx) => (
+                            <EducationEntry
+                                key={education.id}
+                                education={education}
+                                index={idx}
+                                total={educationEntries.length}
+                                isEditing={editingEntryId === education.id}
+                                onUpdate={updateEducation}
+                                onDelete={deleteEducation}
+                                onDuplicate={duplicateEducation}
+                                onToggleEdit={toggleEditEntry}
+                                onMoveUp={moveEducationUp}
+                                onMoveDown={moveEducationDown}
+                            />
+                        ))}
+                    </SortableEntryList>
+                ) : null}
             </div>
         </div>
     );

@@ -428,41 +428,693 @@
   background: #a8a8a8;
 }
 
-/* Direct Canvas Inline Editing */
+/* ============================================================
+   Canva-Grade Always-Editable Resume Canvas
+   ============================================================ */
+
+/* Blinking text caret indicator for the live toolbar pill & first-visit hint */
+@keyframes canvasCaretBlink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.canvas-live-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 12px;
+  border-radius: 1px;
+  background-color: #5742ce;
+  animation: canvasCaretBlink 1.05s step-end infinite;
+  flex-shrink: 0;
+}
+
+.canvas-live-caret-active {
+  width: 2px;
+  height: 13px;
+  background-color: #5742ce;
+}
+
+/* Reset template typography inside floating canvas UI chrome */
+.canvas-chrome-reset {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-style: normal !important;
+  font-weight: 500;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  line-height: 1.25 !important;
+  text-align: left !important;
+  color: #182139;
+}
+
+/* Editable text: visually 100% identical to static template at rest (no border-radius so border-bottom dividers stay razor-straight!) */
 .canvas-editable {
-  border-radius: 3px;
   cursor: text;
-  transition: outline-color 0.15s ease, background-color 0.15s ease;
-  outline: 1px dashed rgba(87, 66, 206, 0.35);
+  caret-color: #5742ce;
+  outline: 1px solid transparent;
   outline-offset: 2px;
+  transition: outline-color 0.14s ease, background-color 0.14s ease;
 }
 
 .canvas-editable:hover {
-  outline: 1.5px dashed rgba(87, 66, 206, 0.85);
-  background-color: rgba(238, 235, 255, 0.45);
+  outline: 1px solid rgba(87, 66, 206, 0.36);
+  background-color: rgba(87, 66, 206, 0.05);
 }
 
 .canvas-editable:focus {
-  outline: 2px solid #5742ce;
+  outline: 1.5px solid #5742ce;
   outline-offset: 2px;
-  background-color: rgba(238, 235, 255, 0.7);
+  background-color: rgba(238, 235, 255, 0.65);
 }
 
 .canvas-editable:empty::before {
   content: attr(data-placeholder);
   color: #9ca3af;
   font-style: italic;
+  pointer-events: none;
+}
+
+/* Match 1-line placeholder height for newly added empty bullets inside the hidden pagination container */
+.measurement-preview [data-empty-bullet="true"]::before {
+  content: "\00a0";
+}
+
+/* Inline date range trigger: zero box-model delta so right-aligned dates stay flush */
+.canvas-date-trigger {
+  position: relative;
+  cursor: pointer;
+  outline: 1px solid transparent;
+  outline-offset: 2px;
+  transition: background-color 0.14s ease, outline-color 0.14s ease;
+}
+
+.canvas-date-trigger:hover,
+.canvas-date-trigger.canvas-date-trigger-open {
+  outline: 1px solid rgba(87, 66, 206, 0.45);
+  background-color: rgba(238, 235, 255, 0.6);
+}
+
+.canvas-date-icon-badge {
+  position: absolute;
+  top: 50%;
+  left: -16px;
+  transform: translateY(-50%);
+  color: #5742ce;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.canvas-date-trigger:hover .canvas-date-icon-badge,
+.canvas-date-trigger.canvas-date-trigger-open .canvas-date-icon-badge {
+  opacity: 1;
+}
+
+.canvas-date-empty {
+  display: none;
+  color: #9ca3af !important;
+  font-style: italic;
+}
+
+.canvas-item-frame:hover .canvas-date-empty,
+.canvas-item-frame:focus-within .canvas-date-empty,
+.canvas-item-frame.is-canvas-selected .canvas-date-empty,
+.canvas-date-empty.canvas-date-trigger-open {
+  display: inline;
+}
+
+/* Tier 1: Header & Section hover frames (NO border-radius so header/section border-bottom & border-left stay razor-straight!) */
+.canvas-header-frame,
+.canvas-section-frame {
+  transition: box-shadow 0.15s ease;
+}
+
+.canvas-header-frame:hover,
+.canvas-header-frame:focus-within,
+.canvas-header-frame.is-canvas-selected,
+.canvas-section-frame:hover,
+.canvas-section-frame:focus-within,
+.canvas-section-frame.is-canvas-selected {
+  box-shadow: 0 0 0 5px rgba(87, 66, 206, 0.03), 0 0 0 6.5px rgba(87, 66, 206, 0.28);
+}
+
+/* Floating top-right Section & Header Toolbar: docked strictly ABOVE the element so it NEVER overlaps headers or top-right dates */
+.canvas-section-toolbar {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  right: 0;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  background: #ffffff;
+  border: 1px solid rgba(87, 66, 206, 0.28);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(24, 33, 57, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: bottom right;
+  transform: scale(clamp(0.95, calc(1 / var(--canvas-scale, 1)), 1.35)) translateY(2px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.canvas-header-frame:hover > .canvas-section-toolbar,
+.canvas-header-frame:focus-within > .canvas-section-toolbar,
+.canvas-header-frame.is-canvas-selected > .canvas-section-toolbar,
+.canvas-section-frame:hover > .canvas-section-toolbar,
+.canvas-section-frame:focus-within > .canvas-section-toolbar,
+.canvas-section-frame.is-canvas-selected > .canvas-section-toolbar,
+.canvas-section-toolbar.canvas-toolbar-pinned {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(clamp(0.95, calc(1 / var(--canvas-scale, 1)), 1.35)) translateY(0);
+}
+
+/* Bottom-edge "+ Add section" Canva divider */
+.canvas-add-section-divider {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: -14px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.canvas-section-frame:hover > .canvas-add-section-divider,
+.canvas-section-frame.is-canvas-selected > .canvas-add-section-divider,
+.canvas-add-section-divider.canvas-toolbar-pinned {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.canvas-add-section-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(87, 66, 206, 0.45), transparent);
+}
+
+.canvas-add-section-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: #5742ce;
+  color: #ffffff !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(87, 66, 206, 0.3);
+  cursor: pointer;
+  white-space: nowrap;
+  transform: scale(clamp(0.95, calc(1 / var(--canvas-scale, 1)), 1.35));
+  transition: background-color 0.14s ease, transform 0.14s ease;
+}
+
+.canvas-add-section-pill:hover {
+  background: #4834b8;
+}
+
+/* Tier 2: Repeatable Item frame & toolbar (no forced border-radius so template card borders stay untouched) */
+.canvas-item-frame {
+  transition: box-shadow 0.14s ease;
+}
+
+.canvas-item-frame:hover,
+.canvas-item-frame:focus-within,
+.canvas-item-frame.is-canvas-selected {
+  box-shadow: 0 0 0 3px rgba(87, 66, 206, 0.03), 0 0 0 4px rgba(87, 66, 206, 0.22);
+}
+
+/* Item toolbar docked strictly ABOVE the item so it NEVER overlaps the top-right Date Range */
+.canvas-item-toolbar {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  right: 0;
+  z-index: 32;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 3px;
+  background: #ffffff;
+  border: 1px solid #dee2ec;
+  border-radius: 7px;
+  box-shadow: 0 3px 10px rgba(24, 33, 57, 0.11);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: bottom right;
+  transform: scale(clamp(0.95, calc(1 / var(--canvas-scale, 1)), 1.3));
+  transition: opacity 0.14s ease;
+}
+
+.canvas-item-frame:hover > .canvas-item-toolbar,
+.canvas-item-frame:focus-within > .canvas-item-toolbar,
+.canvas-item-frame.is-canvas-selected > .canvas-item-toolbar,
+.canvas-item-toolbar.canvas-toolbar-pinned {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Floating "+ Add <item>" pill docked right below the last item of a section */
+.canvas-last-item-add {
+  position: absolute;
+  left: 0;
+  bottom: -14px;
+  z-index: 28;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: bottom left;
+  transform: scale(clamp(0.95, calc(1 / var(--canvas-scale, 1)), 1.35));
+  transition: opacity 0.14s ease;
+}
+
+.canvas-section-frame:hover .canvas-last-item-add,
+.canvas-item-frame:hover > .canvas-last-item-add,
+.canvas-item-frame:focus-within > .canvas-last-item-add,
+.canvas-item-frame.is-canvas-selected > .canvas-last-item-add,
+.canvas-section-frame.is-canvas-selected .canvas-last-item-add {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.canvas-add-item-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 9px;
+  border-radius: 9999px;
+  background: #eeebff;
+  color: #5742ce !important;
+  border: 1px solid rgba(87, 66, 206, 0.35);
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 6px rgba(24, 33, 57, 0.08);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.canvas-add-item-pill:hover {
+  background: #5742ce;
+  color: #ffffff !important;
+  border-color: #5742ce;
+}
+
+/* Shared toolbar icon & text buttons */
+.canvas-tb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.canvas-tb-btn-accent {
+  color: #5742ce !important;
+}
+
+.canvas-tb-btn-accent:hover {
+  background: #eeebff;
+}
+
+.canvas-tb-icon {
+  width: 21px;
+  height: 21px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #344663;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.canvas-tb-icon:hover:not(:disabled) {
+  background: #f1f3f9;
+  color: #182139;
+}
+
+.canvas-tb-icon:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.canvas-tb-danger:hover:not(:disabled) {
+  background: #fdf2f3 !important;
+  color: #a73543 !important;
+}
+
+/* Tier 3: Removable Sub-blocks (Role Summary, GPA, URL, Header Contact Item) */
+.canvas-removable-block {
+  transition: background-color 0.12s ease;
+}
+
+.canvas-removable-block:hover {
+  background-color: rgba(87, 66, 206, 0.035);
+}
+
+.canvas-removable-btn {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 4px);
+  transform: translateY(-50%) scale(clamp(0.95, calc(1 / var(--canvas-scale, 1)), 1.3));
+  transform-origin: center left;
+  z-index: 34;
+  width: 17px;
+  height: 17px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1px solid #e5b8be;
+  color: #a73543 !important;
+  box-shadow: 0 2px 6px rgba(24, 33, 57, 0.1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 0.12s ease, background-color 0.12s ease;
+}
+
+.canvas-removable-inline > .canvas-removable-btn {
+  top: -7px;
+  left: auto;
+  right: -8px;
+  transform: scale(clamp(0.9, calc(1 / var(--canvas-scale, 1)), 1.25));
+  transform-origin: center;
+}
+
+.canvas-removable-block:hover > .canvas-removable-btn,
+.canvas-removable-block:focus-within > .canvas-removable-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.canvas-removable-btn:hover {
+  background: #a73543;
+  border-color: #a73543;
+  color: #ffffff !important;
+}
+
+/* Tier 3: Bullet rows & Skill category rows (+ below / × delete micro-actions) */
+.canvas-bullet-row,
+.canvas-skill-cat-row {
+  transition: background-color 0.12s ease;
+}
+
+.canvas-bullet-row:hover,
+.canvas-bullet-row:focus-within,
+.canvas-skill-cat-row:hover,
+.canvas-skill-cat-row:focus-within {
+  background-color: rgba(87, 66, 206, 0.04);
+}
+
+/* Dock bullet micro-actions into the right white page margin so they NEVER cover bullet text */
+.canvas-bullet-actions {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 4px);
+  transform: translateY(-50%) scale(clamp(0.95, calc(1 / var(--canvas-scale, 1)), 1.3));
+  transform-origin: center left;
+  z-index: 34;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #dee2ec;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(24, 33, 57, 0.1);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.canvas-bullet-row:hover > .canvas-bullet-actions,
+.canvas-bullet-row:focus-within > .canvas-bullet-actions,
+.canvas-skill-cat-row:hover > .canvas-bullet-actions,
+.canvas-skill-cat-row:focus-within > .canvas-bullet-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.canvas-bullet-btn {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #344663;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.canvas-bullet-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.canvas-bullet-btn:hover:not(:disabled) {
+  background: #f1f3f9;
+  color: #182139;
+}
+
+.canvas-bullet-btn-add:hover {
+  background: #eeebff !important;
+  color: #5742ce !important;
+}
+
+.canvas-bullet-btn-del:hover {
+  background: #fdf2f3 !important;
+  color: #a73543 !important;
+}
+
+/* Inline Skill & Tag chips (ZERO in-flow width at rest so lines NEVER wrap early!) */
+.canvas-skill-token {
+  position: relative;
+  display: inline;
+}
+
+.canvas-skill-token-del {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1px solid #e5b8be;
+  color: #a73543 !important;
+  box-shadow: 0 1px 4px rgba(24, 33, 57, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 0.12s ease, background-color 0.12s ease;
+}
+
+.canvas-skill-token:hover .canvas-skill-token-del,
+.canvas-skill-token:focus-within .canvas-skill-token-del {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.canvas-skill-token-del:hover {
+  background: #a73543;
+  border-color: #a73543;
+  color: #ffffff !important;
+}
+
+.canvas-skill-chip .canvas-skill-chip-del {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 35;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1px solid #e5b8be;
+  color: #a73543 !important;
+  box-shadow: 0 1px 4px rgba(24, 33, 57, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 0.12s ease, background-color 0.12s ease;
+}
+
+.canvas-skill-chip:hover .canvas-skill-chip-del,
+.canvas-skill-chip:focus-within .canvas-skill-chip-del {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.canvas-skill-chip .canvas-skill-chip-del:hover {
+  background: #a73543;
+  border-color: #a73543;
+  color: #ffffff !important;
+}
+
+/* Out-of-flow "+ Skill" / "+ Tech" trigger button (zero width at rest!) */
+.canvas-inline-chip-add {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  margin-left: 4px;
+  border-radius: 9999px;
+  background: #eeebff;
+  color: #5742ce !important;
+  border: 1px dashed rgba(87, 66, 206, 0.45);
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.canvas-skill-cat-row:hover .canvas-inline-chip-add,
+.canvas-skill-cat-row:focus-within .canvas-inline-chip-add,
+.canvas-tag-list-row:hover .canvas-inline-chip-add,
+.canvas-tag-list-row:focus-within .canvas-inline-chip-add,
+.canvas-skills-inline-wrap:hover .canvas-inline-chip-add,
+.canvas-skills-inline-wrap:focus-within .canvas-inline-chip-add {
+  display: inline-flex;
+}
+
+.canvas-inline-chip-add:hover {
+  background: #5742ce;
+  color: #ffffff !important;
+  border-style: solid;
+}
+
+.canvas-inline-chip-input {
+  display: inline-block;
+  width: 112px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1.5px solid #5742ce;
+  background: #ffffff;
+  color: #182139 !important;
+  font-size: 10.5px !important;
+  outline: none;
+  vertical-align: middle;
+}
+
+.canvas-empty-section-box {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1.5px dashed rgba(87, 66, 206, 0.3);
+  background: rgba(238, 235, 255, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ============================================================
+   Mobile & Touch Responsive Canvas Rules (< 1024px / coarse pointer)
+   - Hide tiny in-canvas floating hover pills so they NEVER block
+     taps on dates, text, bullets, skills, or contact links.
+   - All structural actions live in the thumb-friendly Canva Mobile
+     Action Bar docked above the bottom nav bar.
+   ============================================================ */
+@media (max-width: 1023px), (hover: none) and (pointer: coarse) {
+  .canvas-section-toolbar,
+  .canvas-item-toolbar,
+  .canvas-add-section-divider,
+  .canvas-last-item-add,
+  .canvas-removable-btn,
+  .canvas-bullet-actions,
+  .canvas-skill-token-del,
+  .canvas-skill-chip-del,
+  .canvas-inline-chip-add,
+  .canvas-date-icon-badge {
+    display: none !important;
+  }
+
+  /* On mobile/touch, only highlight actively selected/focused frames (never sticky :hover) */
+  .canvas-header-frame:hover,
+  .canvas-section-frame:hover,
+  .canvas-item-frame:hover {
+    box-shadow: none;
+  }
+
+  .canvas-header-frame.is-canvas-selected,
+  .canvas-section-frame.is-canvas-selected {
+    box-shadow: 0 0 0 4px rgba(87, 66, 206, 0.05), 0 0 0 6px rgba(87, 66, 206, 0.32);
+  }
+
+  .canvas-item-frame.is-canvas-selected {
+    box-shadow: 0 0 0 3px rgba(87, 66, 206, 0.06), 0 0 0 4.5px rgba(87, 66, 206, 0.42);
+  }
+
+  .canvas-date-trigger {
+    /* Subtle underline affordance on selected items so mobile users spot tappable dates */
+    text-decoration-color: rgba(87, 66, 206, 0.35);
+  }
+
+  /* Invisible expanded touch hit-area on dates (0px layout impact, ~3x taller tap target at 43% zoom) */
+  .canvas-date-trigger::after {
+    content: "";
+    position: absolute;
+    inset: -8px -6px;
+  }
+
+  .canvas-item-frame.is-canvas-selected .canvas-date-trigger {
+    background-color: rgba(238, 235, 255, 0.55);
+    outline: 1px solid rgba(87, 66, 206, 0.4);
+  }
+}
+
+/* Hide scrollbars on horizontal mobile action bar while keeping smooth touch scrolling */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media print {
+  [data-canvas-ui] {
+    display: none !important;
+  }
+
   .canvas-editable,
   .canvas-editable:hover,
-  .canvas-editable:focus {
+  .canvas-editable:focus,
+  .canvas-date-trigger,
+  .canvas-date-trigger:hover {
     outline: none !important;
     background-color: transparent !important;
     cursor: default !important;
   }
 
+  .canvas-header-frame,
+  .canvas-section-frame,
+  .canvas-item-frame,
+  .canvas-bullet-row,
+  .canvas-removable-block,
   .preview-section-active,
   .preview-section-pulse {
     outline: none !important;

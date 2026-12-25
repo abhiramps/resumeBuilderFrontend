@@ -181,9 +181,6 @@ const EditorPageContent: React.FC = () => {
     nonce: number;
   } | null>(null);
 
-  // Direct canvas edit toggle (shared between desktop header & mobile preview toolbar)
-  const [directEditEnabled, setDirectEditEnabled] = useState(false);
-
   // Title editing state
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState('');
@@ -582,7 +579,6 @@ const EditorPageContent: React.FC = () => {
           </div>
           <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
             <div className="hidden lg:block w-24 h-[42px] rounded-control bg-canvas animate-pulse" />
-            <div className="hidden lg:block w-28 h-[42px] rounded-control bg-accent-soft/60 animate-pulse" />
             <div className="w-10 h-10 rounded-control bg-canvas animate-pulse" />
             <div className="w-32 h-[42px] rounded-control bg-accent/20 animate-pulse" />
           </div>
@@ -695,7 +691,7 @@ const EditorPageContent: React.FC = () => {
           </div>
         </div>
 
-        {/* Right: Desktop Templates + Direct edit + Export PDF + More | Mobile Document Menu + Export PDF */}
+        {/* Right: Desktop Templates + Export PDF + More | Mobile Document Menu + Export PDF */}
         <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
           {/* Desktop Templates */}
           <Button
@@ -707,23 +703,6 @@ const EditorPageContent: React.FC = () => {
           >
             Templates
           </Button>
-
-          {/* Desktop Direct Edit Toggle */}
-          <button
-            type="button"
-            data-tutorial="direct-edit"
-            onClick={() => setDirectEditEnabled((prev) => !prev)}
-            aria-pressed={directEditEnabled}
-            className={`hidden lg:inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-control text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-              directEditEnabled
-                ? 'bg-accent text-white'
-                : 'bg-accent-soft text-accent hover:bg-[#E2DCFF]'
-            }`}
-            title="Toggle direct inline editing on the resume preview"
-          >
-            {directEditEnabled && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
-            <span>Direct edit</span>
-          </button>
 
           {/* Document Overflow Menu (Mobile Undo/Redo + Templates + Versions + Share + JSON + Quick tour) */}
           <div className="relative" ref={moreMenuRef}>
@@ -993,9 +972,6 @@ const EditorPageContent: React.FC = () => {
             className="h-full w-full"
             showZoomControls={true}
             enableDirectEdit={true}
-            directEditEnabled={directEditEnabled}
-            onToggleDirectEdit={() => setDirectEditEnabled((prev) => !prev)}
-            showInlineDirectEditToggle={true}
             onFocusSection={handleJumpToSection}
             activeSectionId={activeSectionId}
             isVisible={activeMode === 'preview'}
