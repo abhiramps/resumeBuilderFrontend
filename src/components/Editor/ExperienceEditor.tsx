@@ -9,6 +9,7 @@ import { frontendResumeToBackendContent as mapResumeToContent } from "../../util
 import { SectionEntryCard } from "./SectionEntryCard";
 import { SectionEmptyState } from "./SectionEmptyState";
 import { SortableEntryList } from "./SortableEntryList";
+import { SectionNewEntryComposer } from "./SectionNewEntryComposer";
 
 export interface ExperienceEditorProps {
   className?: string;
@@ -68,6 +69,121 @@ const multilineToAchievements = (text: string): string[] => {
     .map((line) => line.replace(/^\s*[•\-*]\s*/, "").trim())
     .filter((line) => line.length > 0);
 };
+
+const createEmptyExperienceDraft = (): WorkExperience => ({
+  id: "",
+  jobTitle: "",
+  company: "",
+  location: "",
+  startDate: "",
+  endDate: "",
+  current: false,
+  description: "",
+  achievements: [],
+});
+
+interface ExperienceFormFieldsProps {
+  experience: WorkExperience;
+  achievementsDraft: string;
+  onAchievementsFocus?: () => void;
+  onAchievementsBlur?: () => void;
+  onAchievementsChange: (value: string) => void;
+  onChange: (updates: Partial<WorkExperience>) => void;
+}
+
+const ExperienceFormFields: React.FC<ExperienceFormFieldsProps> = ({
+  experience,
+  achievementsDraft,
+  onAchievementsFocus,
+  onAchievementsBlur,
+  onAchievementsChange,
+  onChange,
+}) => (
+  <div className="space-y-4">
+    <Input
+      label="Job title"
+      value={experience.jobTitle || ""}
+      onChange={(e) => onChange({ jobTitle: e.target.value })}
+      placeholder="Backend Engineer"
+    />
+
+    <Input
+      label="Company"
+      value={experience.company || ""}
+      onChange={(e) => onChange({ company: e.target.value })}
+      placeholder="Orbit Labs"
+    />
+
+    <div className="grid grid-cols-2 gap-3">
+      <Input
+        label="Start date"
+        value={formatDisplayDate(experience.startDate)}
+        onChange={(e) => onChange({ startDate: e.target.value })}
+        placeholder="Jan 2023"
+      />
+      <Input
+        label="End date"
+        value={
+          experience.current
+            ? "Present"
+            : formatDisplayDate(experience.endDate)
+        }
+        onChange={(e) => {
+          const val = e.target.value;
+          const isPresent = val.trim().toLowerCase() === "present";
+          onChange({
+            endDate: isPresent ? "" : val,
+            current: isPresent,
+          });
+        }}
+        placeholder="Present"
+      />
+    </div>
+
+    <label className="inline-flex items-center gap-2 text-[13px] text-ink-muted cursor-pointer select-none">
+      <input
+        type="checkbox"
+        checked={Boolean(experience.current)}
+        onChange={(e) =>
+          onChange({
+            current: e.target.checked,
+            endDate: e.target.checked ? "" : experience.endDate,
+          })
+        }
+        className="w-4 h-4 rounded border-border-ui-strong text-accent focus:ring-accent"
+      />
+      <span>Currently work here</span>
+    </label>
+
+    <Textarea
+      label="Achievements"
+      value={achievementsDraft}
+      onFocus={onAchievementsFocus}
+      onBlur={onAchievementsBlur}
+      onChange={(e) => onAchievementsChange(e.target.value)}
+      rows={5}
+      placeholder={
+        "• Cut order lookup time by 32% with indexed PostgreSQL queries.\n• Built a queue to retry failed deliveries across six regions."
+      }
+      helperText="Tip · Include a result and how you achieved it."
+    />
+
+    <Textarea
+      label="Role summary (optional)"
+      value={experience.description || ""}
+      onChange={(e) => onChange({ description: e.target.value })}
+      rows={2}
+      placeholder="Brief context about the team, scope, or product (optional)"
+    />
+
+    <Input
+      label="Location (optional)"
+      value={experience.location || ""}
+      onChange={(e) => onChange({ location: e.target.value })}
+      placeholder="Kochi, India"
+    />
+  </div>
+);
 
 interface ExperienceEntryProps {
   experience: WorkExperience;
@@ -162,100 +278,23 @@ const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
         </Modal>
       }
       editContent={
-        <div className="space-y-4">
-          <Input
-            label="Job title"
-            value={experience.jobTitle || ""}
-            onChange={(e) => onUpdate(experience.id, { jobTitle: e.target.value })}
-            placeholder="Backend Engineer"
-          />
-
-          <Input
-            label="Company"
-            value={experience.company || ""}
-            onChange={(e) => onUpdate(experience.id, { company: e.target.value })}
-            placeholder="Orbit Labs"
-          />
-
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Start date"
-              value={formatDisplayDate(experience.startDate)}
-              onChange={(e) => onUpdate(experience.id, { startDate: e.target.value })}
-              placeholder="Jan 2023"
-            />
-            <Input
-              label="End date"
-              value={
-                experience.current
-                  ? "Present"
-                  : formatDisplayDate(experience.endDate)
-              }
-              onChange={(e) => {
-                const val = e.target.value;
-                const isPresent = val.trim().toLowerCase() === "present";
-                onUpdate(experience.id, {
-                  endDate: isPresent ? "" : val,
-                  current: isPresent,
-                });
-              }}
-              placeholder="Present"
-            />
-          </div>
-
-          <label className="inline-flex items-center gap-2 text-[13px] text-ink-muted cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={Boolean(experience.current)}
-              onChange={(e) =>
-                onUpdate(experience.id, {
-                  current: e.target.checked,
-                  endDate: e.target.checked ? "" : experience.endDate,
-                })
-              }
-              className="w-4 h-4 rounded border-border-ui-strong text-accent focus:ring-accent"
-            />
-            <span>Currently work here</span>
-          </label>
-
-          <Textarea
-            label="Achievements"
-            value={achievementsDraft}
-            onFocus={() => {
-              isAchievementsFocusedRef.current = true;
-            }}
-            onBlur={() => {
-              isAchievementsFocusedRef.current = false;
-            }}
-            onChange={(e) => {
-              const nextVal = e.target.value;
-              setAchievementsDraft(nextVal);
-              onUpdate(experience.id, {
-                achievements: multilineToAchievements(nextVal),
-              });
-            }}
-            rows={5}
-            placeholder={
-              "• Cut order lookup time by 32% with indexed PostgreSQL queries.\n• Built a queue to retry failed deliveries across six regions."
-            }
-            helperText="Tip · Include a result and how you achieved it."
-          />
-
-          <Textarea
-            label="Role summary (optional)"
-            value={experience.description || ""}
-            onChange={(e) => onUpdate(experience.id, { description: e.target.value })}
-            rows={2}
-            placeholder="Brief context about the team, scope, or product (optional)"
-          />
-
-          <Input
-            label="Location (optional)"
-            value={experience.location || ""}
-            onChange={(e) => onUpdate(experience.id, { location: e.target.value })}
-            placeholder="Kochi, India"
-          />
-        </div>
+        <ExperienceFormFields
+          experience={experience}
+          achievementsDraft={achievementsDraft}
+          onAchievementsFocus={() => {
+            isAchievementsFocusedRef.current = true;
+          }}
+          onAchievementsBlur={() => {
+            isAchievementsFocusedRef.current = false;
+          }}
+          onAchievementsChange={(nextVal) => {
+            setAchievementsDraft(nextVal);
+            onUpdate(experience.id, {
+              achievements: multilineToAchievements(nextVal),
+            });
+          }}
+          onChange={(updates) => onUpdate(experience.id, updates)}
+        />
       }
       summaryContent={
         hasSummary ? (
@@ -306,6 +345,11 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
     : [];
 
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const [draftExperience, setDraftExperience] = useState<WorkExperience>(
+    createEmptyExperienceDraft
+  );
+  const [draftAchievements, setDraftAchievements] = useState("");
 
   const backendSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingBackendCommitRef = useRef<(() => void) | null>(null);
@@ -369,21 +413,30 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
     persistExperiences(updated);
   };
 
-  const handleAddPosition = () => {
+  const handleStartAddPosition = () => {
+    setEditingEntryId(null);
+    setDraftExperience(createEmptyExperienceDraft());
+    setDraftAchievements("");
+    setIsAdding(true);
+  };
+
+  const handleCancelAddPosition = () => {
+    setIsAdding(false);
+    setDraftExperience(createEmptyExperienceDraft());
+    setDraftAchievements("");
+  };
+
+  const handleConfirmAddPosition = () => {
     const newExp: WorkExperience = {
+      ...draftExperience,
       id: Math.random().toString(36).slice(2, 11),
-      jobTitle: "",
-      company: "",
-      location: "",
-      startDate: "",
-      endDate: "",
-      current: false,
-      description: "",
-      achievements: [],
+      achievements: multilineToAchievements(draftAchievements),
     };
     const updated = [...experiences, newExp];
     persistExperiences(updated, true);
-    setEditingEntryId(newExp.id);
+    setIsAdding(false);
+    setDraftExperience(createEmptyExperienceDraft());
+    setDraftAchievements("");
     onActiveIndexChange?.(updated.length - 1);
   };
 
@@ -445,27 +498,57 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
 
   if (!experienceSection) return null;
 
+  const canSubmitDraft = Boolean(
+    draftExperience.jobTitle.trim() || draftExperience.company.trim()
+  );
+
   return (
     <div data-tutorial="work-experience" className={`space-y-4 ${className}`}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-[13px] font-medium text-ink-muted">
           {experiences.length} {experiences.length === 1 ? "position" : "positions"}
         </p>
-        <Button type="button" variant="primary" size="sm" onClick={handleAddPosition}>
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          onClick={handleStartAddPosition}
+          disabled={isAdding}
+        >
           <Plus className="w-3.5 h-3.5 mr-1.5" />
           Add position
         </Button>
       </div>
 
-      {experiences.length === 0 ? (
+      {isAdding && (
+        <SectionNewEntryComposer
+          icon={<Briefcase className="w-4 h-4" />}
+          title="New position"
+          submitLabel="Add position"
+          submitDisabled={!canSubmitDraft}
+          onCancel={handleCancelAddPosition}
+          onSubmit={handleConfirmAddPosition}
+        >
+          <ExperienceFormFields
+            experience={draftExperience}
+            achievementsDraft={draftAchievements}
+            onAchievementsChange={setDraftAchievements}
+            onChange={(updates) =>
+              setDraftExperience((prev) => ({ ...prev, ...updates }))
+            }
+          />
+        </SectionNewEntryComposer>
+      )}
+
+      {experiences.length === 0 && !isAdding ? (
         <SectionEmptyState
           icon={<Briefcase className="w-5 h-5" />}
           title="No positions added yet"
           description="Add your most recent role first, along with measurable achievements."
           actionLabel="Add your first position"
-          onAction={handleAddPosition}
+          onAction={handleStartAddPosition}
         />
-      ) : (
+      ) : experiences.length > 0 ? (
         <SortableEntryList
           itemIds={experiences.map((exp) => exp.id)}
           onReorder={handleReorder}
@@ -486,7 +569,7 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
             />
           ))}
         </SortableEntryList>
-      )}
+      ) : null}
     </div>
   );
 };

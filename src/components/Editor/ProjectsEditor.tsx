@@ -5,6 +5,7 @@ import { Button, Input, Select, Textarea, Modal } from "../UI";
 import { SectionEntryCard } from "./SectionEntryCard";
 import { SectionEmptyState } from "./SectionEmptyState";
 import { SortableEntryList } from "./SortableEntryList";
+import { SectionNewEntryComposer } from "./SectionNewEntryComposer";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { Project } from "../../types/resume.types";
@@ -852,12 +853,215 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
  * - Collapsible entries for space efficiency
  * - Real-time auto-save integration
  */
+interface NewProjectComposerProps {
+    onCancel: () => void;
+    onSubmit: (project: Project) => void;
+}
+
+const NewProjectComposer: React.FC<NewProjectComposerProps> = ({
+    onCancel,
+    onSubmit,
+}) => {
+    const [draft, setDraft] = useState<Project>({
+        id: "",
+        name: "",
+        description: "",
+        techStack: [],
+        achievements: [],
+        startDate: "",
+        endDate: "",
+        current: false,
+        url: "",
+        githubUrl: "",
+    });
+    const [startMonth, setStartMonth] = useState<string | undefined>(undefined);
+    const [startYear, setStartYear] = useState<string | undefined>(undefined);
+    const [endMonth, setEndMonth] = useState<string | undefined>(undefined);
+    const [endYear, setEndYear] = useState<string | undefined>(undefined);
+    const [validationErrors, setValidationErrors] = useState<ProjectValidationErrors>({});
+
+    const updateDraft = (field: keyof Project, value: any) => {
+        const next = { ...draft, [field]: value };
+        setDraft(next);
+        setValidationErrors(validateProject(next));
+    };
+
+    const updateDate = (
+        field: "startDate" | "endDate",
+        month: string | undefined,
+        year: string | undefined
+    ) => {
+        if (field === "startDate") {
+            if (month !== undefined) setStartMonth(month);
+            if (year !== undefined) setStartYear(year);
+            const m = month !== undefined ? month : startMonth;
+            const y = year !== undefined ? year : startYear;
+            updateDraft(field, m && y ? `${y}-${m}` : "");
+        } else {
+            if (month !== undefined) setEndMonth(month);
+            if (year !== undefined) setEndYear(year);
+            const m = month !== undefined ? month : endMonth;
+            const y = year !== undefined ? year : endYear;
+            updateDraft(field, m && y ? `${y}-${m}` : "");
+        }
+    };
+
+    const handleSubmit = () => {
+        onSubmit({
+            ...draft,
+            id: Math.random().toString(36).slice(2, 11),
+        });
+    };
+
+    return (
+        <SectionNewEntryComposer
+            icon={<FolderKanban className="w-4 h-4" />}
+            title="New project"
+            submitLabel="Add project"
+            submitDisabled={!draft.name.trim() && !draft.description.trim()}
+            onCancel={onCancel}
+            onSubmit={handleSubmit}
+        >
+            <div className="space-y-3">
+                <Input
+                    label="Project Name"
+                    value={draft.name}
+                    onChange={(e) => updateDraft("name", e.target.value)}
+                    error={validationErrors.name}
+                    required
+                    placeholder="e.g., E-commerce Platform"
+                    className="text-sm"
+                />
+
+                <Textarea
+                    label="Project Description"
+                    value={draft.description}
+                    onChange={(e) => updateDraft("description", e.target.value)}
+                    error={validationErrors.description}
+                    placeholder="Brief description of your project and its key features..."
+                    rows={3}
+                    maxLength={300}
+                    showCharCount
+                    className="text-sm"
+                />
+            </div>
+
+            <TechStackManager
+                techStack={draft.techStack || []}
+                onUpdate={(techStack) => updateDraft("techStack", techStack)}
+            />
+            {validationErrors.techStack && (
+                <p className="text-xs text-danger">{validationErrors.techStack}</p>
+            )}
+
+            <BulletPointManager
+                bulletPoints={draft.achievements || []}
+                onUpdate={(achievements) => updateDraft("achievements", achievements)}
+            />
+
+            <div className="grid grid-cols-1 gap-3">
+                <Input
+                    label="Project URL (Optional)"
+                    type="url"
+                    value={draft.url || ""}
+                    onChange={(e) => updateDraft("url", e.target.value)}
+                    error={validationErrors.url}
+                    placeholder="https://your-project.com"
+                    helperText="Link to live demo"
+                    className="text-sm"
+                />
+                <Input
+                    label="GitHub Repository (Optional)"
+                    type="url"
+                    value={draft.githubUrl || ""}
+                    onChange={(e) => updateDraft("githubUrl", e.target.value)}
+                    error={validationErrors.githubUrl}
+                    placeholder="https://github.com/..."
+                    helperText="Link to repository"
+                    className="text-sm"
+                />
+            </div>
+
+            <div className="space-y-2.5">
+                <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1.5">
+                    Project Timeline (Optional)
+                </h5>
+                {validationErrors.dateRange && (
+                    <p className="text-xs text-danger">{validationErrors.dateRange}</p>
+                )}
+
+                <div className="grid grid-cols-2 gap-2.5">
+                    <Select
+                        label="Start Month"
+                        options={MONTH_OPTIONS}
+                        value={startMonth}
+                        onChange={(value) => updateDate("startDate", value, startYear)}
+                        placeholder="Month"
+                        className="text-sm"
+                    />
+                    <Select
+                        label="Start Year"
+                        options={YEAR_OPTIONS}
+                        value={startYear}
+                        onChange={(value) => updateDate("startDate", startMonth, value)}
+                        placeholder="Year"
+                        className="text-sm"
+                    />
+
+                    {!draft.current && (
+                        <>
+                            <Select
+                                label="End Month"
+                                options={MONTH_OPTIONS}
+                                value={endMonth}
+                                onChange={(value) => updateDate("endDate", value, endYear)}
+                                placeholder="Month"
+                                className="text-sm"
+                            />
+                            <Select
+                                label="End Year"
+                                options={YEAR_OPTIONS}
+                                value={endYear}
+                                onChange={(value) => updateDate("endDate", endMonth, value)}
+                                placeholder="Year"
+                                className="text-sm"
+                            />
+                        </>
+                    )}
+                </div>
+
+                <label className="inline-flex items-center gap-2 text-[13px] text-ink-muted cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        checked={draft.current}
+                        onChange={(e) => {
+                            const checked = e.target.checked;
+                            if (checked) {
+                                setEndMonth(undefined);
+                                setEndYear(undefined);
+                            }
+                            setDraft((prev) => ({
+                                ...prev,
+                                current: checked,
+                                endDate: checked ? "" : prev.endDate,
+                            }));
+                        }}
+                        className="w-4 h-4 rounded border-border-ui-strong text-accent focus:ring-accent"
+                    />
+                    <span>This is an ongoing project</span>
+                </label>
+            </div>
+        </SectionNewEntryComposer>
+    );
+};
+
 export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
     className = "",
 }) => {
     const { resume, dispatch } = useResumeContext();
     const { updateResume } = useResumeBackend();
     const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+    const [isAdding, setIsAdding] = useState(false);
 
     // Find the projects section
     const projectsSection = (resume.sections || []).find(
@@ -934,23 +1138,24 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
     /**
      * Add new project entry
      */
-    const addProject = () => {
-        const newProject: Project = {
-            id: generateId(),
-            name: "",
-            description: "",
-            techStack: [],
-            startDate: "",
-            endDate: "",
-            current: false,
-            url: "",
-            githubUrl: "",
-        };
+    const handleStartAddProject = () => {
+        setEditingProjectId(null);
+        setIsAdding(true);
+    };
 
+    const handleConfirmAddProject = (newProject: Project) => {
         const updatedProjects = [...projects, newProject];
-        debouncedUpdate(updatedProjects);
+        if (projectsSection) {
+            dispatch({
+                type: "UPDATE_SECTION",
+                payload: {
+                    id: projectsSection.id,
+                    updates: { content: { projects: updatedProjects } },
+                },
+            });
+        }
         saveToBackend(updatedProjects);
-        setEditingProjectId(newProject.id);
+        setIsAdding(false);
     };
 
     /**
@@ -1056,23 +1261,31 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
                         type="button"
                         variant="primary"
                         size="sm"
-                        onClick={addProject}
+                        onClick={handleStartAddProject}
+                        disabled={isAdding}
                     >
                         <Plus className="w-3.5 h-3.5 mr-1.5" />
                         Add project
                     </Button>
                 </div>
 
+                {isAdding && (
+                    <NewProjectComposer
+                        onCancel={() => setIsAdding(false)}
+                        onSubmit={handleConfirmAddProject}
+                    />
+                )}
+
                 {/* Project Entries */}
-                {projects.length === 0 ? (
+                {projects.length === 0 && !isAdding ? (
                     <SectionEmptyState
                         icon={<FolderKanban className="w-5 h-5" />}
                         title="No projects added yet"
                         description="Add your projects to showcase your technical skills and impact."
                         actionLabel="Add your first project"
-                        onAction={addProject}
+                        onAction={handleStartAddProject}
                     />
-                ) : (
+                ) : projects.length > 0 ? (
                     <SortableEntryList
                         itemIds={projects.map((p) => p.id)}
                         onReorder={reorderProjects}
@@ -1093,7 +1306,7 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
                             />
                         ))}
                     </SortableEntryList>
-                )}
+                ) : null}
             </div>
         </div>
     );

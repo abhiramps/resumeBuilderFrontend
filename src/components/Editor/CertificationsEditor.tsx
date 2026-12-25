@@ -5,6 +5,7 @@ import { Button, Input, Modal, Select } from "../UI";
 import { SectionEntryCard } from "./SectionEntryCard";
 import { SectionEmptyState } from "./SectionEmptyState";
 import { SortableEntryList } from "./SortableEntryList";
+import { SectionNewEntryComposer } from "./SectionNewEntryComposer";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { Certification } from "../../types/resume.types";
@@ -347,10 +348,198 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
     );
 };
 
+interface NewCertificationComposerProps {
+    onCancel: () => void;
+    onSubmit: (certification: Certification) => void;
+}
+
+const NewCertificationComposer: React.FC<NewCertificationComposerProps> = ({
+    onCancel,
+    onSubmit,
+}) => {
+    const [draft, setDraft] = useState<Certification>({
+        id: "",
+        name: "",
+        issuer: "",
+        issueDate: "",
+        expiryDate: "",
+        credentialId: "",
+        url: "",
+    });
+    const [doesNotExpire, setDoesNotExpire] = useState(true);
+    const [issueMonth, setIssueMonth] = useState<string | undefined>(undefined);
+    const [issueYear, setIssueYear] = useState<string | undefined>(undefined);
+    const [expiryMonth, setExpiryMonth] = useState<string | undefined>(undefined);
+    const [expiryYear, setExpiryYear] = useState<string | undefined>(undefined);
+
+    const updateDate = (
+        field: "issueDate" | "expiryDate",
+        month: string | undefined,
+        year: string | undefined
+    ) => {
+        if (field === "issueDate") {
+            if (month !== undefined) setIssueMonth(month);
+            if (year !== undefined) setIssueYear(year);
+            const m = month !== undefined ? month : issueMonth;
+            const y = year !== undefined ? year : issueYear;
+            if (m && y) setDraft((prev) => ({ ...prev, issueDate: `${y}-${m}` }));
+        } else {
+            if (month !== undefined) setExpiryMonth(month);
+            if (year !== undefined) setExpiryYear(year);
+            const m = month !== undefined ? month : expiryMonth;
+            const y = year !== undefined ? year : expiryYear;
+            if (m && y) setDraft((prev) => ({ ...prev, expiryDate: `${y}-${m}` }));
+        }
+    };
+
+    const isValidUrl = (url: string): boolean => {
+        if (!url) return true;
+        try {
+            new URL(url);
+            return true;
+        } catch {
+            return false;
+        }
+    };
+
+    const handleSubmit = () => {
+        onSubmit({
+            ...draft,
+            id: Math.random().toString(36).slice(2, 11),
+            expiryDate: doesNotExpire ? "" : draft.expiryDate,
+        });
+    };
+
+    return (
+        <SectionNewEntryComposer
+            icon={<Award className="w-4 h-4" />}
+            title="New certification"
+            submitLabel="Add certification"
+            submitDisabled={!draft.name.trim() && !draft.issuer.trim()}
+            onCancel={onCancel}
+            onSubmit={handleSubmit}
+        >
+            <div>
+                <Input
+                    label="Certification Name"
+                    value={draft.name}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
+                    required
+                    placeholder="e.g., AWS Certified Solutions Architect"
+                    list="cert-suggestions-new"
+                    className="text-sm"
+                />
+                <datalist id="cert-suggestions-new">
+                    {CERTIFICATION_SUGGESTIONS.map((cert, idx) => (
+                        <option key={idx} value={cert} />
+                    ))}
+                </datalist>
+            </div>
+
+            <Input
+                label="Issuing Organization"
+                value={draft.issuer}
+                onChange={(e) => setDraft((prev) => ({ ...prev, issuer: e.target.value }))}
+                required
+                placeholder="e.g., Amazon Web Services"
+                className="text-sm"
+            />
+
+            <div className="space-y-2">
+                <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1">
+                    Issue Date
+                </h5>
+                <div className="grid grid-cols-2 gap-2">
+                    <Select
+                        label="Month"
+                        options={MONTH_OPTIONS}
+                        value={issueMonth}
+                        onChange={(value) => updateDate("issueDate", value, issueYear)}
+                        placeholder="Month"
+                        className="text-sm"
+                    />
+                    <Select
+                        label="Year"
+                        options={YEAR_OPTIONS}
+                        value={issueYear}
+                        onChange={(value) => updateDate("issueDate", issueMonth, value)}
+                        placeholder="Year"
+                        className="text-sm"
+                    />
+                </div>
+            </div>
+
+            <div className="space-y-2">
+                <div className="flex items-center justify-between border-b border-border-ui pb-1">
+                    <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
+                        Expiration Date
+                    </h5>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            checked={doesNotExpire}
+                            onChange={(e) => {
+                                const checked = e.target.checked;
+                                setDoesNotExpire(checked);
+                                if (checked) {
+                                    setExpiryMonth(undefined);
+                                    setExpiryYear(undefined);
+                                    setDraft((prev) => ({ ...prev, expiryDate: "" }));
+                                }
+                            }}
+                            className="w-4 h-4 rounded border-border-ui-strong text-accent focus:ring-accent"
+                        />
+                        <span className="text-[12px] font-medium text-ink-muted">Does not expire</span>
+                    </label>
+                </div>
+                {!doesNotExpire && (
+                    <div className="grid grid-cols-2 gap-2">
+                        <Select
+                            label="Month"
+                            options={MONTH_OPTIONS}
+                            value={expiryMonth}
+                            onChange={(value) => updateDate("expiryDate", value, expiryYear)}
+                            placeholder="Month"
+                            className="text-sm"
+                        />
+                        <Select
+                            label="Year"
+                            options={YEAR_OPTIONS}
+                            value={expiryYear}
+                            onChange={(value) => updateDate("expiryDate", expiryMonth, value)}
+                            placeholder="Year"
+                            className="text-sm"
+                        />
+                    </div>
+                )}
+            </div>
+
+            <Input
+                label="Credential ID (Optional)"
+                value={draft.credentialId || ""}
+                onChange={(e) => setDraft((prev) => ({ ...prev, credentialId: e.target.value }))}
+                placeholder="e.g., ABC123XYZ"
+                className="text-sm"
+            />
+
+            <Input
+                label="Credential URL (Optional)"
+                value={draft.url || ""}
+                onChange={(e) => setDraft((prev) => ({ ...prev, url: e.target.value }))}
+                placeholder="https://..."
+                type="url"
+                className="text-sm"
+                error={draft.url && !isValidUrl(draft.url) ? "Please enter a valid URL" : undefined}
+            />
+        </SectionNewEntryComposer>
+    );
+};
+
 export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ className = "" }) => {
     const { resume, dispatch } = useResumeContext();
     const { updateResume } = useResumeBackend();
     const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+    const [isAdding, setIsAdding] = useState(false);
 
     const certificationsSection = (resume.sections || []).find((section) => section.type === "certifications");
     const certifications = certificationsSection?.content ? (certificationsSection.content as { certifications: Certification[] }).certifications : [];
@@ -415,20 +604,24 @@ export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ clas
         });
     };
 
-    const addCertification = () => {
-        const newCertification: Certification = {
-            id: generateId(),
-            name: "",
-            issuer: "",
-            issueDate: "",
-            expiryDate: "",
-            credentialId: "",
-            url: "",
-        };
+    const handleStartAddCertification = () => {
+        setEditingEntryId(null);
+        setIsAdding(true);
+    };
+
+    const handleConfirmAddCertification = (newCertification: Certification) => {
         const updated = [...certifications, newCertification];
-        debouncedUpdate(updated);
+        if (certificationsSection) {
+            dispatch({
+                type: "UPDATE_SECTION",
+                payload: {
+                    id: certificationsSection.id,
+                    updates: { content: { certifications: updated } },
+                },
+            });
+        }
         saveToBackend(updated);
-        setEditingEntryId(newCertification.id);
+        setIsAdding(false);
     };
 
     const updateCertification = (id: string, updates: Partial<Certification>) => {
@@ -506,22 +699,34 @@ export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ clas
                     <p className="text-[13px] font-medium text-ink-muted">
                         {certifications.length} {certifications.length === 1 ? "entry" : "entries"}
                     </p>
-                    <Button variant="primary" size="sm" onClick={addCertification}>
+                    <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={handleStartAddCertification}
+                        disabled={isAdding}
+                    >
                         <Plus className="w-3.5 h-3.5 mr-1.5" />
                         Add certification
                     </Button>
                 </div>
 
+                {isAdding && (
+                    <NewCertificationComposer
+                        onCancel={() => setIsAdding(false)}
+                        onSubmit={handleConfirmAddCertification}
+                    />
+                )}
+
                 {/* Certification Entries */}
-                {certifications.length === 0 ? (
+                {certifications.length === 0 && !isAdding ? (
                     <SectionEmptyState
                         icon={<Award className="w-5 h-5" />}
                         title="No certifications added"
                         description="Add your professional certifications to stand out."
                         actionLabel="Add your first certification"
-                        onAction={addCertification}
+                        onAction={handleStartAddCertification}
                     />
-                ) : (
+                ) : certifications.length > 0 ? (
                     <SortableEntryList
                         itemIds={certifications.map((c) => c.id)}
                         onReorder={reorderCertifications}
@@ -542,7 +747,7 @@ export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ clas
                             />
                         ))}
                     </SortableEntryList>
-                )}
+                ) : null}
             </div>
         </div>
     );

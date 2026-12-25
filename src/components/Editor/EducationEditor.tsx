@@ -5,6 +5,7 @@ import { Button, Input, Modal, Select } from "../UI";
 import { SectionEntryCard } from "./SectionEntryCard";
 import { SectionEmptyState } from "./SectionEmptyState";
 import { SortableEntryList } from "./SortableEntryList";
+import { SectionNewEntryComposer } from "./SectionNewEntryComposer";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { Education } from "../../types/resume.types";
@@ -521,12 +522,169 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
  * - Collapsible entries for space efficiency
  * - Real-time auto-save integration
  */
+interface NewEducationComposerProps {
+    onCancel: () => void;
+    onSubmit: (education: Education) => void;
+}
+
+const NewEducationComposer: React.FC<NewEducationComposerProps> = ({
+    onCancel,
+    onSubmit,
+}) => {
+    const [draft, setDraft] = useState<Education>({
+        id: "",
+        degree: "",
+        institution: "",
+        location: "",
+        startDate: "",
+        endDate: "",
+        gpa: "",
+        coursework: [],
+    });
+    const [startMonth, setStartMonth] = useState<string | undefined>(undefined);
+    const [startYear, setStartYear] = useState<string | undefined>(undefined);
+    const [endMonth, setEndMonth] = useState<string | undefined>(undefined);
+    const [endYear, setEndYear] = useState<string | undefined>(undefined);
+
+    const updateDate = (
+        field: "startDate" | "endDate",
+        month: string | undefined,
+        year: string | undefined
+    ) => {
+        if (field === "startDate") {
+            if (month !== undefined) setStartMonth(month);
+            if (year !== undefined) setStartYear(year);
+            const m = month !== undefined ? month : startMonth;
+            const y = year !== undefined ? year : startYear;
+            if (m && y) setDraft((prev) => ({ ...prev, startDate: `${y}-${m}` }));
+        } else {
+            if (month !== undefined) setEndMonth(month);
+            if (year !== undefined) setEndYear(year);
+            const m = month !== undefined ? month : endMonth;
+            const y = year !== undefined ? year : endYear;
+            if (m && y) setDraft((prev) => ({ ...prev, endDate: `${y}-${m}` }));
+        }
+    };
+
+    const handleSubmit = () => {
+        onSubmit({
+            ...draft,
+            id: Math.random().toString(36).slice(2, 11),
+        });
+    };
+
+    return (
+        <SectionNewEntryComposer
+            icon={<GraduationCap className="w-4 h-4" />}
+            title="New education"
+            submitLabel="Add education"
+            submitDisabled={!draft.degree.trim() && !draft.institution.trim()}
+            onCancel={onCancel}
+            onSubmit={handleSubmit}
+        >
+            <div>
+                <Input
+                    label="Degree/Certification"
+                    value={draft.degree}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, degree: e.target.value }))}
+                    required
+                    placeholder="e.g., Bachelor of Science in Computer Science"
+                    list="degree-suggestions-new"
+                    className="text-sm"
+                />
+                <datalist id="degree-suggestions-new">
+                    {DEGREE_SUGGESTIONS.map((degree, idx) => (
+                        <option key={idx} value={degree} />
+                    ))}
+                </datalist>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                    label="University/Institution"
+                    value={draft.institution}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, institution: e.target.value }))}
+                    required
+                    placeholder="e.g., Stanford University"
+                    className="text-sm"
+                />
+                <Input
+                    label="Location"
+                    value={draft.location}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, location: e.target.value }))}
+                    placeholder="e.g., Stanford, CA"
+                    className="text-sm"
+                />
+            </div>
+
+            <div className="space-y-2.5">
+                <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1.5">
+                    Study Period
+                </h5>
+                <div className="grid grid-cols-1 gap-3">
+                    <div className="grid grid-cols-2 gap-2">
+                        <Select
+                            label="Start Month"
+                            options={MONTH_OPTIONS}
+                            value={startMonth}
+                            onChange={(value) => updateDate("startDate", value, startYear)}
+                            placeholder="Month"
+                            className="text-sm"
+                        />
+                        <Select
+                            label="Start Year"
+                            options={YEAR_OPTIONS}
+                            value={startYear}
+                            onChange={(value) => updateDate("startDate", startMonth, value)}
+                            placeholder="Year"
+                            className="text-sm"
+                        />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                        <Select
+                            label="End Month"
+                            options={MONTH_OPTIONS}
+                            value={endMonth}
+                            onChange={(value) => updateDate("endDate", value, endYear)}
+                            placeholder="Month"
+                            className="text-sm"
+                        />
+                        <Select
+                            label="End Year"
+                            options={YEAR_OPTIONS}
+                            value={endYear}
+                            onChange={(value) => updateDate("endDate", endMonth, value)}
+                            placeholder="Year"
+                            className="text-sm"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <Input
+                label="GPA (Optional)"
+                value={draft.gpa || ""}
+                onChange={(e) => setDraft((prev) => ({ ...prev, gpa: e.target.value }))}
+                placeholder="e.g., 3.8/4.0"
+                maxLength={10}
+                className="text-sm"
+            />
+
+            <CourseworkManager
+                coursework={draft.coursework || []}
+                onUpdate={(coursework) => setDraft((prev) => ({ ...prev, coursework }))}
+            />
+        </SectionNewEntryComposer>
+    );
+};
+
 export const EducationEditor: React.FC<EducationEditorProps> = ({
     className = "",
 }) => {
     const { resume, dispatch } = useResumeContext();
     const { updateResume } = useResumeBackend();
     const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+    const [isAdding, setIsAdding] = useState(false);
 
     // Find the education section
     const educationSection = (resume.sections || []).find(
@@ -610,22 +768,24 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
     /**
      * Add new education entry
      */
-    const addEducation = () => {
-        const newEducation: Education = {
-            id: generateId(),
-            degree: "",
-            institution: "",
-            location: "",
-            startDate: "",
-            endDate: "",
-            gpa: "",
-            coursework: [],
-        };
+    const handleStartAddEducation = () => {
+        setEditingEntryId(null);
+        setIsAdding(true);
+    };
 
+    const handleConfirmAddEducation = (newEducation: Education) => {
         const updatedEducation = [...educationEntries, newEducation];
-        debouncedUpdate(updatedEducation);
+        if (educationSection) {
+            dispatch({
+                type: "UPDATE_SECTION",
+                payload: {
+                    id: educationSection.id,
+                    updates: { content: { education: updatedEducation } },
+                },
+            });
+        }
         saveToBackend(updatedEducation);
-        setEditingEntryId(newEducation.id);
+        setIsAdding(false);
     };
 
     /**
@@ -738,23 +898,31 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
                         type="button"
                         variant="primary"
                         size="sm"
-                        onClick={addEducation}
+                        onClick={handleStartAddEducation}
+                        disabled={isAdding}
                     >
                         <Plus className="w-3.5 h-3.5 mr-1.5" />
                         Add education
                     </Button>
                 </div>
 
+                {isAdding && (
+                    <NewEducationComposer
+                        onCancel={() => setIsAdding(false)}
+                        onSubmit={handleConfirmAddEducation}
+                    />
+                )}
+
                 {/* Education Entries */}
-                {educationEntries.length === 0 ? (
+                {educationEntries.length === 0 && !isAdding ? (
                     <SectionEmptyState
                         icon={<GraduationCap className="w-5 h-5" />}
                         title="No education entries added"
                         description="Add your educational background to showcase your qualifications."
                         actionLabel="Add your first education"
-                        onAction={addEducation}
+                        onAction={handleStartAddEducation}
                     />
-                ) : (
+                ) : educationEntries.length > 0 ? (
                     <SortableEntryList
                         itemIds={educationEntries.map((edu) => edu.id)}
                         onReorder={reorderEducation}
@@ -775,7 +943,7 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
                             />
                         ))}
                     </SortableEntryList>
-                )}
+                ) : null}
             </div>
         </div>
     );

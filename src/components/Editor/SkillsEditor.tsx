@@ -5,6 +5,7 @@ import { Button, Input, Modal } from "../UI";
 import { SectionEntryCard } from "./SectionEntryCard";
 import { SectionEmptyState } from "./SectionEmptyState";
 import { SortableEntryList } from "./SortableEntryList";
+import { SectionNewEntryComposer } from "./SectionNewEntryComposer";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { Skill, SkillCategory } from "../../types/resume.types";
@@ -505,6 +506,11 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
     const { resume, dispatch } = useResumeContext();
     const [editingCategoryIndex, setEditingCategoryIndex] = useState<number | null>(null);
     const [showTemplates, setShowTemplates] = useState(false);
+    const [isAdding, setIsAdding] = useState(false);
+    const [draftCategory, setDraftCategory] = useState<SkillCategory>({
+        categoryName: "",
+        skills: [],
+    });
 
     // Find the skills section
     const skillsSection = (resume.sections || []).find(
@@ -691,17 +697,33 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
     /**
      * Add new skill category
      */
-    const addCategory = () => {
-        const newCategory: SkillCategory = {
-            categoryName: "",
-            skills: [],
-        };
+    const handleStartAddCategory = () => {
+        setEditingCategoryIndex(null);
+        setShowTemplates(false);
+        setDraftCategory({ categoryName: "", skills: [] });
+        setIsAdding(true);
+    };
 
-        const updatedCategories = [...skillCategories, newCategory];
+    const handleCancelAddCategory = () => {
+        setIsAdding(false);
+        setDraftCategory({ categoryName: "", skills: [] });
+    };
+
+    const handleConfirmAddCategory = () => {
+        const trimmedName = draftCategory.categoryName.trim() || "Skills";
+        const normalizedCategory: SkillCategory = {
+            categoryName: trimmedName,
+            skills: draftCategory.skills.map((skill) => ({
+                ...skill,
+                category: trimmedName,
+            })),
+        };
+        const updatedCategories = [...skillCategories, normalizedCategory];
         setCategoryIds((prev) => [...prev, generateId()]);
         updateSkillCategories(updatedCategories);
-        saveToBackend(updatedCategories); // Ensure immediate save
-        setEditingCategoryIndex(updatedCategories.length - 1);
+        saveToBackend(updatedCategories);
+        setIsAdding(false);
+        setDraftCategory({ categoryName: "", skills: [] });
     };
 
     /**
@@ -901,13 +923,59 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                             type="button"
                             variant="primary"
                             size="sm"
-                            onClick={addCategory}
+                            onClick={handleStartAddCategory}
+                            disabled={isAdding}
                         >
                             <Plus className="w-3.5 h-3.5 mr-1.5" />
                             Add category
                         </Button>
                     </div>
                 </div>
+
+                {/* New Category Draft Composer */}
+                {isAdding && (
+                    <SectionNewEntryComposer
+                        icon={<Tag className="w-4 h-4" />}
+                        title="New category"
+                        submitLabel="Add category"
+                        submitDisabled={
+                            !draftCategory.categoryName.trim() && draftCategory.skills.length === 0
+                        }
+                        onCancel={handleCancelAddCategory}
+                        onSubmit={handleConfirmAddCategory}
+                    >
+                        <Input
+                            label="Category Name"
+                            value={draftCategory.categoryName}
+                            onChange={(e) =>
+                                setDraftCategory((prev) => ({
+                                    ...prev,
+                                    categoryName: e.target.value,
+                                    skills: prev.skills.map((s) => ({
+                                        ...s,
+                                        category: e.target.value,
+                                    })),
+                                }))
+                            }
+                            required
+                            placeholder="e.g., Programming Languages"
+                            className="text-sm"
+                        />
+                        <SkillTagInput
+                            skills={draftCategory.skills}
+                            categoryName={draftCategory.categoryName || "Other"}
+                            onSkillsUpdate={(skills) =>
+                                setDraftCategory((prev) => ({
+                                    ...prev,
+                                    skills: skills.map((s) => ({
+                                        ...s,
+                                        category: prev.categoryName,
+                                    })),
+                                }))
+                            }
+                        />
+                    </SectionNewEntryComposer>
+                )}
 
                 {/* Skills Content */}
                 <div className="space-y-3">
@@ -953,17 +1021,17 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                     )}
 
                     {/* Skill Categories */}
-                    {skillCategories.length === 0 ? (
+                    {skillCategories.length === 0 && !isAdding ? (
                         <SectionEmptyState
                             icon={<Tag className="w-5 h-5" />}
                             title="No skill categories added"
                             description="Organize your technical skills into categories to showcase your expertise effectively."
                             actionLabel="Add your first category"
-                            onAction={addCategory}
+                            onAction={handleStartAddCategory}
                             secondaryActionLabel="Use template"
                             onSecondaryAction={() => setShowTemplates(true)}
                         />
-                    ) : (
+                    ) : skillCategories.length > 0 ? (
                         <SortableEntryList
                             itemIds={skillCategories.map((_, i) => categoryIds[i] || `cat-${i}`)}
                             onReorder={reorderCategories}
@@ -988,7 +1056,7 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
                                 );
                             })}
                         </SortableEntryList>
-                    )}
+                    ) : null}
 
                     {/* ATS Issues */}
                     {!atsCheck.isCompliant && atsCheck.issues.length > 0 && (

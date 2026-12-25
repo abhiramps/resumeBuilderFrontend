@@ -9,12 +9,16 @@ import { Button, Input, Modal, Textarea } from "../UI";
 import { SectionEntryCard } from "./SectionEntryCard";
 import { SectionEmptyState } from "./SectionEmptyState";
 import { SortableEntryList } from "./SortableEntryList";
+import { SectionNewEntryComposer } from "./SectionNewEntryComposer";
 
 export const AdditionalInfoEditor: React.FC = () => {
   const { resume, dispatch } = useResumeContext();
   const { currentResume, updateResume } = useResumeBackend();
 
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftDetails, setDraftDetails] = useState("");
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSaveRef = useRef<(() => void) | null>(null);
@@ -89,14 +93,29 @@ export const AdditionalInfoEditor: React.FC = () => {
     }
   };
 
-  const handleAddItem = () => {
+  const handleStartAddItem = () => {
+    setEditingItemId(null);
+    setDraftTitle("");
+    setDraftDetails("");
+    setIsAdding(true);
+  };
+
+  const handleCancelAddItem = () => {
+    setIsAdding(false);
+    setDraftTitle("");
+    setDraftDetails("");
+  };
+
+  const handleConfirmAddItem = () => {
     const newItem: AdditionalInfoItem = {
       id: Math.random().toString(36).slice(2, 11),
-      title: "",
-      content: [],
+      title: draftTitle.trim(),
+      content: draftDetails ? draftDetails.split("\n") : [],
     };
     commitItems([...items, newItem], true);
-    setEditingItemId(newItem.id);
+    setIsAdding(false);
+    setDraftTitle("");
+    setDraftDetails("");
   };
 
   const handleUpdateItem = (id: string, field: "title" | "content", value: string) => {
@@ -162,21 +181,53 @@ export const AdditionalInfoEditor: React.FC = () => {
             ? `${items.length} ${items.length === 1 ? "item" : "items"}`
             : "Languages, interests, or volunteer work"}
         </p>
-        <Button variant="primary" onClick={handleAddItem} size="sm">
+        <Button
+          variant="primary"
+          onClick={handleStartAddItem}
+          size="sm"
+          disabled={isAdding}
+        >
           <Plus className="w-3.5 h-3.5 mr-1.5" />
           Add item
         </Button>
       </div>
 
-      {items.length === 0 ? (
+      {isAdding && (
+        <SectionNewEntryComposer
+          icon={<ListPlus className="w-4 h-4" />}
+          title="New item"
+          submitLabel="Add item"
+          submitDisabled={!draftTitle.trim() && !draftDetails.trim()}
+          onCancel={handleCancelAddItem}
+          onSubmit={handleConfirmAddItem}
+        >
+          <div className="space-y-3">
+            <Input
+              label="Category / Title"
+              value={draftTitle}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              placeholder="e.g. Languages, Volunteering"
+            />
+            <Textarea
+              label="Details (one per line)"
+              value={draftDetails}
+              onChange={(e) => setDraftDetails(e.target.value)}
+              rows={4}
+              placeholder={"e.g. English (Native)\nSpanish (Conversational)"}
+            />
+          </div>
+        </SectionNewEntryComposer>
+      )}
+
+      {items.length === 0 && !isAdding ? (
         <SectionEmptyState
           icon={<ListPlus className="w-5 h-5" />}
           title="No additional information added"
           description="Add languages, volunteer work, awards, or other details relevant to your role."
           actionLabel="Add your first item"
-          onAction={handleAddItem}
+          onAction={handleStartAddItem}
         />
-      ) : (
+      ) : items.length > 0 ? (
         <SortableEntryList
           itemIds={items.map((item) => item.id)}
           onReorder={handleReorder}
@@ -245,7 +296,7 @@ export const AdditionalInfoEditor: React.FC = () => {
             );
           })}
         </SortableEntryList>
-      )}
+      ) : null}
 
       <Modal
         isOpen={!!itemToDelete}
