@@ -446,16 +446,133 @@ export const useResumePagination = (
         };
     }, [calculatePages, paused, templateSignature]);
 
-    // Never leak stale pages from a different resume ID or template
+    // Never leak stale pages from a different resume ID or template,
+    // and synchronously project live edits onto existing page buckets so
+    // canvas typing, item/bullet adds, and deletes reflect at 0ms latency
+    // even while pagination re-measurement is paused or debouncing.
     const effectivePaginatedResumes =
         paginatedResumes.length > 0 &&
         paginatedResumes[0]?.id === resume.id &&
         paginatedResumes[0]?.template === resume.template
-            ? paginatedResumes
+            ? projectLiveResumeOntoPages(paginatedResumes, resume)
             : [resume];
 
     return { paginatedResumes: effectivePaginatedResumes, isCalculating };
 };
+
+function getSectionItemsById(section: ResumeSection): Array<{ id: string }> | null {
+    const c = section.content as any;
+    switch (section.type) {
+        case 'experience': return c?.experiences || [];
+        case 'education': return c?.education || [];
+        case 'projects': return c?.projects || [];
+        case 'certifications': return c?.certifications || [];
+        case 'additional-info': return c?.additionalInfo || [];
+        default: return null;
+    }
+}
+
+function projectLiveResumeOntoPages(pages: Resume[], liveResume: Resume): Resume[] {
+    if (pages.length <= 1) {
+        return [liveResume];
+    }
+
+    const liveEnabledOrdered = liveResume.sections
+        .filter((s) => s.enabled)
+        .sort((a, b) => a.order - b.order);
+    const liveById = new Map(liveEnabledOrdered.map((s) => [s.id, s]));
+
+    // Track last page index where each section currently lives
+    const lastPageBySectionId = new Map<string, number>();
+    pages.forEach((page, pIdx) => {
+        page.sections.forEach((sec) => {
+            lastPageBySectionId.set(sec.id, pIdx);
+        });
+    });
+
+    const placedItemIdsBySection = new Map<string, Set<string>>();
+
+    const projectedPages: Resume[] = pages.map((page, pIdx) => {
+        const nextSections: ResumeSection[] = [];
+        for (const pageSec of page.sections) {
+            const liveSec = liveById.get(pageSec.id);
+            if (!liveSec) continue;
+
+            const liveItems = getSectionItemsById(liveSec);
+            const pageItems = getSectionItemsById(pageSec);
+
+            if (!liveItems || !pageItems) {
+                nextSections.push({ ...liveSec, hideTitle: pageSec.hideTitle });
+                continue;
+            }
+
+            let placed = placedItemIdsBySection.get(pageSec.id);
+            if (!placed) {
+                placed = new Set<string>();
+                placedItemIdsBySection.set(pageSec.id, placed);
+            }
+
+            const isLastFragment = lastPageBySectionId.get(pageSec.id) === pIdx;
+            const liveItemMap = new Map(liveItems.map((item) => [item.id, item]));
+            const nextItems: any[] = [];
+
+            for (const pItem of pageItems) {
+                const updated = liveItemMap.get(pItem.id);
+                if (updated && !placed.has(pItem.id)) {
+                    nextItems.push(updated);
+                    placed.add(pItem.id);
+                }
+            }
+
+            // Append any newly added live items onto the section's final fragment
+            if (isLastFragment) {
+                for (const lItem of liveItems) {
+                    if (!placed.has(lItem.id)) {
+                        nextItems.push(lItem);
+                        placed.add(lItem.id);
+                    }
+                }
+            }
+
+            if (nextItems.length > 0 || (isLastFragment && liveItems.length === 0)) {
+                const partial = createPartialSection(liveSec, nextItems);
+                partial.hideTitle = pageSec.hideTitle;
+                nextSections.push(partial);
+            }
+        }
+
+        // Preserve continuation fragments (hideTitle) at the top of a page while reflecting
+        // any live section reorder immediately for normal sections on the same page.
+        const continuations = nextSections.filter((s) => s.hideTitle);
+        const regular = nextSections
+            .filter((s) => !s.hideTitle)
+            .sort((a, b) => a.order - b.order);
+
+        return {
+            ...liveResume,
+            sections: [...continuations, ...regular],
+        };
+    });
+
+    // Attach any newly added or re-enabled section immediately into the nearest page
+    liveEnabledOrdered.forEach((liveSec, orderIdx) => {
+        if (lastPageBySectionId.has(liveSec.id)) return;
+        let targetPageIdx = 0;
+        for (let i = orderIdx - 1; i >= 0; i--) {
+            const prevId = liveEnabledOrdered[i].id;
+            if (lastPageBySectionId.has(prevId)) {
+                targetPageIdx = lastPageBySectionId.get(prevId)!;
+                break;
+            }
+        }
+        const target = projectedPages[targetPageIdx];
+        const merged = [...target.sections, liveSec].sort((a, b) => a.order - b.order);
+        projectedPages[targetPageIdx] = { ...target, sections: merged };
+    });
+
+    const nonEmptyPages = projectedPages.filter((p, idx) => idx === 0 || p.sections.length > 0);
+    return nonEmptyPages.length > 0 ? nonEmptyPages : [liveResume];
+}
 
 // Helpers (Same as before)
 function getSectionItem(section: ResumeSection, index: number): any {

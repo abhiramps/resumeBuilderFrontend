@@ -1,5 +1,11 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
+import { arrayMove } from "@dnd-kit/sortable";
+import { Award, Plus, ExternalLink } from "lucide-react";
 import { Button, Input, Modal, Select } from "../UI";
+import { SectionEntryCard } from "./SectionEntryCard";
+import { SectionEmptyState } from "./SectionEmptyState";
+import { SortableEntryList } from "./SortableEntryList";
+import { SectionNewEntryComposer } from "./SectionNewEntryComposer";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { Certification } from "../../types/resume.types";
@@ -11,6 +17,8 @@ export interface CertificationsEditorProps {
 
 export interface CertificationEntryProps {
     certification: Certification;
+    index: number;
+    total: number;
     isEditing: boolean;
     onUpdate: (id: string, updates: Partial<Certification>) => void;
     onDelete: (id: string) => void;
@@ -71,6 +79,8 @@ const CERTIFICATION_SUGGESTIONS = [
 
 const CertificationEntry: React.FC<CertificationEntryProps> = ({
     certification,
+    index,
+    total,
     isEditing,
     onUpdate,
     onDelete,
@@ -219,93 +229,58 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
     };
 
     return (
-        <div className="bg-surface border border-border-ui rounded-card p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start space-x-2.5 flex-1 min-w-0">
-                    <div className="w-8 h-8 bg-accent-soft rounded-control flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <svg className="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
-                        </svg>
+        <SectionEntryCard
+            sortableId={certification.id}
+            icon={<Award className="w-4 h-4" />}
+            title={certification.name || "New certification"}
+            subtitle={certification.issuer || undefined}
+            isEditing={isEditing}
+            index={index}
+            total={total}
+            onToggleEdit={() => {
+                if (isEditing) {
+                    flushPendingUpdates();
+                }
+                onToggleEdit(certification.id);
+            }}
+            onMoveUp={() => onMoveUp(certification.id)}
+            onMoveDown={() => onMoveDown(certification.id)}
+            onDuplicate={() => onDuplicate(certification.id)}
+            onDeleteRequest={() => setShowDeleteConfirm(true)}
+            badges={
+                isExpiringSoon() ? (
+                    <div className="flex">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-warning-soft text-warning border border-warning/20">
+                            Expiring soon
+                        </span>
                     </div>
-                    <div className="flex-1 min-w-0">
-                        <h4 className="text-[14px] font-bold text-ink truncate">
-                            {certification.name || "New Certification"}
-                        </h4>
-                        <p className="text-[12px] text-ink-muted truncate">
-                            {certification.issuer && certification.issuer}
+                ) : undefined
+            }
+            modal={
+                <Modal
+                    isOpen={showDeleteConfirm}
+                    onClose={() => setShowDeleteConfirm(false)}
+                    title="Delete certification"
+                    size="sm"
+                >
+                    <div className="space-y-4">
+                        <p className="text-[14px] text-ink-muted leading-relaxed">
+                            Are you sure you want to delete this certification? This action cannot be undone.
                         </p>
+                        <div className="flex justify-end gap-2.5 pt-2">
+                            <Button variant="secondary" onClick={() => setShowDeleteConfirm(false)}>Cancel</Button>
+                            <Button variant="danger" onClick={() => { onDelete(certification.id); setShowDeleteConfirm(false); }}>Delete</Button>
+                        </div>
                     </div>
-                </div>
-
-                <div className="flex items-center gap-1 flex-shrink-0">
-                    <button type="button" onClick={() => onMoveUp(certification.id)} className="p-1.5 text-ink-subtle hover:text-ink hover:bg-canvas rounded-control transition-colors" title="Move up">
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                        </svg>
-                    </button>
-                    <button type="button" onClick={() => onMoveDown(certification.id)} className="p-1.5 text-ink-subtle hover:text-ink hover:bg-canvas rounded-control transition-colors" title="Move down">
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            if (isEditing) {
-                                flushPendingUpdates();
-                            }
-                            onToggleEdit(certification.id);
-                        }}
-                        className="px-2.5 py-1.5 text-[12px] font-semibold text-accent hover:bg-accent-soft rounded-control transition-colors"
-                    >
-                        {isEditing ? "Done" : "Edit"}
-                    </button>
-                    <button type="button" onClick={() => onDuplicate(certification.id)} className="p-1.5 text-ink-subtle hover:text-ink hover:bg-canvas rounded-control transition-colors" title="Duplicate entry">
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg>
-                    </button>
-                    <button type="button" onClick={() => setShowDeleteConfirm(true)} className="p-1.5 text-danger hover:bg-danger-soft rounded-control transition-colors" title="Delete entry">
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-            {/* Expiring Soon Status Tag */}
-            {isExpiringSoon() && (
-                <div className="flex">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-warning-soft text-warning border border-warning/20">
-                        Expiring soon
-                    </span>
-                </div>
-            )}
-
-            <Modal
-                isOpen={showDeleteConfirm}
-                onClose={() => setShowDeleteConfirm(false)}
-                title="Delete certification"
-                size="sm"
-            >
-                <div className="space-y-4">
-                    <p className="text-[14px] text-ink-muted leading-relaxed">
-                        Are you sure you want to delete this certification? This action cannot be undone.
-                    </p>
-                    <div className="flex justify-end gap-2.5 pt-2">
-                        <Button variant="secondary" onClick={() => setShowDeleteConfirm(false)}>Cancel</Button>
-                        <Button variant="danger" onClick={() => { onDelete(certification.id); setShowDeleteConfirm(false); }}>Delete</Button>
-                    </div>
-                </div>
-            </Modal>
-
-            {isEditing && (
-                <div className="space-y-3 border-t border-border-ui pt-3">
+                </Modal>
+            }
+            editContent={
+                <>
                     <div>
                         <Input label="Certification Name" value={localCertification.name} onChange={(e) => handleFieldUpdate("name", e.target.value)} required placeholder="e.g., AWS Certified Solutions Architect" list="cert-suggestions" className="text-sm" />
                         <datalist id="cert-suggestions">
-                            {CERTIFICATION_SUGGESTIONS.map((cert, index) => (
-                                <option key={index} value={cert} />
+                            {CERTIFICATION_SUGGESTIONS.map((cert, idx) => (
+                                <option key={idx} value={cert} />
                             ))}
                         </datalist>
                     </div>
@@ -341,36 +316,222 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
                     <div>
                         <Input label="Credential URL (Optional)" value={localCertification.url || ""} onChange={(e) => handleFieldUpdate("url", e.target.value)} placeholder="https://..." type="url" className="text-sm" error={localCertification.url && !validateURL(localCertification.url) ? "Please enter a valid URL" : undefined} />
                     </div>
-                </div>
-            )}
+                </>
+            }
+            summaryContent={
+                (certification.credentialId || certification.url || certification.issueDate) ? (
+                    <>
+                        {certification.credentialId && (
+                            <p className="text-[12px] text-ink-muted">
+                                <span className="font-semibold text-ink">Credential ID:</span> {certification.credentialId}
+                            </p>
+                        )}
+                        {certification.url && (
+                            <a href={certification.url} target="_blank" rel="noopener noreferrer" className="text-[12px] font-semibold text-accent hover:underline inline-flex items-center gap-1">
+                                View credential
+                                <ExternalLink className="w-3 h-3" />
+                            </a>
+                        )}
+                        {certification.issueDate && (
+                            <p className="text-[12px] text-ink-subtle">
+                                Issued: {formatMonthYear(certification.issueDate)}
+                                {certification.expiryDate && (
+                                    <> · Expires: {formatMonthYear(certification.expiryDate)}</>
+                                )}
+                                {!certification.expiryDate && <> · No expiration</>}
+                            </p>
+                        )}
+                    </>
+                ) : undefined
+            }
+        />
+    );
+};
 
-            {!isEditing && (
-                <div className="space-y-2 border-t border-border-ui pt-3">
-                    {certification.credentialId && (
-                        <p className="text-[12px] text-ink-muted">
-                            <span className="font-semibold text-ink">Credential ID:</span> {certification.credentialId}
-                        </p>
-                    )}
-                    {certification.url && (
-                        <a href={certification.url} target="_blank" rel="noopener noreferrer" className="text-[12px] font-semibold text-accent hover:underline inline-flex items-center">
-                            View Credential
-                            <svg className="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                            </svg>
-                        </a>
-                    )}
-                    {certification.issueDate && (
-                        <p className="text-[12px] text-ink-subtle">
-                            Issued: {formatMonthYear(certification.issueDate)}
-                            {certification.expiryDate && (
-                                <> · Expires: {formatMonthYear(certification.expiryDate)}</>
-                            )}
-                            {!certification.expiryDate && <> · No expiration</>}
-                        </p>
-                    )}
+interface NewCertificationComposerProps {
+    onCancel: () => void;
+    onSubmit: (certification: Certification) => void;
+}
+
+const NewCertificationComposer: React.FC<NewCertificationComposerProps> = ({
+    onCancel,
+    onSubmit,
+}) => {
+    const [draft, setDraft] = useState<Certification>({
+        id: "",
+        name: "",
+        issuer: "",
+        issueDate: "",
+        expiryDate: "",
+        credentialId: "",
+        url: "",
+    });
+    const [doesNotExpire, setDoesNotExpire] = useState(true);
+    const [issueMonth, setIssueMonth] = useState<string | undefined>(undefined);
+    const [issueYear, setIssueYear] = useState<string | undefined>(undefined);
+    const [expiryMonth, setExpiryMonth] = useState<string | undefined>(undefined);
+    const [expiryYear, setExpiryYear] = useState<string | undefined>(undefined);
+
+    const updateDate = (
+        field: "issueDate" | "expiryDate",
+        month: string | undefined,
+        year: string | undefined
+    ) => {
+        if (field === "issueDate") {
+            if (month !== undefined) setIssueMonth(month);
+            if (year !== undefined) setIssueYear(year);
+            const m = month !== undefined ? month : issueMonth;
+            const y = year !== undefined ? year : issueYear;
+            if (m && y) setDraft((prev) => ({ ...prev, issueDate: `${y}-${m}` }));
+        } else {
+            if (month !== undefined) setExpiryMonth(month);
+            if (year !== undefined) setExpiryYear(year);
+            const m = month !== undefined ? month : expiryMonth;
+            const y = year !== undefined ? year : expiryYear;
+            if (m && y) setDraft((prev) => ({ ...prev, expiryDate: `${y}-${m}` }));
+        }
+    };
+
+    const isValidUrl = (url: string): boolean => {
+        if (!url) return true;
+        try {
+            new URL(url);
+            return true;
+        } catch {
+            return false;
+        }
+    };
+
+    const handleSubmit = () => {
+        onSubmit({
+            ...draft,
+            id: Math.random().toString(36).slice(2, 11),
+            expiryDate: doesNotExpire ? "" : draft.expiryDate,
+        });
+    };
+
+    return (
+        <SectionNewEntryComposer
+            icon={<Award className="w-4 h-4" />}
+            title="New certification"
+            submitLabel="Add certification"
+            submitDisabled={!draft.name.trim() && !draft.issuer.trim()}
+            onCancel={onCancel}
+            onSubmit={handleSubmit}
+        >
+            <div>
+                <Input
+                    label="Certification Name"
+                    value={draft.name}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
+                    required
+                    placeholder="e.g., AWS Certified Solutions Architect"
+                    list="cert-suggestions-new"
+                    className="text-sm"
+                />
+                <datalist id="cert-suggestions-new">
+                    {CERTIFICATION_SUGGESTIONS.map((cert, idx) => (
+                        <option key={idx} value={cert} />
+                    ))}
+                </datalist>
+            </div>
+
+            <Input
+                label="Issuing Organization"
+                value={draft.issuer}
+                onChange={(e) => setDraft((prev) => ({ ...prev, issuer: e.target.value }))}
+                required
+                placeholder="e.g., Amazon Web Services"
+                className="text-sm"
+            />
+
+            <div className="space-y-2">
+                <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1">
+                    Issue Date
+                </h5>
+                <div className="grid grid-cols-2 gap-2">
+                    <Select
+                        label="Month"
+                        options={MONTH_OPTIONS}
+                        value={issueMonth}
+                        onChange={(value) => updateDate("issueDate", value, issueYear)}
+                        placeholder="Month"
+                        className="text-sm"
+                    />
+                    <Select
+                        label="Year"
+                        options={YEAR_OPTIONS}
+                        value={issueYear}
+                        onChange={(value) => updateDate("issueDate", issueMonth, value)}
+                        placeholder="Year"
+                        className="text-sm"
+                    />
                 </div>
-            )}
-        </div>
+            </div>
+
+            <div className="space-y-2">
+                <div className="flex items-center justify-between border-b border-border-ui pb-1">
+                    <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
+                        Expiration Date
+                    </h5>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            checked={doesNotExpire}
+                            onChange={(e) => {
+                                const checked = e.target.checked;
+                                setDoesNotExpire(checked);
+                                if (checked) {
+                                    setExpiryMonth(undefined);
+                                    setExpiryYear(undefined);
+                                    setDraft((prev) => ({ ...prev, expiryDate: "" }));
+                                }
+                            }}
+                            className="w-4 h-4 rounded border-border-ui-strong text-accent focus:ring-accent"
+                        />
+                        <span className="text-[12px] font-medium text-ink-muted">Does not expire</span>
+                    </label>
+                </div>
+                {!doesNotExpire && (
+                    <div className="grid grid-cols-2 gap-2">
+                        <Select
+                            label="Month"
+                            options={MONTH_OPTIONS}
+                            value={expiryMonth}
+                            onChange={(value) => updateDate("expiryDate", value, expiryYear)}
+                            placeholder="Month"
+                            className="text-sm"
+                        />
+                        <Select
+                            label="Year"
+                            options={YEAR_OPTIONS}
+                            value={expiryYear}
+                            onChange={(value) => updateDate("expiryDate", expiryMonth, value)}
+                            placeholder="Year"
+                            className="text-sm"
+                        />
+                    </div>
+                )}
+            </div>
+
+            <Input
+                label="Credential ID (Optional)"
+                value={draft.credentialId || ""}
+                onChange={(e) => setDraft((prev) => ({ ...prev, credentialId: e.target.value }))}
+                placeholder="e.g., ABC123XYZ"
+                className="text-sm"
+            />
+
+            <Input
+                label="Credential URL (Optional)"
+                value={draft.url || ""}
+                onChange={(e) => setDraft((prev) => ({ ...prev, url: e.target.value }))}
+                placeholder="https://..."
+                type="url"
+                className="text-sm"
+                error={draft.url && !isValidUrl(draft.url) ? "Please enter a valid URL" : undefined}
+            />
+        </SectionNewEntryComposer>
     );
 };
 
@@ -378,6 +539,7 @@ export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ clas
     const { resume, dispatch } = useResumeContext();
     const { updateResume } = useResumeBackend();
     const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+    const [isAdding, setIsAdding] = useState(false);
 
     const certificationsSection = (resume.sections || []).find((section) => section.type === "certifications");
     const certifications = certificationsSection?.content ? (certificationsSection.content as { certifications: Certification[] }).certifications : [];
@@ -442,20 +604,24 @@ export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ clas
         });
     };
 
-    const addCertification = () => {
-        const newCertification: Certification = {
-            id: generateId(),
-            name: "",
-            issuer: "",
-            issueDate: "",
-            expiryDate: "",
-            credentialId: "",
-            url: "",
-        };
+    const handleStartAddCertification = () => {
+        setEditingEntryId(null);
+        setIsAdding(true);
+    };
+
+    const handleConfirmAddCertification = (newCertification: Certification) => {
         const updated = [...certifications, newCertification];
-        debouncedUpdate(updated);
+        if (certificationsSection) {
+            dispatch({
+                type: "UPDATE_SECTION",
+                payload: {
+                    id: certificationsSection.id,
+                    updates: { content: { certifications: updated } },
+                },
+            });
+        }
         saveToBackend(updated);
-        setEditingEntryId(newCertification.id);
+        setIsAdding(false);
     };
 
     const updateCertification = (id: string, updates: Partial<Certification>) => {
@@ -518,46 +684,70 @@ export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ clas
         }
     };
 
+    const reorderCertifications = (oldIndex: number, newIndex: number) => {
+        const updated = arrayMove(certifications, oldIndex, newIndex);
+        debouncedUpdate(updated);
+        saveToBackend(updated);
+    };
+
     if (!certificationsSection) return null;
 
     return (
         <div className={className}>
             <div className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                     <p className="text-[13px] font-medium text-ink-muted">
                         {certifications.length} {certifications.length === 1 ? "entry" : "entries"}
                     </p>
-                    <Button variant="primary" size="sm" onClick={addCertification}>
-                        <svg className="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                        </svg>
+                    <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={handleStartAddCertification}
+                        disabled={isAdding}
+                    >
+                        <Plus className="w-3.5 h-3.5 mr-1.5" />
                         Add certification
                     </Button>
                 </div>
 
-                {/* Certification Entries */}
-                {certifications.length === 0 ? (
-                    <div className="text-center py-8 px-4 bg-canvas border border-dashed border-border-ui-strong rounded-card space-y-3">
-                        <div className="w-10 h-10 rounded-control bg-accent-soft text-accent flex items-center justify-center mx-auto">
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
-                            </svg>
-                        </div>
-                        <div>
-                            <h4 className="text-[14px] font-semibold text-ink">No certifications added</h4>
-                            <p className="text-[12px] text-ink-muted mt-1">
-                                Add your professional certifications to stand out.
-                            </p>
-                        </div>
-                        <Button variant="primary" size="sm" onClick={addCertification}>
-                            Add your first certification
-                        </Button>
-                    </div>
-                ) : (
-                    certifications.map((cert) => (
-                        <CertificationEntry key={cert.id} certification={cert} isEditing={editingEntryId === cert.id} onUpdate={updateCertification} onDelete={deleteCertification} onDuplicate={duplicateCertification} onToggleEdit={toggleEditEntry} onMoveUp={moveCertificationUp} onMoveDown={moveCertificationDown} />
-                    ))
+                {isAdding && (
+                    <NewCertificationComposer
+                        onCancel={() => setIsAdding(false)}
+                        onSubmit={handleConfirmAddCertification}
+                    />
                 )}
+
+                {/* Certification Entries */}
+                {certifications.length === 0 && !isAdding ? (
+                    <SectionEmptyState
+                        icon={<Award className="w-5 h-5" />}
+                        title="No certifications added"
+                        description="Add your professional certifications to stand out."
+                        actionLabel="Add your first certification"
+                        onAction={handleStartAddCertification}
+                    />
+                ) : certifications.length > 0 ? (
+                    <SortableEntryList
+                        itemIds={certifications.map((c) => c.id)}
+                        onReorder={reorderCertifications}
+                    >
+                        {certifications.map((cert, idx) => (
+                            <CertificationEntry
+                                key={cert.id}
+                                certification={cert}
+                                index={idx}
+                                total={certifications.length}
+                                isEditing={editingEntryId === cert.id}
+                                onUpdate={updateCertification}
+                                onDelete={deleteCertification}
+                                onDuplicate={duplicateCertification}
+                                onToggleEdit={toggleEditEntry}
+                                onMoveUp={moveCertificationUp}
+                                onMoveDown={moveCertificationDown}
+                            />
+                        ))}
+                    </SortableEntryList>
+                ) : null}
             </div>
         </div>
     );

@@ -91,18 +91,38 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
     try {
       setIsExporting(true);
 
-      // 1. Capture clean HTML content (strip live editor highlight & direct-edit attributes)
+      // 1. Capture clean HTML content (strip live editor highlight, canvas chrome & direct-edit attributes)
       const exportClone = componentRef.current.cloneNode(true) as HTMLElement;
+      exportClone
+        .querySelectorAll('[data-canvas-ui]')
+        .forEach((node) => {
+          node.remove();
+        });
       exportClone
         .querySelectorAll('.preview-section-active, .preview-section-pulse')
         .forEach((node) => {
           node.classList.remove('preview-section-active', 'preview-section-pulse');
         });
       exportClone
+        .querySelectorAll(
+          '.canvas-section-frame, .canvas-item-frame, .canvas-header-frame, .canvas-bullet-row, .canvas-removable-block, .is-canvas-selected'
+        )
+        .forEach((node) => {
+          node.classList.remove(
+            'canvas-section-frame',
+            'canvas-item-frame',
+            'canvas-header-frame',
+            'canvas-bullet-row',
+            'canvas-removable-block',
+            'is-canvas-selected'
+          );
+        });
+      exportClone
         .querySelectorAll('[contenteditable], .canvas-editable')
         .forEach((node) => {
           node.removeAttribute('contenteditable');
           node.removeAttribute('data-placeholder');
+          node.removeAttribute('data-canvas-editable');
           node.removeAttribute('spellcheck');
           node.classList.remove('canvas-editable');
         });

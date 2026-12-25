@@ -1,102 +1,27 @@
-import React, { FC, useState, useCallback, useRef, useEffect } from "react";
+import React, { useState, useCallback, useRef, useEffect } from "react";
+import { arrayMove } from "@dnd-kit/sortable";
+import { Plus, ListPlus } from "lucide-react";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
+import { AdditionalInfoItem } from "../../types/resume.types";
 import { frontendResumeToBackendContent } from "../../utils/resumeConverter";
 import { Button, Input, Modal, Textarea } from "../UI";
-import {
-  DndContext,
-  closestCenter,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-  useSortable,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-
-// Sortable Item Component
-const SortableItem: FC<{ item: any; onUpdate: any; onDelete: any }> = ({ item, onUpdate, onDelete }) => {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-  } = useSortable({ id: item.id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className="bg-surface p-4 rounded-card border border-border-ui"
-    >
-      <div className="flex justify-between items-start gap-2">
-        <div
-          {...attributes}
-          {...listeners}
-          className="mt-2 cursor-move text-ink-subtle hover:text-ink transition-colors"
-          title="Drag to reorder"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
-          </svg>
-        </div>
-        <div className="flex-1 space-y-3 min-w-0">
-          <Input
-            label="Category / Title"
-            value={item.title}
-            onChange={(e) => onUpdate(item.id, "title", e.target.value)}
-            placeholder="e.g. Languages, Volunteering"
-          />
-          <Textarea
-            label="Details (one per line)"
-            value={Array.isArray(item.content) ? item.content.join("\n") : item.content}
-            onChange={(e) => onUpdate(item.id, "content", e.target.value)}
-            rows={4}
-            placeholder={"e.g. English (Native)\nSpanish (Conversational)"}
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => onDelete(item.id)}
-          className="text-danger hover:bg-danger-soft p-1.5 rounded-control transition-colors flex-shrink-0"
-          title="Delete item"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-          </svg>
-        </button>
-      </div>
-    </div>
-  );
-};
+import { SectionEntryCard } from "./SectionEntryCard";
+import { SectionEmptyState } from "./SectionEmptyState";
+import { SortableEntryList } from "./SortableEntryList";
+import { SectionNewEntryComposer } from "./SectionNewEntryComposer";
 
 export const AdditionalInfoEditor: React.FC = () => {
   const { resume, dispatch } = useResumeContext();
   const { currentResume, updateResume } = useResumeBackend();
 
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftDetails, setDraftDetails] = useState("");
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSaveRef = useRef<(() => void) | null>(null);
-
-  const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
-  );
 
   const section = resume.sections.find((s) => s.type === "additional-info");
 
@@ -110,30 +35,25 @@ export const AdditionalInfoEditor: React.FC = () => {
     };
   }, []);
 
-  /**
-   * Save to backend helper
-   */
-  const saveToBackend = useCallback(async (updatedItems: any[]) => {
-    if (!currentResume) return;
+  const saveToBackend = useCallback(
+    async (updatedItems: AdditionalInfoItem[]) => {
+      if (!currentResume) return;
+      try {
+        const content = frontendResumeToBackendContent(resume);
+        content.additionalInfo = updatedItems;
+        await updateResume({ content });
+      } catch (err) {
+        console.error("Autosave failed:", err);
+      }
+    },
+    [currentResume, resume, updateResume]
+  );
 
-    try {
-      const content = frontendResumeToBackendContent(resume);
-      content.additionalInfo = updatedItems;
-      await updateResume({ content });
-    } catch (err) {
-      console.error("Autosave failed:", err);
-    }
-  }, [currentResume, resume, updateResume]);
-
-  /**
-   * Debounced save function
-   */
   const debouncedSave = useCallback(
-    (updatedItems: any[]) => {
+    (updatedItems: AdditionalInfoItem[]) => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
-
       const commit = () => {
         pendingSaveRef.current = null;
         debounceTimerRef.current = null;
@@ -147,17 +67,9 @@ export const AdditionalInfoEditor: React.FC = () => {
 
   if (!section) return null;
 
-  const items = (section.content as any).additionalInfo || [];
+  const items: AdditionalInfoItem[] = (section.content as any).additionalInfo || [];
 
-  const handleAddItem = () => {
-    const newItem = {
-      id: Math.random().toString(36).substr(2, 9),
-      title: "",
-      content: [],
-    };
-
-    const updatedItems = [...items, newItem];
-
+  const commitItems = (updatedItems: AdditionalInfoItem[], immediate = false) => {
     dispatch({
       type: "UPDATE_SECTION",
       payload: {
@@ -169,128 +81,222 @@ export const AdditionalInfoEditor: React.FC = () => {
         },
       },
     });
-
-    debouncedSave(updatedItems);
+    if (immediate) {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+        pendingSaveRef.current = null;
+      }
+      saveToBackend(updatedItems);
+    } else {
+      debouncedSave(updatedItems);
+    }
   };
 
-  const handleUpdateItem = (id: string, field: "title" | "content", value: any) => {
-    const updatedItems = items.map((item: any) => {
+  const handleStartAddItem = () => {
+    setEditingItemId(null);
+    setDraftTitle("");
+    setDraftDetails("");
+    setIsAdding(true);
+  };
+
+  const handleCancelAddItem = () => {
+    setIsAdding(false);
+    setDraftTitle("");
+    setDraftDetails("");
+  };
+
+  const handleConfirmAddItem = () => {
+    const newItem: AdditionalInfoItem = {
+      id: Math.random().toString(36).slice(2, 11),
+      title: draftTitle.trim(),
+      content: draftDetails ? draftDetails.split("\n") : [],
+    };
+    commitItems([...items, newItem], true);
+    setIsAdding(false);
+    setDraftTitle("");
+    setDraftDetails("");
+  };
+
+  const handleUpdateItem = (id: string, field: "title" | "content", value: string) => {
+    const updatedItems = items.map((item) => {
       if (item.id === id) {
         if (field === "content") {
-           return { ...item, content: typeof value === 'string' ? value.split('\n') : value };
+          return { ...item, content: value.split("\n") };
         }
         return { ...item, [field]: value };
       }
       return item;
     });
-
-    dispatch({
-      type: "UPDATE_SECTION",
-      payload: {
-        id: section.id,
-        updates: {
-          content: {
-            additionalInfo: updatedItems,
-          },
-        },
-      },
-    });
-
-    debouncedSave(updatedItems);
+    commitItems(updatedItems);
   };
 
-  const handleDeleteItem = (id: string) => {
-    setItemToDelete(id);
+  const handleDuplicateItem = (id: string) => {
+    const idx = items.findIndex((item) => item.id === id);
+    if (idx === -1) return;
+    const source = items[idx];
+    const clone: AdditionalInfoItem = {
+      ...source,
+      id: Math.random().toString(36).slice(2, 11),
+      title: source.title ? `${source.title} (Copy)` : "",
+      content: [...(Array.isArray(source.content) ? source.content : [])],
+    };
+    const updated = [...items];
+    updated.splice(idx + 1, 0, clone);
+    commitItems(updated, true);
+    setEditingItemId(clone.id);
+  };
+
+  const handleMoveUp = (id: string) => {
+    const idx = items.findIndex((item) => item.id === id);
+    if (idx <= 0) return;
+    commitItems(arrayMove(items, idx, idx - 1), true);
+  };
+
+  const handleMoveDown = (id: string) => {
+    const idx = items.findIndex((item) => item.id === id);
+    if (idx === -1 || idx >= items.length - 1) return;
+    commitItems(arrayMove(items, idx, idx + 1), true);
+  };
+
+  const handleReorder = (oldIndex: number, newIndex: number) => {
+    commitItems(arrayMove(items, oldIndex, newIndex), true);
   };
 
   const confirmDeleteItem = () => {
     if (!itemToDelete) return;
-    const updatedItems = items.filter((item: any) => item.id !== itemToDelete);
-    dispatch({
-      type: "UPDATE_SECTION",
-      payload: {
-        id: section.id,
-        updates: {
-          content: {
-            additionalInfo: updatedItems,
-          },
-        },
-      },
-    });
-    setItemToDelete(null);
-    debouncedSave(updatedItems);
-  };
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-
-    if (over && active.id !== over.id) {
-      const oldIndex = items.findIndex((item: any) => item.id === active.id);
-      const newIndex = items.findIndex((item: any) => item.id === over.id);
-
-      const newItems = arrayMove(items, oldIndex, newIndex);
-
-      dispatch({
-        type: "UPDATE_SECTION",
-        payload: {
-          id: section.id,
-          updates: {
-            content: {
-              additionalInfo: newItems,
-            },
-          },
-        },
-      });
-
-      debouncedSave(newItems);
+    const updatedItems = items.filter((item) => item.id !== itemToDelete);
+    commitItems(updatedItems, true);
+    if (editingItemId === itemToDelete) {
+      setEditingItemId(null);
     }
+    setItemToDelete(null);
   };
 
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center gap-3">
-        <div>
-          <p className="text-[13px] font-medium text-ink-muted">
-            Languages, interests, or volunteer work
-          </p>
-        </div>
-        <Button variant="primary" onClick={handleAddItem} size="sm">
+        <p className="text-[13px] font-medium text-ink-muted">
+          {items.length > 0
+            ? `${items.length} ${items.length === 1 ? "item" : "items"}`
+            : "Languages, interests, or volunteer work"}
+        </p>
+        <Button
+          variant="primary"
+          onClick={handleStartAddItem}
+          size="sm"
+          disabled={isAdding}
+        >
+          <Plus className="w-3.5 h-3.5 mr-1.5" />
           Add item
         </Button>
       </div>
 
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={handleDragEnd}
-      >
-        <SortableContext
-          items={items.map((item: any) => item.id)}
-          strategy={verticalListSortingStrategy}
+      {isAdding && (
+        <SectionNewEntryComposer
+          icon={<ListPlus className="w-4 h-4" />}
+          title="New item"
+          submitLabel="Add item"
+          submitDisabled={!draftTitle.trim() && !draftDetails.trim()}
+          onCancel={handleCancelAddItem}
+          onSubmit={handleConfirmAddItem}
         >
-          <div className="space-y-4">
-            {items.map((item: any) => (
-              <SortableItem
-                key={item.id}
-                item={item}
-                onUpdate={handleUpdateItem}
-                onDelete={handleDeleteItem}
-              />
-            ))}
+          <div className="space-y-3">
+            <Input
+              label="Category / Title"
+              value={draftTitle}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              placeholder="e.g. Languages, Volunteering"
+            />
+            <Textarea
+              label="Details (one per line)"
+              value={draftDetails}
+              onChange={(e) => setDraftDetails(e.target.value)}
+              rows={4}
+              placeholder={"e.g. English (Native)\nSpanish (Conversational)"}
+            />
           </div>
-        </SortableContext>
-      </DndContext>
-
-      {items.length === 0 && (
-        <div className="text-center py-8 px-4 bg-canvas rounded-card border border-dashed border-border-ui-strong space-y-3">
-          <p className="text-[14px] font-medium text-ink-muted">
-            No additional information added yet.
-          </p>
-          <Button onClick={handleAddItem} variant="primary" size="sm">
-            Add your first item
-          </Button>
-        </div>
+        </SectionNewEntryComposer>
       )}
+
+      {items.length === 0 && !isAdding ? (
+        <SectionEmptyState
+          icon={<ListPlus className="w-5 h-5" />}
+          title="No additional information added"
+          description="Add languages, volunteer work, awards, or other details relevant to your role."
+          actionLabel="Add your first item"
+          onAction={handleStartAddItem}
+        />
+      ) : items.length > 0 ? (
+        <SortableEntryList
+          itemIds={items.map((item) => item.id)}
+          onReorder={handleReorder}
+        >
+          {items.map((item, idx) => {
+            const lines = (Array.isArray(item.content) ? item.content : [item.content])
+              .map((l) => String(l || "").trim())
+              .filter(Boolean);
+            const subtitle =
+              lines.length > 0
+                ? `${lines.length} ${lines.length === 1 ? "detail" : "details"}`
+                : undefined;
+
+            return (
+              <SectionEntryCard
+                key={item.id}
+                sortableId={item.id}
+                icon={<ListPlus className="w-4 h-4" />}
+                title={item.title || "New item"}
+                subtitle={subtitle}
+                isEditing={editingItemId === item.id}
+                index={idx}
+                total={items.length}
+                onToggleEdit={() =>
+                  setEditingItemId((prev) => (prev === item.id ? null : item.id))
+                }
+                onMoveUp={() => handleMoveUp(item.id)}
+                onMoveDown={() => handleMoveDown(item.id)}
+                onDuplicate={() => handleDuplicateItem(item.id)}
+                onDeleteRequest={() => setItemToDelete(item.id)}
+                editContent={
+                  <div className="space-y-3">
+                    <Input
+                      label="Category / Title"
+                      value={item.title}
+                      onChange={(e) => handleUpdateItem(item.id, "title", e.target.value)}
+                      placeholder="e.g. Languages, Volunteering"
+                    />
+                    <Textarea
+                      label="Details (one per line)"
+                      value={Array.isArray(item.content) ? item.content.join("\n") : item.content}
+                      onChange={(e) => handleUpdateItem(item.id, "content", e.target.value)}
+                      rows={4}
+                      placeholder={"e.g. English (Native)\nSpanish (Conversational)"}
+                    />
+                  </div>
+                }
+                summaryContent={
+                  lines.length > 0 ? (
+                    <ul className="space-y-1">
+                      {lines.slice(0, 3).map((line, lineIdx) => (
+                        <li key={lineIdx} className="text-xs text-ink-muted flex items-start">
+                          <span className="text-accent mr-1.5 flex-shrink-0">•</span>
+                          <span className="leading-relaxed">{line}</span>
+                        </li>
+                      ))}
+                      {lines.length > 3 && (
+                        <li className="text-xs text-ink-muted italic ml-3">
+                          +{lines.length - 3} more
+                        </li>
+                      )}
+                    </ul>
+                  ) : undefined
+                }
+              />
+            );
+          })}
+        </SortableEntryList>
+      ) : null}
 
       <Modal
         isOpen={!!itemToDelete}
