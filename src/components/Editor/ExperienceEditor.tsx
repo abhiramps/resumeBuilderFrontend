@@ -1,30 +1,27 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
-import { Button, Input, Textarea } from "../UI";
+import { arrayMove } from "@dnd-kit/sortable";
+import { Briefcase, Plus } from "lucide-react";
+import { Button, Input, Modal, Textarea } from "../UI";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { WorkExperience } from "../../types/resume.types";
 import { frontendResumeToBackendContent as mapResumeToContent } from "../../utils/resumeConverter";
-import {
-  Plus,
-  ArrowRight,
-  MoreHorizontal,
-  Copy,
-  Trash2,
-  ArrowUp,
-  ArrowDown,
-  Briefcase,
-} from "lucide-react";
+import { SectionEntryCard } from "./SectionEntryCard";
+import { SectionEmptyState } from "./SectionEmptyState";
+import { SortableEntryList } from "./SortableEntryList";
 
 export interface ExperienceEditorProps {
   className?: string;
-  /** Controlled active entry index so switching tabs preserves current position */
+  /** Optional controlled active entry index for tab-switch state preservation */
   activeIndex?: number;
   onActiveIndexChange?: (index: number) => void;
-  /** Optional button to jump back to All sections */
+  /** Legacy compat */
+  onDoneSinglePosition?: () => void;
+  /** Legacy compat */
   onBackToSections?: () => void;
-  /** Optional button to advance to the next section in outline order */
+  /** Legacy compat */
   onNextSection?: () => void;
-  /** Optional next section title for tooltip */
+  /** Legacy compat */
   nextSectionTitle?: string;
 }
 
@@ -42,6 +39,15 @@ const formatDisplayDate = (dateStr?: string): string => {
     }
   }
   return dateStr;
+};
+
+const formatDateRange = (exp: WorkExperience): string => {
+  const start = formatDisplayDate(exp.startDate);
+  const end = exp.current ? "Present" : formatDisplayDate(exp.endDate);
+  if (start && end) return `${start} – ${end}`;
+  if (start) return start;
+  if (end) return end;
+  return "";
 };
 
 const achievementsToMultiline = (achievements?: string[]): string => {
@@ -63,13 +69,230 @@ const multilineToAchievements = (text: string): string[] => {
     .filter((line) => line.length > 0);
 };
 
+interface ExperienceEntryProps {
+  experience: WorkExperience;
+  index: number;
+  total: number;
+  isEditing: boolean;
+  onUpdate: (id: string, updates: Partial<WorkExperience>) => void;
+  onDelete: (id: string) => void;
+  onDuplicate: (id: string) => void;
+  onToggleEdit: (id: string) => void;
+  onMoveUp: (id: string) => void;
+  onMoveDown: (id: string) => void;
+}
+
+const ExperienceEntry: React.FC<ExperienceEntryProps> = ({
+  experience,
+  index,
+  total,
+  isEditing,
+  onUpdate,
+  onDelete,
+  onDuplicate,
+  onToggleEdit,
+  onMoveUp,
+  onMoveDown,
+}) => {
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [achievementsDraft, setAchievementsDraft] = useState<string>(() =>
+    achievementsToMultiline(experience.achievements)
+  );
+  const isAchievementsFocusedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isAchievementsFocusedRef.current) {
+      const externalText = achievementsToMultiline(experience.achievements);
+      if (
+        JSON.stringify(multilineToAchievements(achievementsDraft)) !==
+        JSON.stringify(experience.achievements || [])
+      ) {
+        setAchievementsDraft(externalText);
+      }
+    }
+  }, [experience.id, experience.achievements]);
+
+  const dateRange = formatDateRange(experience);
+  const subtitleParts = [experience.company, dateRange].filter(Boolean);
+  const subtitle = subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined;
+  const achievements = (experience.achievements || []).filter((a) => a.trim().length > 0);
+
+  const hasSummary = Boolean(
+    experience.location || experience.description || achievements.length > 0
+  );
+
+  return (
+    <SectionEntryCard
+      sortableId={experience.id}
+      icon={<Briefcase className="w-4 h-4" />}
+      title={experience.jobTitle || "New position"}
+      subtitle={subtitle}
+      isEditing={isEditing}
+      index={index}
+      total={total}
+      onToggleEdit={() => onToggleEdit(experience.id)}
+      onMoveUp={() => onMoveUp(experience.id)}
+      onMoveDown={() => onMoveDown(experience.id)}
+      onDuplicate={() => onDuplicate(experience.id)}
+      onDeleteRequest={() => setShowDeleteConfirm(true)}
+      modal={
+        <Modal
+          isOpen={showDeleteConfirm}
+          onClose={() => setShowDeleteConfirm(false)}
+          title="Delete position"
+          size="sm"
+        >
+          <p className="text-[14px] text-ink-muted mb-5">
+            Are you sure you want to delete this work experience entry? This action cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2.5">
+            <Button variant="secondary" onClick={() => setShowDeleteConfirm(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                onDelete(experience.id);
+                setShowDeleteConfirm(false);
+              }}
+            >
+              Delete
+            </Button>
+          </div>
+        </Modal>
+      }
+      editContent={
+        <div className="space-y-4">
+          <Input
+            label="Job title"
+            value={experience.jobTitle || ""}
+            onChange={(e) => onUpdate(experience.id, { jobTitle: e.target.value })}
+            placeholder="Backend Engineer"
+          />
+
+          <Input
+            label="Company"
+            value={experience.company || ""}
+            onChange={(e) => onUpdate(experience.id, { company: e.target.value })}
+            placeholder="Orbit Labs"
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Start date"
+              value={formatDisplayDate(experience.startDate)}
+              onChange={(e) => onUpdate(experience.id, { startDate: e.target.value })}
+              placeholder="Jan 2023"
+            />
+            <Input
+              label="End date"
+              value={
+                experience.current
+                  ? "Present"
+                  : formatDisplayDate(experience.endDate)
+              }
+              onChange={(e) => {
+                const val = e.target.value;
+                const isPresent = val.trim().toLowerCase() === "present";
+                onUpdate(experience.id, {
+                  endDate: isPresent ? "" : val,
+                  current: isPresent,
+                });
+              }}
+              placeholder="Present"
+            />
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-[13px] text-ink-muted cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={Boolean(experience.current)}
+              onChange={(e) =>
+                onUpdate(experience.id, {
+                  current: e.target.checked,
+                  endDate: e.target.checked ? "" : experience.endDate,
+                })
+              }
+              className="w-4 h-4 rounded border-border-ui-strong text-accent focus:ring-accent"
+            />
+            <span>Currently work here</span>
+          </label>
+
+          <Textarea
+            label="Achievements"
+            value={achievementsDraft}
+            onFocus={() => {
+              isAchievementsFocusedRef.current = true;
+            }}
+            onBlur={() => {
+              isAchievementsFocusedRef.current = false;
+            }}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setAchievementsDraft(nextVal);
+              onUpdate(experience.id, {
+                achievements: multilineToAchievements(nextVal),
+              });
+            }}
+            rows={5}
+            placeholder={
+              "• Cut order lookup time by 32% with indexed PostgreSQL queries.\n• Built a queue to retry failed deliveries across six regions."
+            }
+            helperText="Tip · Include a result and how you achieved it."
+          />
+
+          <Textarea
+            label="Role summary (optional)"
+            value={experience.description || ""}
+            onChange={(e) => onUpdate(experience.id, { description: e.target.value })}
+            rows={2}
+            placeholder="Brief context about the team, scope, or product (optional)"
+          />
+
+          <Input
+            label="Location (optional)"
+            value={experience.location || ""}
+            onChange={(e) => onUpdate(experience.id, { location: e.target.value })}
+            placeholder="Kochi, India"
+          />
+        </div>
+      }
+      summaryContent={
+        hasSummary ? (
+          <>
+            {experience.location && (
+              <p className="text-[12px] text-ink-muted">{experience.location}</p>
+            )}
+            {experience.description && (
+              <p className="text-[13px] text-ink-muted leading-relaxed">
+                {experience.description}
+              </p>
+            )}
+            {achievements.length > 0 && (
+              <ul className="space-y-1">
+                {achievements.slice(0, 3).map((item, idx) => (
+                  <li key={idx} className="text-xs text-ink-muted flex items-start">
+                    <span className="text-accent mr-1.5 flex-shrink-0">•</span>
+                    <span className="leading-relaxed">{item}</span>
+                  </li>
+                ))}
+                {achievements.length > 3 && (
+                  <li className="text-xs text-ink-muted italic ml-3">
+                    +{achievements.length - 3} more achievements
+                  </li>
+                )}
+              </ul>
+            )}
+          </>
+        ) : undefined
+      }
+    />
+  );
+};
+
 export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
   className = "",
-  activeIndex: controlledIndex,
   onActiveIndexChange,
-  onBackToSections,
-  onNextSection,
-  nextSectionTitle,
 }) => {
   const { resume, dispatch } = useResumeContext();
   const { updateResume } = useResumeBackend();
@@ -82,62 +305,7 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
     ? (experienceSection.content as { experiences: WorkExperience[] }).experiences || []
     : [];
 
-  const [internalIndex, setInternalIndex] = useState(0);
-  const rawIndex = controlledIndex !== undefined ? controlledIndex : internalIndex;
-  const safeIndex =
-    experiences.length > 0 ? Math.min(Math.max(0, rawIndex), experiences.length - 1) : 0;
-
-  const setActiveIndex = useCallback(
-    (next: number) => {
-      if (onActiveIndexChange) {
-        onActiveIndexChange(next);
-      } else {
-        setInternalIndex(next);
-      }
-    },
-    [onActiveIndexChange]
-  );
-
-  const activeEntry = experiences[safeIndex] || null;
-
-  // Local text state for achievements textarea so typing newlines/bullets feels fluid
-  const [achievementsDraft, setAchievementsDraft] = useState<string>(() =>
-    achievementsToMultiline(activeEntry?.achievements)
-  );
-  const [showEntryMenu, setShowEntryMenu] = useState(false);
-  const lastEntryIdRef = useRef<string | null>(activeEntry?.id ?? null);
-  const isAchievementsFocusedRef = useRef(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const currentId = activeEntry?.id ?? null;
-    if (currentId !== lastEntryIdRef.current) {
-      lastEntryIdRef.current = currentId;
-      setAchievementsDraft(achievementsToMultiline(activeEntry?.achievements));
-      return;
-    }
-    if (!isAchievementsFocusedRef.current) {
-      const externalText = achievementsToMultiline(activeEntry?.achievements);
-      if (
-        JSON.stringify(multilineToAchievements(achievementsDraft)) !==
-        JSON.stringify(activeEntry?.achievements || [])
-      ) {
-        setAchievementsDraft(externalText);
-      }
-    }
-  }, [activeEntry?.id, activeEntry?.achievements]);
-
-  // Close entry action menu on outside click
-  useEffect(() => {
-    if (!showEntryMenu) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setShowEntryMenu(false);
-      }
-    };
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [showEntryMenu]);
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
 
   const backendSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingBackendCommitRef = useRef<(() => void) | null>(null);
@@ -157,7 +325,6 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
     (updatedExperiences: WorkExperience[], immediate = false) => {
       if (!experienceSection) return;
 
-      // Always commit local context immediately so controlled inputs never lag or drop keystrokes
       dispatch({
         type: "UPDATE_SECTION",
         payload: {
@@ -195,10 +362,9 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
     [dispatch, experienceSection, resume, updateResume]
   );
 
-  const updateActiveEntry = (updates: Partial<WorkExperience>) => {
-    if (!activeEntry) return;
+  const handleUpdateEntry = (id: string, updates: Partial<WorkExperience>) => {
     const updated = experiences.map((exp) =>
-      exp.id === activeEntry.id ? { ...exp, ...updates } : exp
+      exp.id === id ? { ...exp, ...updates } : exp
     );
     persistExperiences(updated);
   };
@@ -217,336 +383,109 @@ export const ExperienceEditor: React.FC<ExperienceEditorProps> = ({
     };
     const updated = [...experiences, newExp];
     persistExperiences(updated, true);
-    setActiveIndex(updated.length - 1);
-    setAchievementsDraft("");
+    setEditingEntryId(newExp.id);
+    onActiveIndexChange?.(updated.length - 1);
   };
 
-  const handleDuplicateActive = () => {
-    if (!activeEntry) return;
-    setShowEntryMenu(false);
+  const handleDuplicateEntry = (id: string) => {
+    const idx = experiences.findIndex((exp) => exp.id === id);
+    if (idx === -1) return;
+    const source = experiences[idx];
     const clone: WorkExperience = {
-      ...activeEntry,
+      ...source,
       id: Math.random().toString(36).slice(2, 11),
-      jobTitle: activeEntry.jobTitle ? `${activeEntry.jobTitle} (Copy)` : "",
+      jobTitle: source.jobTitle ? `${source.jobTitle} (Copy)` : "",
     };
     const updated = [...experiences];
-    updated.splice(safeIndex + 1, 0, clone);
+    updated.splice(idx + 1, 0, clone);
     persistExperiences(updated, true);
-    setActiveIndex(safeIndex + 1);
+    setEditingEntryId(clone.id);
+    onActiveIndexChange?.(idx + 1);
   };
 
-  const handleDeleteActive = () => {
-    if (!activeEntry) return;
-    setShowEntryMenu(false);
-    const updated = experiences.filter((exp) => exp.id !== activeEntry.id);
+  const handleDeleteEntry = (id: string) => {
+    const updated = experiences.filter((exp) => exp.id !== id);
     persistExperiences(updated, true);
-    setActiveIndex(Math.max(0, Math.min(safeIndex, updated.length - 1)));
-  };
-
-  const handleMoveActive = (direction: "up" | "down") => {
-    if (!activeEntry) return;
-    setShowEntryMenu(false);
-    const targetIdx = direction === "up" ? safeIndex - 1 : safeIndex + 1;
-    if (targetIdx < 0 || targetIdx >= experiences.length) return;
-    const updated = [...experiences];
-    [updated[safeIndex], updated[targetIdx]] = [updated[targetIdx], updated[safeIndex]];
-    persistExperiences(updated, true);
-    setActiveIndex(targetIdx);
-  };
-
-  const handleNextPosition = () => {
-    if (experiences.length <= 1) {
-      if (onBackToSections) onBackToSections();
-      return;
+    if (editingEntryId === id) {
+      setEditingEntryId(null);
     }
-    setActiveIndex((safeIndex + 1) % experiences.length);
   };
 
-  if (experiences.length === 0) {
-    return (
-      <div
-        data-tutorial="work-experience"
-        className={`space-y-5 ${className}`}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[24px] font-bold tracking-tight text-ink">Experience</h2>
-          {onBackToSections && (
-            <Button variant="soft" size="sm" onClick={onBackToSections}>
-              All sections
-            </Button>
-          )}
-        </div>
+  const handleToggleEdit = (id: string) => {
+    const nextId = editingEntryId === id ? null : id;
+    if (editingEntryId === id && pendingBackendCommitRef.current) {
+      if (backendSaveTimerRef.current) clearTimeout(backendSaveTimerRef.current);
+      pendingBackendCommitRef.current();
+    }
+    setEditingEntryId(nextId);
+    if (nextId) {
+      const idx = experiences.findIndex((exp) => exp.id === nextId);
+      if (idx >= 0) onActiveIndexChange?.(idx);
+    }
+  };
 
-        <div className="rounded-card bg-canvas border border-border-ui p-6 text-center space-y-3">
-          <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center mx-auto">
-            <Briefcase className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[15px] font-semibold text-ink">No positions added yet</p>
-            <p className="text-[13px] text-ink-muted mt-1">
-              Add your most recent role first, along with measurable achievements.
-            </p>
-          </div>
-          <Button variant="primary" onClick={handleAddPosition}>
-            <Plus className="w-4 h-4 mr-1.5" />
-            Add position
-          </Button>
-        </div>
+  const handleMoveUp = (id: string) => {
+    const idx = experiences.findIndex((exp) => exp.id === id);
+    if (idx <= 0) return;
+    const updated = arrayMove(experiences, idx, idx - 1);
+    persistExperiences(updated, true);
+  };
 
-        {(onBackToSections || onNextSection) && (
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border-ui">
-            {onBackToSections && (
-              <Button variant="secondary" fullWidth onClick={onBackToSections}>
-                Back to sections
-              </Button>
-            )}
-            <Button
-              variant="primary"
-              fullWidth
-              onClick={onNextSection}
-              disabled={!onNextSection}
-              title={nextSectionTitle ? `Next: ${nextSectionTitle}` : "Last section"}
-            >
-              <span>Next section</span>
-              <ArrowRight className="w-4 h-4 ml-1.5" />
-            </Button>
-          </div>
-        )}
-      </div>
-    );
-  }
+  const handleMoveDown = (id: string) => {
+    const idx = experiences.findIndex((exp) => exp.id === id);
+    if (idx === -1 || idx >= experiences.length - 1) return;
+    const updated = arrayMove(experiences, idx, idx + 1);
+    persistExperiences(updated, true);
+  };
+
+  const handleReorder = (oldIndex: number, newIndex: number) => {
+    const updated = arrayMove(experiences, oldIndex, newIndex);
+    persistExperiences(updated, true);
+  };
+
+  if (!experienceSection) return null;
 
   return (
-    <div
-      data-tutorial="work-experience"
-      className={`space-y-5 ${className}`}
-    >
-      {/* Header matching Web-Experience & Mobile-Experience */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-[24px] font-bold tracking-tight text-ink">Experience</h2>
-          <p className="text-[14px] text-ink-muted mt-0.5 truncate">
-            {activeEntry?.company || activeEntry?.jobTitle || "New position"} ·{" "}
-            {safeIndex + 1} of {experiences.length}{" "}
-            {experiences.length === 1 ? "position" : "positions"}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5 flex-shrink-0">
-          {onBackToSections && (
-            <Button variant="soft" size="sm" onClick={onBackToSections}>
-              All sections
-            </Button>
-          )}
-
-          {/* Entry actions overflow menu */}
-          <div className="relative" ref={menuRef}>
-            <button
-              type="button"
-              onClick={() => setShowEntryMenu((v) => !v)}
-              aria-label="Position options"
-              className="w-10 h-10 rounded-control flex items-center justify-center text-ink-subtle hover:bg-canvas transition-colors"
-            >
-              <MoreHorizontal className="w-4 h-4" />
-            </button>
-
-            {showEntryMenu && (
-              <div className="absolute right-0 mt-1.5 w-44 bg-surface border border-border-ui rounded-card shadow-lg py-1.5 z-30">
-                <button
-                  type="button"
-                  onClick={() => handleMoveActive("up")}
-                  disabled={safeIndex === 0}
-                  className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-40 flex items-center gap-2"
-                >
-                  <ArrowUp className="w-3.5 h-3.5 text-ink-muted" />
-                  <span>Move up</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleMoveActive("down")}
-                  disabled={safeIndex === experiences.length - 1}
-                  className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-40 flex items-center gap-2"
-                >
-                  <ArrowDown className="w-3.5 h-3.5 text-ink-muted" />
-                  <span>Move down</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDuplicateActive}
-                  className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2"
-                >
-                  <Copy className="w-3.5 h-3.5 text-ink-muted" />
-                  <span>Duplicate</span>
-                </button>
-                <div className="my-1 border-t border-border-ui" />
-                <button
-                  type="button"
-                  onClick={handleDeleteActive}
-                  className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger-soft flex items-center gap-2"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Remove position</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Compact position switcher pills when > 1 position */}
-      {experiences.length > 1 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {experiences.map((exp, idx) => (
-            <button
-              key={exp.id}
-              type="button"
-              onClick={() => setActiveIndex(idx)}
-              className={`px-3 min-h-[34px] rounded-control text-[12px] font-semibold whitespace-nowrap transition-colors ${
-                idx === safeIndex
-                  ? "bg-accent-soft text-accent"
-                  : "bg-canvas text-ink-muted hover:text-ink"
-              }`}
-            >
-              {idx + 1}. {exp.company || exp.jobTitle || "Untitled"}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Focused Single-Entry Form */}
-      {activeEntry && (
-        <div className="space-y-4">
-          <Input
-            label="Job title"
-            value={activeEntry.jobTitle || ""}
-            onChange={(e) => updateActiveEntry({ jobTitle: e.target.value })}
-            placeholder="Backend Engineer"
-          />
-
-          <Input
-            label="Company"
-            value={activeEntry.company || ""}
-            onChange={(e) => updateActiveEntry({ company: e.target.value })}
-            placeholder="Orbit Labs"
-          />
-
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Start date"
-              value={formatDisplayDate(activeEntry.startDate)}
-              onChange={(e) => updateActiveEntry({ startDate: e.target.value })}
-              placeholder="Jan 2023"
-            />
-            <Input
-              label="End date"
-              value={
-                activeEntry.current
-                  ? "Present"
-                  : formatDisplayDate(activeEntry.endDate)
-              }
-              onChange={(e) => {
-                const val = e.target.value;
-                const isPresent = val.trim().toLowerCase() === "present";
-                updateActiveEntry({
-                  endDate: isPresent ? "" : val,
-                  current: isPresent,
-                });
-              }}
-              placeholder="Present"
-            />
-          </div>
-
-          <label className="inline-flex items-center gap-2 text-[13px] text-ink-muted cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={Boolean(activeEntry.current)}
-              onChange={(e) =>
-                updateActiveEntry({
-                  current: e.target.checked,
-                  endDate: e.target.checked ? "" : activeEntry.endDate,
-                })
-              }
-              className="w-4 h-4 rounded border-border-ui-strong text-accent focus:ring-accent"
-            />
-            <span>Currently work here</span>
-          </label>
-
-          <Textarea
-            label="Achievements"
-            value={achievementsDraft}
-            onFocus={() => {
-              isAchievementsFocusedRef.current = true;
-            }}
-            onBlur={() => {
-              isAchievementsFocusedRef.current = false;
-            }}
-            onChange={(e) => {
-              const nextVal = e.target.value;
-              setAchievementsDraft(nextVal);
-              updateActiveEntry({
-                achievements: multilineToAchievements(nextVal),
-              });
-            }}
-            rows={5}
-            placeholder={"• Cut order lookup time by 32% with indexed PostgreSQL queries.\n• Built a queue to retry failed deliveries across six regions."}
-            helperText="Tip · Include a result and how you achieved it."
-          />
-
-          <Textarea
-            label="Role summary (optional)"
-            value={activeEntry.description || ""}
-            onChange={(e) => updateActiveEntry({ description: e.target.value })}
-            rows={2}
-            placeholder="Brief context about the team, scope, or product (optional)"
-          />
-
-          <Input
-            label="Location (optional)"
-            value={activeEntry.location || ""}
-            onChange={(e) => updateActiveEntry({ location: e.target.value })}
-            placeholder="Kochi, India"
-          />
-        </div>
-      )}
-
-      {/* Entry Action Bar matching Web-Experience & Mobile-Experience */}
-      <div className="grid grid-cols-2 gap-3 pt-2">
-        <Button variant="secondary" fullWidth onClick={handleAddPosition}>
-          <Plus className="w-4 h-4 mr-1.5" />
+    <div data-tutorial="work-experience" className={`space-y-4 ${className}`}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[13px] font-medium text-ink-muted">
+          {experiences.length} {experiences.length === 1 ? "position" : "positions"}
+        </p>
+        <Button type="button" variant="primary" size="sm" onClick={handleAddPosition}>
+          <Plus className="w-3.5 h-3.5 mr-1.5" />
           Add position
         </Button>
-
-        <Button variant="soft" fullWidth onClick={handleNextPosition}>
-          <span>
-            {experiences.length > 1
-              ? safeIndex < experiences.length - 1
-                ? "Next position"
-                : "First position"
-              : "Done"}
-          </span>
-          <ArrowRight className="w-4 h-4 ml-1.5" />
-        </Button>
       </div>
 
-      {/* Section Navigation: Back to sections + Next section */}
-      {(onBackToSections || onNextSection) && (
-        <div className="grid grid-cols-2 gap-3 pt-4 border-t border-border-ui">
-          {onBackToSections && (
-            <Button variant="secondary" fullWidth onClick={onBackToSections}>
-              Back to sections
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            fullWidth
-            onClick={onNextSection}
-            disabled={!onNextSection}
-            title={nextSectionTitle ? `Next: ${nextSectionTitle}` : "Last section"}
-          >
-            <span>Next section</span>
-            <ArrowRight className="w-4 h-4 ml-1.5" />
-          </Button>
-        </div>
+      {experiences.length === 0 ? (
+        <SectionEmptyState
+          icon={<Briefcase className="w-5 h-5" />}
+          title="No positions added yet"
+          description="Add your most recent role first, along with measurable achievements."
+          actionLabel="Add your first position"
+          onAction={handleAddPosition}
+        />
+      ) : (
+        <SortableEntryList
+          itemIds={experiences.map((exp) => exp.id)}
+          onReorder={handleReorder}
+        >
+          {experiences.map((exp, idx) => (
+            <ExperienceEntry
+              key={exp.id}
+              experience={exp}
+              index={idx}
+              total={experiences.length}
+              isEditing={editingEntryId === exp.id}
+              onUpdate={handleUpdateEntry}
+              onDelete={handleDeleteEntry}
+              onDuplicate={handleDuplicateEntry}
+              onToggleEdit={handleToggleEdit}
+              onMoveUp={handleMoveUp}
+              onMoveDown={handleMoveDown}
+            />
+          ))}
+        </SortableEntryList>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
+import { FileText, Tag, Info } from "lucide-react";
 import { Textarea, Button } from "../UI";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
@@ -341,11 +342,7 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
               variant={showSamples ? "soft" : "secondary"}
               size="sm"
               onClick={() => setShowSamples(!showSamples)}
-              leftIcon={
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              }
+              leftIcon={<FileText className="w-4 h-4" />}
             >
               Sample summaries
             </Button>
@@ -353,11 +350,7 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
               variant={showKeywords ? "soft" : "secondary"}
               size="sm"
               onClick={() => setShowKeywords(!showKeywords)}
-              leftIcon={
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                </svg>
-              }
+              leftIcon={<Tag className="w-4 h-4" />}
             >
               ATS keywords
             </Button>
@@ -365,11 +358,7 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
               variant={showTips ? "soft" : "secondary"}
               size="sm"
               onClick={() => setShowTips(!showTips)}
-              leftIcon={
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              }
+              leftIcon={<Info className="w-4 h-4" />}
             >
               Writing tips
             </Button>
@@ -381,10 +370,8 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
           {/* Writing Tips */}
           {showTips && (
             <div className="bg-canvas border border-border-ui rounded-card p-3.5">
-              <h4 className="text-[12px] font-semibold text-ink mb-2 flex items-center">
-                <svg className="w-3.5 h-3.5 mr-1.5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+              <h4 className="text-[12px] font-semibold text-ink mb-2 flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-accent" />
                 Writing tips
               </h4>
               <ul className="space-y-1.5 text-[12px] text-ink-muted">
@@ -401,10 +388,8 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
           {/* ATS Keywords */}
           {showKeywords && (
             <div className="bg-canvas border border-border-ui rounded-card p-3.5">
-              <h4 className="text-[12px] font-semibold text-ink mb-2 flex items-center">
-                <svg className="w-3.5 h-3.5 mr-1.5 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                </svg>
+              <h4 className="text-[12px] font-semibold text-ink mb-2 flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5 text-success" />
                 ATS keywords
               </h4>
               <div className="space-y-2.5">
@@ -434,10 +419,8 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
           {/* Sample Summaries */}
           {showSamples && (
             <div className="bg-accent-soft/50 border border-accent-border rounded-card p-3.5">
-              <h4 className="text-[12px] font-semibold text-ink mb-2.5 flex items-center">
-                <svg className="w-3.5 h-3.5 mr-1.5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
+              <h4 className="text-[12px] font-semibold text-ink mb-2.5 flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-accent" />
                 Sample summaries
               </h4>
               <div className="space-y-2.5">

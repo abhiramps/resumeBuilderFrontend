@@ -24,6 +24,7 @@ import {
   EyeOff,
   ArrowUp,
   ArrowDown,
+  ArrowLeft,
   ArrowRight,
   Trash2,
   Plus,
@@ -32,6 +33,7 @@ import {
 import { useResumeContext } from '../../contexts/ResumeContext';
 import { useResumeBackend } from '../../contexts/ResumeBackendContext';
 import { frontendResumeToBackendContent } from '../../utils/resumeConverter';
+import { SectionDetailShell } from './SectionDetailShell';
 import { PersonalInfoEditor } from './PersonalInfoEditor';
 import { SummaryEditor } from './SummaryEditor';
 import { ExperienceEditor } from './ExperienceEditor';
@@ -475,49 +477,70 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
     ? orderedOutlineItems.findIndex((item) => item.id === activeSectionId)
     : -1;
 
+  const prevOutlineItem =
+    currentOutlineIndex > 0 ? orderedOutlineItems[currentOutlineIndex - 1] : null;
+
   const nextOutlineItem =
     currentOutlineIndex >= 0 && currentOutlineIndex < orderedOutlineItems.length - 1
       ? orderedOutlineItems[currentOutlineIndex + 1]
       : null;
 
-  const goToNextSection = nextOutlineItem
-    ? () => {
-        setLastHighlightedId(nextOutlineItem.id);
-        onSelectSection(nextOutlineItem.id);
-        if (scrollContainerRef.current) {
-          scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-      }
-    : undefined;
+  const navigateToSection = (sectionId: string | null) => {
+    if (sectionId) {
+      setLastHighlightedId(sectionId);
+    }
+    onSelectSection(sectionId);
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handlePreviousAction = () => {
+    if (prevOutlineItem) {
+      navigateToSection(prevOutlineItem.id);
+    } else {
+      navigateToSection(null);
+    }
+  };
+
+  const handleNextAction = () => {
+    if (nextOutlineItem) {
+      navigateToSection(nextOutlineItem.id);
+    } else {
+      navigateToSection(null);
+    }
+  };
 
   const renderFocusedSection = () => {
+    const stepIndex = currentOutlineIndex >= 0 ? currentOutlineIndex + 1 : 0;
+    const totalSteps = orderedOutlineItems.length;
+
     if (activeSectionId === 'personal-info') {
       return (
-        <PersonalInfoEditor
-          focusField={focusField}
-          onBackToSections={() => onSelectSection(null)}
-          onNextSection={goToNextSection}
-          nextSectionTitle={nextOutlineItem?.title}
-        />
+        <SectionDetailShell
+          title="Personal details"
+          stepIndex={stepIndex}
+          totalSteps={totalSteps}
+          onBackToOutline={() => navigateToSection(null)}
+        >
+          <PersonalInfoEditor focusField={focusField} />
+        </SectionDetailShell>
       );
     }
 
     if (!activeSection) return null;
 
-    if (activeSection.type === 'experience') {
-      return (
-        <ExperienceEditor
-          activeIndex={activeExperienceIndex}
-          onActiveIndexChange={onActiveExperienceIndexChange}
-          onBackToSections={() => onSelectSection(null)}
-          onNextSection={goToNextSection}
-          nextSectionTitle={nextOutlineItem?.title}
-        />
-      );
-    }
-
     let editorBody: React.ReactNode = null;
     switch (activeSection.type) {
+      case 'experience':
+        editorBody = (
+          <ExperienceEditor
+            activeIndex={activeExperienceIndex}
+            onActiveIndexChange={onActiveExperienceIndexChange}
+            onDoneSinglePosition={() => navigateToSection(null)}
+          />
+        );
+        break;
       case 'summary':
         editorBody = <SummaryEditor />;
         break;
@@ -542,36 +565,21 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
     }
 
     return (
-      <div className="space-y-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[24px] font-bold tracking-tight text-ink truncate">
-            {activeSection.title}
-          </h2>
-          <Button variant="soft" size="sm" onClick={() => onSelectSection(null)}>
-            All sections
-          </Button>
-        </div>
-
-        <div>{editorBody}</div>
-
-        <div className="grid grid-cols-2 gap-3 pt-2">
-          <Button variant="secondary" fullWidth onClick={() => onSelectSection(null)}>
-            Back to sections
-          </Button>
-          <Button
-            variant="primary"
-            fullWidth
-            onClick={goToNextSection}
-            disabled={!goToNextSection}
-            title={nextOutlineItem ? `Next: ${nextOutlineItem.title}` : 'Last section'}
-          >
-            <span>Next section</span>
-            <ArrowRight className="w-4 h-4 ml-1.5" />
-          </Button>
-        </div>
-      </div>
+      <SectionDetailShell
+        title={activeSection.title}
+        stepIndex={stepIndex}
+        totalSteps={totalSteps}
+        onBackToOutline={() => navigateToSection(null)}
+        isHidden={!activeSection.enabled}
+        onShowSection={() => handleToggleSection(activeSection.id)}
+      >
+        {editorBody}
+      </SectionDetailShell>
     );
   };
+
+  const isViewingSection =
+    activeSectionId === 'personal-info' || Boolean(activeSection);
 
   return (
     <div
@@ -580,7 +588,9 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
     >
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto px-5 py-5 custom-scrollbar pb-24 lg:pb-8"
+        className={`flex-1 overflow-y-auto px-5 py-5 custom-scrollbar ${
+          isViewingSection ? 'pb-6' : 'pb-24 lg:pb-8'
+        }`}
       >
         {activeSectionId === null ? (
           /* Resume Outline Home (matches Web-Sections & Mobile-Sections) */
@@ -592,10 +602,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
             {/* Pinned Personal Details row */}
             <button
               type="button"
-              onClick={() => {
-                setLastHighlightedId('personal-info');
-                onSelectSection('personal-info');
-              }}
+              onClick={() => navigateToSection('personal-info')}
               className={`w-full flex items-center gap-2 px-3 min-h-[54px] rounded-[12px] text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 lastHighlightedId === 'personal-info'
                   ? 'bg-accent-soft'
@@ -640,8 +647,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                       }
                       onOpen={() => {
                         setOpenMenuSectionId(null);
-                        setLastHighlightedId(section.id);
-                        onSelectSection(section.id);
+                        navigateToSection(section.id);
                       }}
                       onToggleVisibility={() => handleToggleSection(section.id)}
                       onMove={(dir) => handleMoveSection(section.id, dir)}
@@ -671,6 +677,59 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
           renderFocusedSection()
         )}
       </div>
+
+      {/* Pinned Section Detail Footer: Previous / Next (or Back to sections / Done at boundaries) */}
+      {isViewingSection && (
+        <div className="flex-shrink-0 border-t border-border-ui bg-surface px-5 pt-3 pb-[76px] lg:pb-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={handlePreviousAction}
+              title={
+                prevOutlineItem
+                  ? `Previous: ${prevOutlineItem.title}`
+                  : 'Back to Resume outline'
+              }
+              aria-label={
+                prevOutlineItem
+                  ? `Previous section: ${prevOutlineItem.title}`
+                  : 'Back to sections'
+              }
+            >
+              <ArrowLeft className="w-4 h-4 mr-1.5 flex-shrink-0" />
+              <span className="truncate">
+                {prevOutlineItem ? 'Previous' : 'Back to sections'}
+              </span>
+            </Button>
+
+            <Button
+              variant="primary"
+              fullWidth
+              onClick={handleNextAction}
+              title={
+                nextOutlineItem
+                  ? `Next: ${nextOutlineItem.title}`
+                  : 'Finish and return to Resume outline'
+              }
+              aria-label={
+                nextOutlineItem
+                  ? `Next section: ${nextOutlineItem.title}`
+                  : 'Done editing sections'
+              }
+            >
+              <span className="truncate">
+                {nextOutlineItem ? 'Next section' : 'Done'}
+              </span>
+              {nextOutlineItem ? (
+                <ArrowRight className="w-4 h-4 ml-1.5 flex-shrink-0" />
+              ) : (
+                <Check className="w-4 h-4 ml-1.5 flex-shrink-0" />
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Undo Section Removal Toast */}
       {removedUndoState && (

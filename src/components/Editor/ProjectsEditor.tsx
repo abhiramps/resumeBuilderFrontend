@@ -1,5 +1,10 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
+import { arrayMove } from "@dnd-kit/sortable";
+import { FolderKanban, Plus } from "lucide-react";
 import { Button, Input, Select, Textarea, Modal } from "../UI";
+import { SectionEntryCard } from "./SectionEntryCard";
+import { SectionEmptyState } from "./SectionEmptyState";
+import { SortableEntryList } from "./SortableEntryList";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { Project } from "../../types/resume.types";
@@ -25,6 +30,8 @@ export interface ProjectsEditorProps {
  */
 export interface ProjectEntryProps {
     project: Project;
+    index: number;
+    total: number;
     isEditing: boolean;
     onUpdate: (id: string, updates: Partial<Project>) => void;
     onDelete: (id: string) => void;
@@ -379,6 +386,8 @@ const BulletPointManager: React.FC<BulletPointManagerProps> = ({
  */
 const ProjectEntry: React.FC<ProjectEntryProps> = ({
     project,
+    index,
+    total,
     isEditing,
     onUpdate,
     onDelete,
@@ -535,154 +544,89 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
         setShowDeleteConfirm(false);
     };
 
+    const techPreview =
+        (project.techStack || []).length > 0
+            ? `${(project.techStack || []).slice(0, 3).join(", ")}${
+                  (project.techStack || []).length > 3
+                      ? ` +${(project.techStack || []).length - 3} more`
+                      : ""
+              }`
+            : undefined;
+
     return (
-        <div className="bg-surface border border-border-ui rounded-card p-4 space-y-3">
-            {/* Entry Header */}
-            <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                    <div className="w-9 h-9 bg-accent-soft text-accent rounded-control flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                        </svg>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                        <h4 className="text-[14px] font-semibold text-ink truncate">
-                            {project.name || "New Project"}
-                        </h4>
-                        <p className="text-xs text-ink-muted truncate">
-                            {(project.techStack || []).length > 0 && (
-                                <>
-                                    {(project.techStack || []).slice(0, 3).join(", ")}
-                                    {(project.techStack || []).length > 3 && ` +${(project.techStack || []).length - 3} more`}
-                                </>
-                            )}
-                        </p>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-1 flex-shrink-0">
-                    {/* Move buttons */}
-                    <button
-                        type="button"
-                        onClick={() => onMoveUp(project.id)}
-                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        title="Move up"
-                        aria-label="Move project up"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onMoveDown(project.id)}
-                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        title="Move down"
-                        aria-label="Move project down"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </button>
-
-                    {/* Action buttons */}
-                    <button
-                        type="button"
-                        onClick={() => {
-                            if (isEditing) {
-                                flushPendingUpdates();
-                            }
-                            onToggleEdit(project.id);
-                        }}
-                        className={`px-2.5 py-1.5 text-xs font-semibold rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                            isEditing
-                                ? "bg-accent text-white hover:bg-accent-hover"
-                                : "bg-accent-soft text-accent hover:bg-accent/15"
-                        }`}
-                    >
-                        {isEditing ? "Save" : "Edit"}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onDuplicate(project.id)}
-                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        title="Duplicate project"
-                        aria-label="Duplicate project"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setShowDeleteConfirm(true)}
-                        className="p-1.5 text-danger hover:bg-danger-soft rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        title="Delete project"
-                        aria-label="Delete project"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-            {/* Validation and ATS Status */}
-            {isEditing && (
-                <div className="flex flex-wrap gap-1.5">
-                    {hasValidationErrors(validationErrors) ? (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-danger-soft text-danger">
-                            ⚠ Validation Issues
-                        </span>
-                    ) : (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-soft text-success">
-                            ✓ Valid
-                        </span>
-                    )}
-                    {(() => {
-                        const atsCheck = checkATSCompliance(project);
-                        return atsCheck.isCompliant ? (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent">
-                                ✓ ATS-Friendly
+        <SectionEntryCard
+            sortableId={project.id}
+            icon={<FolderKanban className="w-4 h-4" />}
+            title={project.name || "New project"}
+            subtitle={techPreview}
+            isEditing={isEditing}
+            index={index}
+            total={total}
+            onToggleEdit={() => {
+                if (isEditing) {
+                    flushPendingUpdates();
+                }
+                onToggleEdit(project.id);
+            }}
+            onMoveUp={() => onMoveUp(project.id)}
+            onMoveDown={() => onMoveDown(project.id)}
+            onDuplicate={() => onDuplicate(project.id)}
+            onDeleteRequest={() => setShowDeleteConfirm(true)}
+            badges={
+                isEditing ? (
+                    <div className="flex flex-wrap gap-1.5">
+                        {hasValidationErrors(validationErrors) ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-danger-soft text-danger">
+                                ⚠ Validation issues
                             </span>
                         ) : (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-soft text-warning">
-                                ⚠ ATS Issues
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-soft text-success">
+                                ✓ Valid
                             </span>
-                        );
-                    })()}
-                </div>
-            )}
-
-            {/* Delete Confirmation Modal */}
-            <Modal
-                isOpen={showDeleteConfirm}
-                onClose={() => setShowDeleteConfirm(false)}
-                title="Delete Project"
-                size="sm"
-            >
-                <p className="text-[14px] text-ink-muted mb-5">
-                    Are you sure you want to delete this project? This action cannot be undone.
-                </p>
-                <div className="flex justify-end gap-3">
-                    <Button
-                        variant="secondary"
-                        onClick={() => setShowDeleteConfirm(false)}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="danger"
-                        onClick={handleDeleteConfirm}
-                    >
-                        Delete
-                    </Button>
-                </div>
-            </Modal>
-
-            {/* Entry Form */}
-            {isEditing && (
-                <div className="space-y-4 border-t border-border-ui pt-4">
+                        )}
+                        {(() => {
+                            const atsCheck = checkATSCompliance(project);
+                            return atsCheck.isCompliant ? (
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent">
+                                    ✓ ATS-friendly
+                                </span>
+                            ) : (
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-soft text-warning">
+                                    ⚠ ATS issues
+                                </span>
+                            );
+                        })()}
+                    </div>
+                ) : undefined
+            }
+            modal={
+                <Modal
+                    isOpen={showDeleteConfirm}
+                    onClose={() => setShowDeleteConfirm(false)}
+                    title="Delete project"
+                    size="sm"
+                >
+                    <p className="text-[14px] text-ink-muted mb-5">
+                        Are you sure you want to delete this project? This action cannot be undone.
+                    </p>
+                    <div className="flex justify-end gap-3">
+                        <Button
+                            variant="secondary"
+                            onClick={() => setShowDeleteConfirm(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="danger"
+                            onClick={handleDeleteConfirm}
+                        >
+                            Delete
+                        </Button>
+                    </div>
+                </Modal>
+            }
+            editContent={
+                <>
                     {/* Basic Information */}
                     <div className="space-y-3">
                         <Input
@@ -804,99 +748,95 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                             <span>This is an ongoing project</span>
                         </label>
                     </div>
-                </div>
-            )}
+                </>
+            }
+            summaryContent={
+                (project.description ||
+                    (project.achievements || []).length > 0 ||
+                    (project.techStack || []).length > 0 ||
+                    project.url ||
+                    project.githubUrl ||
+                    project.startDate) ? (
+                    <>
+                        {project.description && (
+                            <p className="text-[13px] text-ink-muted leading-relaxed">{project.description}</p>
+                        )}
 
-            {/* Summary View (when not editing) */}
-            {!isEditing && (
-                <div className="space-y-2.5 border-t border-border-ui pt-3">
-                    {project.description && (
-                        <p className="text-[13px] text-ink-muted leading-relaxed">{project.description}</p>
-                    )}
-
-                    {(project.achievements || []).length > 0 && (
-                        <div>
-                            <h5 className="text-xs font-semibold text-ink-subtle mb-1.5">Key Achievements:</h5>
-                            <ul className="space-y-1">
-                                {(project.achievements || []).slice(0, 3).map((achievement, index) => (
-                                    <li key={index} className="text-xs text-ink-muted flex items-start">
-                                        <span className="text-accent mr-1.5 flex-shrink-0">•</span>
-                                        <span className="leading-relaxed">{achievement}</span>
-                                    </li>
-                                ))}
-                                {(project.achievements || []).length > 3 && (
-                                    <li className="text-xs text-ink-muted italic ml-3">
-                                        +{(project.achievements || []).length - 3} more achievements
-                                    </li>
-                                )}
-                            </ul>
-                        </div>
-                    )}
-
-                    {(project.techStack || []).length > 0 && (
-                        <div>
-                            <h5 className="text-xs font-semibold text-ink-subtle mb-1.5">Technologies:</h5>
-                            <div className="flex flex-wrap gap-1.5">
-                                {(project.techStack || []).map((tech, index) => (
-                                    <span
-                                        key={index}
-                                        className="inline-flex items-center px-2 py-0.5 rounded-control text-xs font-medium bg-accent-soft text-accent"
-                                    >
-                                        {tech}
-                                    </span>
-                                ))}
+                        {(project.achievements || []).length > 0 && (
+                            <div>
+                                <h5 className="text-xs font-semibold text-ink-subtle mb-1.5">Key achievements</h5>
+                                <ul className="space-y-1">
+                                    {(project.achievements || []).slice(0, 3).map((achievement, idx) => (
+                                        <li key={idx} className="text-xs text-ink-muted flex items-start">
+                                            <span className="text-accent mr-1.5 flex-shrink-0">•</span>
+                                            <span className="leading-relaxed">{achievement}</span>
+                                        </li>
+                                    ))}
+                                    {(project.achievements || []).length > 3 && (
+                                        <li className="text-xs text-ink-muted italic ml-3">
+                                            +{(project.achievements || []).length - 3} more achievements
+                                        </li>
+                                    )}
+                                </ul>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    {(project.url || project.githubUrl) && (
-                        <div className="flex gap-3 text-xs">
-                            {project.url && (
-                                <a
-                                    href={project.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-accent hover:text-accent-hover hover:underline font-medium flex items-center"
-                                >
-                                    <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                                    </svg>
-                                    Live Demo
-                                </a>
-                            )}
-                            {project.githubUrl && (
-                                <a
-                                    href={project.githubUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-ink-subtle hover:text-ink hover:underline font-medium flex items-center"
-                                >
-                                    <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 24 24">
-                                        <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
-                                    </svg>
-                                    GitHub
-                                </a>
-                            )}
-                        </div>
-                    )}
+                        {(project.techStack || []).length > 0 && (
+                            <div>
+                                <h5 className="text-xs font-semibold text-ink-subtle mb-1.5">Technologies</h5>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {(project.techStack || []).map((tech, idx) => (
+                                        <span
+                                            key={idx}
+                                            className="inline-flex items-center px-2 py-0.5 rounded-control text-xs font-medium bg-accent-soft text-accent"
+                                        >
+                                            {tech}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
-                    <div className="text-xs text-ink-muted">
+                        {(project.url || project.githubUrl) && (
+                            <div className="flex gap-3 text-xs">
+                                {project.url && (
+                                    <a
+                                        href={project.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-accent hover:text-accent-hover hover:underline font-medium flex items-center"
+                                    >
+                                        Live demo
+                                    </a>
+                                )}
+                                {project.githubUrl && (
+                                    <a
+                                        href={project.githubUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-ink-subtle hover:text-ink hover:underline font-medium flex items-center"
+                                    >
+                                        GitHub
+                                    </a>
+                                )}
+                            </div>
+                        )}
+
                         {project.startDate && (
-                            <>
+                            <div className="text-xs text-ink-muted">
                                 {new Date(project.startDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })}
                                 {" - "}
                                 {project.current
                                     ? "Present"
                                     : project.endDate
                                         ? new Date(project.endDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })
-                                        : "Present"
-                                }
-                            </>
+                                        : "Present"}
+                            </div>
                         )}
-                    </div>
-                </div>
-            )}
-        </div>
+                    </>
+                ) : undefined
+            }
+        />
     );
 };
 
@@ -935,8 +875,9 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
         return Math.random().toString(36).substr(2, 9);
     };
 
-    // Ref to store the debounce timer
+    // Ref to store the debounce timer & pending flush
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const pendingFlushRef = useRef<(() => void) | null>(null);
 
     /**
      * Debounced update function
@@ -946,7 +887,9 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
             if (debounceTimerRef.current) {
                 clearTimeout(debounceTimerRef.current);
             }
-            debounceTimerRef.current = setTimeout(() => {
+            const commit = () => {
+                pendingFlushRef.current = null;
+                debounceTimerRef.current = null;
                 if (projectsSection) {
                     dispatch({
                         type: "UPDATE_SECTION",
@@ -958,16 +901,20 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
                         },
                     });
                 }
-            }, 300);
+            };
+            pendingFlushRef.current = commit;
+            debounceTimerRef.current = setTimeout(commit, 300);
         },
         [dispatch, projectsSection]
     );
 
-    // Cleanup debounce timer on unmount
+    // Flush pending edits on unmount so switching sections never loses changes
     useEffect(() => {
         return () => {
             if (debounceTimerRef.current) {
                 clearTimeout(debounceTimerRef.current);
+                debounceTimerRef.current = null;
+                pendingFlushRef.current?.();
             }
         };
     }, []);
@@ -1085,6 +1032,12 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
         }
     };
 
+    const reorderProjects = (oldIndex: number, newIndex: number) => {
+        const updatedProjects = arrayMove(projects, oldIndex, newIndex);
+        debouncedUpdate(updatedProjects);
+        saveToBackend(updatedProjects);
+    };
+
 
 
     // Don't render if no projects section exists
@@ -1105,62 +1058,41 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
                         size="sm"
                         onClick={addProject}
                     >
-                        <svg className="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                        </svg>
-                        Add Project
+                        <Plus className="w-3.5 h-3.5 mr-1.5" />
+                        Add project
                     </Button>
                 </div>
 
                 {/* Project Entries */}
                 {projects.length === 0 ? (
-                    <div className="rounded-card bg-canvas border border-border-ui p-6 text-center space-y-3">
-                        <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center mx-auto">
-                            <svg
-                                className="w-5 h-5"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-                                />
-                            </svg>
-                        </div>
-                        <div>
-                            <h4 className="text-[15px] font-semibold text-ink">No projects added yet</h4>
-                            <p className="text-[13px] text-ink-muted mt-1">
-                                Add your projects to showcase your technical skills and experience.
-                            </p>
-                        </div>
-                        <Button
-                            type="button"
-                            variant="primary"
-                            onClick={addProject}
-                        >
-                            <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                            </svg>
-                            Add Your First Project
-                        </Button>
-                    </div>
+                    <SectionEmptyState
+                        icon={<FolderKanban className="w-5 h-5" />}
+                        title="No projects added yet"
+                        description="Add your projects to showcase your technical skills and impact."
+                        actionLabel="Add your first project"
+                        onAction={addProject}
+                    />
                 ) : (
-                    projects.map((project) => (
-                        <ProjectEntry
-                            key={project.id}
-                            project={project}
-                            isEditing={editingProjectId === project.id}
-                            onUpdate={updateProject}
-                            onDelete={deleteProject}
-                            onDuplicate={duplicateProject}
-                            onToggleEdit={toggleEditProject}
-                            onMoveUp={moveProjectUp}
-                            onMoveDown={moveProjectDown}
-                        />
-                    ))
+                    <SortableEntryList
+                        itemIds={projects.map((p) => p.id)}
+                        onReorder={reorderProjects}
+                    >
+                        {projects.map((project, idx) => (
+                            <ProjectEntry
+                                key={project.id}
+                                project={project}
+                                index={idx}
+                                total={projects.length}
+                                isEditing={editingProjectId === project.id}
+                                onUpdate={updateProject}
+                                onDelete={deleteProject}
+                                onDuplicate={duplicateProject}
+                                onToggleEdit={toggleEditProject}
+                                onMoveUp={moveProjectUp}
+                                onMoveDown={moveProjectDown}
+                            />
+                        ))}
+                    </SortableEntryList>
                 )}
             </div>
         </div>

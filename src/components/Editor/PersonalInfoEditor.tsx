@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { ArrowRight, ChevronUp } from "lucide-react";
-import { Button, Input } from "../UI";
+import { Input } from "../UI";
 import { useResumeContext } from "../../contexts/ResumeContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
 import { PersonalInfo } from "../../types/resume.types";
@@ -40,9 +40,6 @@ const urlRegex =
 
 export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
   className = "",
-  onBackToSections,
-  onNextSection,
-  nextSectionTitle,
   focusField,
 }) => {
   const { resume, dispatch } = useResumeContext();
@@ -197,14 +194,8 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
     <div
       data-tutorial="personal-info"
       data-section-id="personal-info"
-      className={`space-y-5 ${className}`}
+      className={`space-y-4 ${className}`}
     >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[24px] font-bold tracking-tight text-ink">
-          Personal details
-        </h2>
-      </div>
-
       <div className="space-y-4">
         <Input
           ref={fullNameRef}
@@ -303,27 +294,6 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
           </div>
         )}
       </div>
-
-      {/* Bottom Navigation: Back to sections + Next section */}
-      {(onBackToSections || onNextSection) && (
-        <div className="grid grid-cols-2 gap-3 pt-2">
-          {onBackToSections && (
-            <Button variant="secondary" fullWidth onClick={onBackToSections}>
-              Back to sections
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            fullWidth
-            onClick={onNextSection}
-            disabled={!onNextSection}
-            title={nextSectionTitle ? `Next: ${nextSectionTitle}` : undefined}
-          >
-            <span>Next section</span>
-            <ArrowRight className="w-4 h-4 ml-1.5" />
-          </Button>
-        </div>
-      )}
     </div>
   );
 };
