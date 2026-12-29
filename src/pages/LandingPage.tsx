@@ -78,13 +78,13 @@ const AI_PIPELINE_TABS: Array<{
   },
   {
     key: "enhance",
-    label: "Enhance with AI",
+    label: "AI-Powered Import",
     badge: "Step 02 · Intelligence",
-    title: "Human-in-the-loop AI enhancement when layouts get complex.",
+    title: "Automatic AI structuring with full review before saving.",
     description:
-      "Trigger on-demand AI enhancement right inside the import review step to untangle dense layouts, normalize bullet achievements, and cleanly classify unmapped sections—while keeping you in full control.",
+      "Every PDF, DOCX, and pasted resume is enhanced with AI by default to untangle dense layouts, normalize bullet achievements, and cleanly classify sections—while keeping you in full control.",
     highlights: [
-      "Deterministic baseline first, on-demand AI pass when needed",
+      "AI extraction runs automatically by default with layout-aware fallback",
       "Side-by-side parsed vs. raw text inspection for every section",
       "Never overwrites your voice without your explicit approval",
     ],
@@ -202,7 +202,7 @@ const FAQ_ITEMS: Array<{
     category: "ai",
     question: "How does the AI resume import and enhancement work?",
     answer:
-      "Upload any PDF, DOCX, TXT, or JSON resume (or paste raw text). ResumeBuildr first runs a fast, layout-aware deterministic parser and displays a Match Score Ring with per-section confidence badges. For complex or multi-column resumes, you can click 'Enhance with AI' to intelligently restructure sections while reviewing and remapping everything before saving.",
+      "Upload any PDF, DOCX, TXT, or JSON resume (or paste raw text). ResumeBuildr automatically runs AI-powered extraction by default (with layout-aware deterministic fallback) to accurately structure roles, dates, skills, and bullet points, then shows a Match Score Ring so you can review and remap everything before saving.",
   },
   {
     id: "retyping",
@@ -945,13 +945,13 @@ export const LandingPage: React.FC = () => {
                 AI Multi-Format Import &amp; Section Mapping
               </h3>
               <p className="text-[14px] text-ink-muted leading-relaxed max-w-xl">
-                Upload PDF, DOCX, TXT, or JSON files—or paste plain text. Review your Match Score
-                Ring, remap sections with confidence indicators, and trigger on-demand AI
-                enhancement for tricky layouts.
+                Upload PDF, DOCX, TXT, or JSON files—or paste plain text. AI extraction runs
+                automatically by default to structure tricky layouts, then lets you review your
+                Match Score Ring and remap sections before saving.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
-              {["PDF", "DOCX", "TXT", "JSON", "Enhance with AI"].map((pill) => (
+              {["PDF", "DOCX", "TXT", "JSON", "AI Extraction"].map((pill) => (
                 <span
                   key={pill}
                   className="px-2.5 py-1 rounded-control bg-canvas border border-border-ui text-[12px] font-semibold text-ink-subtle"
