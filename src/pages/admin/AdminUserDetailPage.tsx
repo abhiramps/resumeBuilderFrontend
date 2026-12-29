@@ -67,6 +67,28 @@ export const AdminUserDetailPage: React.FC = () => {
     },
   });
 
+  const syncSubMutation = useMutation({
+    mutationFn: (subId: string) => adminService.syncSubscription(subId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users', id] });
+      setFeedback({ type: 'success', message: 'Subscription synced from payment gateway.' });
+    },
+    onError: (err: any) => {
+      setFeedback({ type: 'error', message: err.message || 'Failed to sync subscription.' });
+    },
+  });
+
+  const cancelSubMutation = useMutation({
+    mutationFn: (subId: string) => adminService.cancelSubscription(subId, false),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users', id] });
+      setFeedback({ type: 'success', message: 'Subscription scheduled for cancellation.' });
+    },
+    onError: (err: any) => {
+      setFeedback({ type: 'error', message: err.message || 'Failed to cancel subscription.' });
+    },
+  });
+
   const u = userQuery.data;
 
   if (userQuery.isLoading) {
@@ -243,13 +265,65 @@ export const AdminUserDetailPage: React.FC = () => {
             )}
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-            <div className="flex items-center gap-2 mb-3">
-              <CreditCard className="w-4 h-4 text-emerald-600" />
-              <h2 className="text-base font-semibold text-slate-900">
-                Billing & Payment History
-              </h2>
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-emerald-600" />
+                <h2 className="text-base font-semibold text-slate-900">
+                  Subscriptions &amp; Payment History
+                </h2>
+              </div>
+              <Link
+                to="/admin/billing"
+                className="text-xs font-semibold text-blue-600 hover:text-blue-800"
+              >
+                Billing Console →
+              </Link>
             </div>
+
+            {u.subscriptions.length > 0 && (
+              <div className="space-y-2 pb-3 border-b border-slate-100">
+                <p className="text-xs font-semibold uppercase text-slate-400">Subscriptions</p>
+                {u.subscriptions.map((sub) => (
+                  <div
+                    key={sub.id}
+                    className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-semibold text-slate-900 capitalize">{sub.planId}</span>{' '}
+                      <span className="text-slate-500 capitalize">
+                        ({sub.provider} · {sub.billingCycle || 'monthly'})
+                      </span>
+                      <p className="text-slate-500 mt-0.5">
+                        Status: <strong className="capitalize">{sub.status}</strong> · Period end:{' '}
+                        {new Date(sub.currentPeriodEnd).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={syncSubMutation.isPending}
+                        onClick={() => syncSubMutation.mutate(sub.id)}
+                        className="px-2 py-1 rounded border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-100"
+                      >
+                        Sync
+                      </button>
+                      {['active', 'trialing', 'past_due'].includes(sub.status) && (
+                        <button
+                          type="button"
+                          disabled={cancelSubMutation.isPending}
+                          onClick={() => cancelSubMutation.mutate(sub.id)}
+                          className="px-2 py-1 rounded border border-rose-200 bg-rose-50 text-rose-700 font-medium hover:bg-rose-100"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {u.payments.length === 0 ? (
               <p className="text-sm text-slate-400">No payments recorded yet.</p>
             ) : (
@@ -260,10 +334,12 @@ export const AdminUserDetailPage: React.FC = () => {
                       <span className="font-medium">
                         {p.currency} {p.amount.toFixed(2)}
                       </span>{' '}
-                      <span className="text-xs text-slate-500 capitalize">({p.provider})</span>
+                      <span className="text-xs text-slate-500 capitalize">
+                        ({p.provider} · {new Date(p.createdAt).toLocaleDateString()})
+                      </span>
                     </div>
                     <span className="text-xs capitalize px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                      {p.status}
+                      {p.status.replace('_', ' ')}
                     </span>
                   </div>
                 ))}

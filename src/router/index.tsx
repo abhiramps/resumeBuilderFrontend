@@ -22,6 +22,7 @@ import {
   OAuthCallbackPage,
   ResetPasswordPage,
   VerifyEmailPage,
+  PricingPage,
   NotFoundPage,
 } from "../pages";
 import { useAuth } from "../contexts/AuthContext";
@@ -39,6 +40,7 @@ const AdminResumeDetailPage = lazy(() => import("../pages/admin/AdminResumeDetai
 const AdminAuditLogsPage = lazy(() => import("../pages/admin/AdminAuditLogsPage"));
 const AdminSettingsPage = lazy(() => import("../pages/admin/AdminSettingsPage"));
 const AdminPlansPage = lazy(() => import("../pages/admin/AdminPlansPage"));
+const AdminBillingPage = lazy(() => import("../pages/admin/AdminBillingPage"));
 const PublicResumePage = lazy(() => import("../pages/PublicResumePage"));
 
 const AdminSuspenseFallback = () => (
@@ -126,6 +128,10 @@ export const router = createBrowserRouter([
   {
     path: "/privacy-policy",
     element: <PrivacyPolicyPage />,
+  },
+  {
+    path: "/pricing",
+    element: <PricingPage />,
   },
   {
     path: "/login",
@@ -276,6 +282,10 @@ export const router = createBrowserRouter([
       {
         path: "plans",
         element: <AdminPlansPage />,
+      },
+      {
+        path: "billing",
+        element: <AdminBillingPage />,
       },
     ],
   },

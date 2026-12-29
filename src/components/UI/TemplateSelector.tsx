@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Resume, TemplateType } from "../../types/resume.types";
-import { Check, Lock, X, ArrowRight } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Check, Lock, X, ArrowRight, Crown } from "lucide-react";
 import {
   LiveResumeThumbnail,
   getTemplateBackdropColor,
@@ -30,6 +31,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
   onClose,
   hideTrigger = false,
 }) => {
+  const navigate = useNavigate();
   const { templates } = useTemplates();
   const { data: publicConfig } = usePublicConfig();
   const { user } = useAuth();
@@ -37,7 +39,8 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateType | null>(null);
 
   const premiumGatingEnabled = publicConfig?.settings?.enable_premium_templates === true;
-  const userTier = (user as any)?.subscriptionTier || "free";
+  const billingEnabled = Boolean(publicConfig?.billing?.enabled);
+  const userTier = user?.subscriptionTier || "free";
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
   const isTemplateLocked = (requiredTier?: string) =>
     premiumGatingEnabled &&
@@ -161,11 +164,22 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                       <button
                         key={template.id}
                         type="button"
-                        disabled={locked}
-                        onClick={() => !locked && setSelectedTemplate(template.slug)}
+                        disabled={locked && !billingEnabled}
+                        onClick={() => {
+                          if (locked) {
+                            if (billingEnabled) {
+                              closeModal();
+                              navigate("/pricing");
+                            }
+                            return;
+                          }
+                          setSelectedTemplate(template.slug);
+                        }}
                         className={`text-left bg-surface rounded-card p-2.5 sm:p-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                           locked
-                            ? "border border-border-ui opacity-70 cursor-not-allowed"
+                            ? billingEnabled
+                              ? "border border-amber-200 hover:border-amber-400 opacity-90"
+                              : "border border-border-ui opacity-70 cursor-not-allowed"
                             : isSelected || (!selectedTemplate && isCurrent)
                             ? "border-2 border-accent-border shadow-[0_6px_24px_rgba(87,66,206,0.10)]"
                             : "border border-border-ui hover:border-border-ui-strong"
@@ -183,9 +197,18 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                             {template.name}
                           </span>
                           {locked ? (
-                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-ink-muted">
-                              <Lock className="w-3.5 h-3.5" />
-                              Pro
+                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-amber-700">
+                              {billingEnabled ? (
+                                <>
+                                  <Crown className="w-3.5 h-3.5" />
+                                  Upgrade
+                                </>
+                              ) : (
+                                <>
+                                  <Lock className="w-3.5 h-3.5" />
+                                  Pro
+                                </>
+                              )}
                             </span>
                           ) : isCurrent ? (
                             <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent">

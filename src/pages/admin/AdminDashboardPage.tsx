@@ -93,7 +93,12 @@ export const AdminDashboardPage: React.FC = () => {
     {
       label: 'Paid Subscribers',
       value: kpis?.paidUsers ?? '—',
-      sub: 'Active paid tiers',
+      sub:
+        kpis?.revenue30dByCurrency && Object.keys(kpis.revenue30dByCurrency).length > 0
+          ? `30d rev: ${Object.entries(kpis.revenue30dByCurrency)
+              .map(([c, v]) => `${c} ${v.toFixed(0)}`)
+              .join(' · ')}`
+          : `${kpis?.activeSubscriptions ?? 0} active gateway subs`,
       icon: Crown,
       accent: 'text-amber-600 bg-amber-50',
     },

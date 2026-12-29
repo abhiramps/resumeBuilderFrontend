@@ -15,7 +15,14 @@ import { Input } from '../components/UI/Input';
 import { Modal } from '../components/UI/Modal';
 import { useReplayTutorial } from '../components/Tutorial';
 import { SEO } from '../components/common/SEO';
-import { Check } from 'lucide-react';
+import {
+  useBillingPortal,
+  useCancelSubscription,
+  useResumeSubscription,
+  useUserSubscription,
+} from '../hooks/useBilling';
+import { usePublicConfig } from '../hooks/useTemplates';
+import { Check, CreditCard, Crown, ExternalLink } from 'lucide-react';
 
 export const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
@@ -34,6 +41,24 @@ export const ProfilePage: React.FC = () => {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showCancelSubModal, setShowCancelSubModal] = useState(false);
+  const [billingFeedback, setBillingFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const { data: publicConfig } = usePublicConfig();
+  const { data: subSummary, isLoading: subLoading } = useUserSubscription(true);
+  const portalMutation = useBillingPortal();
+  const cancelSubMutation = useCancelSubscription();
+  const resumeSubMutation = useResumeSubscription();
+
+  const billingEnabled = Boolean(publicConfig?.billing?.enabled);
+  const showBillingCard =
+    billingEnabled ||
+    Boolean(subSummary?.subscription) ||
+    (subSummary?.recentPayments?.length || 0) > 0 ||
+    (user?.subscriptionTier && user.subscriptionTier !== 'free');
 
   useEffect(() => {
     setFormData({
@@ -193,7 +218,249 @@ export const ProfilePage: React.FC = () => {
             Delete account...
           </button>
         </div>
+
+        {/* Subscription & Billing Section */}
+        {showBillingCard && (
+          <section className="mt-10 pt-8 border-t border-border-ui space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-[20px] font-bold text-ink flex items-center gap-2">
+                  <CreditCard className="w-5 h-5 text-accent" />
+                  Plan &amp; Billing
+                </h2>
+                <p className="text-[13px] text-ink-muted mt-0.5">
+                  Manage your subscription tier, renewal, and payment receipts.
+                </p>
+              </div>
+              {billingEnabled && (
+                <Button variant="soft" size="sm" onClick={() => navigate('/pricing')}>
+                  <Crown className="w-3.5 h-3.5 mr-1.5" />
+                  {subSummary?.effectiveTier === 'free' ? 'Upgrade' : 'View Plans'}
+                </Button>
+              )}
+            </div>
+
+            {billingFeedback && (
+              <div
+                className={`rounded-control px-3.5 py-2.5 text-[13px] font-medium border ${
+                  billingFeedback.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-danger-soft border-danger/25 text-danger'
+                }`}
+              >
+                {billingFeedback.message}
+              </div>
+            )}
+
+            <div className="bg-surface border border-border-ui rounded-card p-5 space-y-4">
+              {subLoading ? (
+                <p className="text-sm text-ink-muted">Loading subscription details...</p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs uppercase tracking-wider font-semibold text-ink-muted">
+                        Current Plan
+                      </p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-lg font-bold text-ink capitalize">
+                          {subSummary?.effectiveTier || user?.subscriptionTier || 'Free'}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
+                            subSummary?.status === 'active' || subSummary?.status === 'trialing'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : subSummary?.status === 'past_due'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {subSummary?.subscription?.cancelAtPeriodEnd
+                            ? 'Cancels at period end'
+                            : subSummary?.status || 'active'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {subSummary?.subscription && (
+                      <div className="text-right text-xs text-ink-muted">
+                        <p className="capitalize">
+                          Gateway:{' '}
+                          <span className="font-semibold text-ink">
+                            {subSummary.subscription.provider}
+                          </span>
+                        </p>
+                        {subSummary.subscription.currentPeriodEnd && (
+                          <p className="mt-0.5">
+                            {subSummary.subscription.cancelAtPeriodEnd ? 'Access until' : 'Renews'}:{' '}
+                            <span className="font-semibold text-ink">
+                              {new Date(
+                                subSummary.subscription.currentPeriodEnd
+                              ).toLocaleDateString()}
+                            </span>
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex flex-wrap gap-2.5 pt-2 border-t border-border-ui">
+                    {subSummary?.hasStripePortal && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        loading={portalMutation.isPending}
+                        onClick={async () => {
+                          setBillingFeedback(null);
+                          try {
+                            const { url } = await portalMutation.mutateAsync();
+                            window.location.href = url;
+                          } catch (err: any) {
+                            setBillingFeedback({
+                              type: 'error',
+                              message: err?.message || 'Unable to open Stripe billing portal.',
+                            });
+                          }
+                        }}
+                      >
+                        <span>Manage in Stripe Portal</span>
+                        <ExternalLink className="w-3.5 h-3.5 ml-1.5" />
+                      </Button>
+                    )}
+
+                    {subSummary?.subscription &&
+                      subSummary.subscription.cancelAtPeriodEnd &&
+                      subSummary.subscription.provider === 'stripe' && (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          loading={resumeSubMutation.isPending}
+                          onClick={async () => {
+                            setBillingFeedback(null);
+                            try {
+                              await resumeSubMutation.mutateAsync();
+                              setBillingFeedback({
+                                type: 'success',
+                                message: 'Your subscription has been resumed.',
+                              });
+                            } catch (err: any) {
+                              setBillingFeedback({
+                                type: 'error',
+                                message: err?.message || 'Failed to resume subscription.',
+                              });
+                            }
+                          }}
+                        >
+                          Resume Subscription
+                        </Button>
+                      )}
+
+                    {subSummary?.subscription &&
+                      !subSummary.subscription.cancelAtPeriodEnd &&
+                      ['active', 'trialing', 'past_due'].includes(subSummary.subscription.status) && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setShowCancelSubModal(true)}
+                        >
+                          Cancel Subscription
+                        </Button>
+                      )}
+                  </div>
+
+                  {/* Recent Payments */}
+                  {subSummary && subSummary.recentPayments.length > 0 && (
+                    <div className="pt-3 border-t border-border-ui">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">
+                        Recent Payments
+                      </p>
+                      <div className="divide-y divide-border-ui text-sm">
+                        {subSummary.recentPayments.slice(0, 5).map((p) => (
+                          <div key={p.id} className="py-2 flex items-center justify-between gap-2">
+                            <div>
+                              <span className="font-semibold text-ink">
+                                {p.currency} {p.amount.toFixed(2)}
+                              </span>
+                              <span className="text-xs text-ink-muted ml-2 capitalize">
+                                {p.provider} · {new Date(p.createdAt).toLocaleDateString()}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs capitalize px-2 py-0.5 rounded bg-canvas text-ink-muted">
+                                {p.status.replace('_', ' ')}
+                              </span>
+                              {p.invoiceUrl && (
+                                <a
+                                  href={p.invoiceUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-xs font-semibold text-accent hover:underline"
+                                >
+                                  Receipt
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </section>
+        )}
       </div>
+
+      {/* Cancel Subscription Confirmation Modal */}
+      <Modal
+        isOpen={showCancelSubModal}
+        onClose={() => !cancelSubMutation.isPending && setShowCancelSubModal(false)}
+        title="Cancel subscription?"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-[14px] text-ink-muted leading-relaxed">
+            Your subscription will stop renewing automatically. You will retain access to your
+            current plan until the end of the active billing period.
+          </p>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <Button
+              variant="secondary"
+              onClick={() => setShowCancelSubModal(false)}
+              disabled={cancelSubMutation.isPending}
+            >
+              Keep plan
+            </Button>
+            <Button
+              variant="danger"
+              loading={cancelSubMutation.isPending}
+              onClick={async () => {
+                setBillingFeedback(null);
+                try {
+                  await cancelSubMutation.mutateAsync();
+                  setShowCancelSubModal(false);
+                  setBillingFeedback({
+                    type: 'success',
+                    message: 'Your subscription has been scheduled for cancellation.',
+                  });
+                } catch (err: any) {
+                  setBillingFeedback({
+                    type: 'error',
+                    message: err?.message || 'Unable to cancel subscription.',
+                  });
+                }
+              }}
+            >
+              Confirm cancellation
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Separate Delete Account Confirmation Modal */}
       <Modal

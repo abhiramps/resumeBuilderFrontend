@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useResumeBackend } from "../../contexts/ResumeBackendContext";
+import { usePublicConfig } from "../../hooks/useTemplates";
 import { BrandMark } from "../UI/BrandMark";
 import { Modal } from "../UI/Modal";
 import { Button } from "../UI/Button";
@@ -15,6 +16,7 @@ import {
   Check,
   ArrowRight,
   ArrowLeft,
+  Crown,
 } from "lucide-react";
 
 export type AppNavTab = "resumes" | "templates" | "profile" | "none";
@@ -96,11 +98,14 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const { resumes } = useResumeBackend();
+  const { data: publicConfig } = usePublicConfig();
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
 
   const initials = getUserInitials(user?.fullName, user?.email);
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
+  const billingEnabled = Boolean(publicConfig?.billing?.enabled);
+  const isFreeTier = (user?.subscriptionTier || "free") === "free";
 
   // Auto-open tour modal if ?tour=1 is passed (e.g., from Replay tour with 0 resumes)
   useEffect(() => {
@@ -205,8 +210,25 @@ export const AppShell: React.FC<AppShellProps> = ({
             </nav>
           </div>
 
-          {/* Right: Admin (if applicable) + User Avatar */}
+          {/* Right: Upgrade (if billing enabled) + Admin + User Avatar */}
           <div className="flex items-center gap-2.5">
+            {billingEnabled && (
+              <button
+                type="button"
+                onClick={() => navigate("/pricing")}
+                className={`inline-flex items-center gap-1.5 px-3.5 min-h-[42px] rounded-control text-[13px] font-semibold transition-colors ${
+                  isFreeTier
+                    ? "bg-accent text-white hover:opacity-95 shadow-sm"
+                    : "bg-accent-soft text-accent border border-transparent hover:bg-[#E2DCFF]"
+                }`}
+                title={isFreeTier ? "Upgrade to Pro" : "View Plan & Pricing"}
+              >
+                <Crown className="w-4 h-4" />
+                <span className="hidden sm:inline">
+                  {isFreeTier ? "Upgrade" : user?.subscriptionTier?.toUpperCase() || "Pro"}
+                </span>
+              </button>
+            )}
             {isAdmin && (
               <button
                 type="button"

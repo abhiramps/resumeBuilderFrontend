@@ -40,6 +40,8 @@ export interface AnalyticsOverview {
     totalExports: number;
     totalViews: number;
     paidUsers: number;
+    activeSubscriptions?: number;
+    revenue30dByCurrency?: Record<string, number>;
   };
   tierDistribution: Array<{ tier: string; count: number }>;
   recentUsers: Array<{
@@ -199,6 +201,7 @@ export interface AdminSubscriptionPlan {
   priceMonthly: number;
   priceYearly: number;
   currency: string;
+  regionalPricing?: Record<string, { monthly: number; yearly: number }>;
   features: string[];
   limits: Record<string, any>;
   providerIds: {
@@ -210,6 +213,127 @@ export interface AdminSubscriptionPlan {
   };
   isActive: boolean;
   sortOrder: number;
+}
+
+export interface AdminGatewayCredentialStatus {
+  provider: 'stripe' | 'razorpay';
+  mode: 'test' | 'live';
+  configured: boolean;
+  webhookConfigured: boolean;
+  modeMismatch: boolean;
+  keyPrefix: string | null;
+  publicKeyId?: string | null;
+  issues: string[];
+  enabled: boolean;
+  available: boolean;
+  webhookPath: string;
+}
+
+export interface AdminGatewayStatusResponse {
+  settings: {
+    billingEnabled: boolean;
+    stripeEnabled: boolean;
+    razorpayEnabled: boolean;
+    paymentMode: 'test' | 'live';
+    defaultPaymentProvider: 'stripe' | 'razorpay';
+    defaultCurrency: string;
+    trialDays: number;
+    cancelAtPeriodEnd: boolean;
+    allowPlanSwitch: boolean;
+  };
+  activePaymentProvider: 'none' | 'stripe' | 'razorpay' | 'both';
+  gateways: {
+    stripe: AdminGatewayCredentialStatus;
+    razorpay: AdminGatewayCredentialStatus;
+  };
+}
+
+export interface AdminBillingOverview {
+  subscriptions: {
+    active: number;
+    trialing: number;
+    pastDue: number;
+    cancelled: number;
+  };
+  revenue: {
+    mrrByCurrency: Record<string, number>;
+    totalByCurrency: Record<string, number>;
+    last30dByCurrency: Record<string, number>;
+    refundedByCurrency: Record<string, number>;
+    byProvider: Record<string, { count: number; currencies: Record<string, number> }>;
+  };
+  health: {
+    failedPayments30d: number;
+    webhookFailures24h: number;
+  };
+}
+
+export interface AdminSubscriptionItem {
+  id: string;
+  userId: string;
+  planId: string;
+  status: string;
+  billingCycle: string | null;
+  cancelAtPeriodEnd: boolean;
+  provider: string;
+  providerSubscriptionId: string | null;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user: {
+    id: string;
+    email: string;
+    fullName: string | null;
+    subscriptionTier: string;
+  };
+}
+
+export interface AdminPaymentItem {
+  id: string;
+  userId: string;
+  subscriptionId: string | null;
+  amount: number;
+  refundedAmount: number | null;
+  currency: string;
+  status: string;
+  provider: string;
+  paymentMethod: string | null;
+  providerPaymentId: string | null;
+  providerRefundId: string | null;
+  description: string | null;
+  failureReason: string | null;
+  invoiceUrl: string | null;
+  paidAt: string | null;
+  refundedAt: string | null;
+  createdAt: string;
+  user: {
+    id: string;
+    email: string;
+    fullName: string | null;
+  };
+}
+
+export interface AdminWebhookEventItem {
+  id: string;
+  provider: string;
+  eventId: string;
+  eventType: string;
+  status: string;
+  payload: unknown;
+  errorMessage: string | null;
+  processedAt: string | null;
+  createdAt: string;
+}
+
+export interface GatewayConnectionTestResult {
+  provider: 'stripe' | 'razorpay';
+  mode: 'test' | 'live';
+  ok: boolean;
+  latencyMs: number;
+  message: string;
+  details?: Record<string, unknown>;
 }
 
 class AdminService {
@@ -453,6 +577,126 @@ class AdminService {
       payload
     );
     return res.data.plan;
+  }
+
+  async syncPlanWithGateway(
+    id: string,
+    payload: {
+      provider: 'stripe' | 'razorpay';
+      billingCycle: 'monthly' | 'yearly';
+      currency?: string;
+      action: 'validate' | 'create';
+    }
+  ): Promise<{
+    valid: boolean;
+    priceId: string | null;
+    created: boolean;
+    message: string;
+    field: string;
+  }> {
+    const res = await apiClient.post(API_CONFIG.ENDPOINTS.ADMIN.PLAN_SYNC_GATEWAY(id), payload);
+    return res.data;
+  }
+
+  // Billing & Payment Gateways
+  async getBillingOverview(): Promise<AdminBillingOverview> {
+    const res = await apiClient.get<AdminBillingOverview>(
+      API_CONFIG.ENDPOINTS.ADMIN.BILLING_OVERVIEW
+    );
+    return res.data;
+  }
+
+  async getGatewayStatus(): Promise<AdminGatewayStatusResponse> {
+    const res = await apiClient.get<AdminGatewayStatusResponse>(
+      API_CONFIG.ENDPOINTS.ADMIN.BILLING_GATEWAYS_STATUS
+    );
+    return res.data;
+  }
+
+  async updateGatewayControls(
+    payload: Partial<AdminGatewayStatusResponse['settings']>
+  ): Promise<AdminGatewayStatusResponse> {
+    const res = await apiClient.patch<AdminGatewayStatusResponse>(
+      API_CONFIG.ENDPOINTS.ADMIN.BILLING_GATEWAYS_UPDATE,
+      payload
+    );
+    return res.data;
+  }
+
+  async testGatewayConnection(
+    provider: 'stripe' | 'razorpay'
+  ): Promise<GatewayConnectionTestResult> {
+    const res = await apiClient.post<GatewayConnectionTestResult>(
+      API_CONFIG.ENDPOINTS.ADMIN.BILLING_GATEWAY_TEST(provider)
+    );
+    return res.data;
+  }
+
+  async listSubscriptions(params: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    provider?: string;
+    search?: string;
+  }): Promise<{ subscriptions: AdminSubscriptionItem[]; pagination: PaginationMeta }> {
+    const res = await apiClient.get(API_CONFIG.ENDPOINTS.ADMIN.BILLING_SUBSCRIPTIONS, { params });
+    return res.data;
+  }
+
+  async cancelSubscription(id: string, immediate = false): Promise<AdminSubscriptionItem> {
+    const res = await apiClient.post<{ subscription: AdminSubscriptionItem }>(
+      API_CONFIG.ENDPOINTS.ADMIN.BILLING_SUBSCRIPTION_CANCEL(id),
+      { immediate }
+    );
+    return res.data.subscription;
+  }
+
+  async syncSubscription(id: string): Promise<AdminSubscriptionItem> {
+    const res = await apiClient.post<{ subscription: AdminSubscriptionItem }>(
+      API_CONFIG.ENDPOINTS.ADMIN.BILLING_SUBSCRIPTION_SYNC(id)
+    );
+    return res.data.subscription;
+  }
+
+  async listPayments(params: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    provider?: string;
+    currency?: string;
+    search?: string;
+  }): Promise<{ payments: AdminPaymentItem[]; pagination: PaginationMeta }> {
+    const res = await apiClient.get(API_CONFIG.ENDPOINTS.ADMIN.BILLING_PAYMENTS, { params });
+    return res.data;
+  }
+
+  async refundPayment(
+    id: string,
+    payload: { amount?: number; reason?: string }
+  ): Promise<{ payment: AdminPaymentItem; refund: { refundId: string; amount: number } }> {
+    const res = await apiClient.post(
+      API_CONFIG.ENDPOINTS.ADMIN.BILLING_PAYMENT_REFUND(id),
+      payload
+    );
+    return res.data;
+  }
+
+  async listWebhookEvents(params: {
+    page?: number;
+    limit?: number;
+    provider?: string;
+    status?: string;
+    eventType?: string;
+  }): Promise<{ events: AdminWebhookEventItem[]; pagination: PaginationMeta }> {
+    const res = await apiClient.get(API_CONFIG.ENDPOINTS.ADMIN.BILLING_WEBHOOKS, { params });
+    return res.data;
+  }
+
+  async retryWebhookEvent(id: string): Promise<AdminWebhookEventItem> {
+    const res = await apiClient.post<{ event: AdminWebhookEventItem }>(
+      API_CONFIG.ENDPOINTS.ADMIN.BILLING_WEBHOOK_RETRY(id)
+    );
+    return res.data.event;
   }
 }
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Plus, Save, X } from 'lucide-react';
+import { CheckCircle2, CreditCard, Plus, Save, Sparkles, X } from 'lucide-react';
 import { adminService, AdminSubscriptionPlan } from '../../services/admin.service';
 import { TEMPLATE_QUERY_KEYS } from '../../hooks/useTemplates';
 
@@ -11,20 +11,73 @@ export const AdminPlansPage: React.FC = () => {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
+  const [gatewaySyncMessage, setGatewaySyncMessage] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const plansQuery = useQuery({
     queryKey: ['admin', 'plans'],
     queryFn: () => adminService.listPlans(),
   });
 
+  const syncGatewayMutation = useMutation({
+    mutationFn: (params: {
+      planId: string;
+      provider: 'stripe' | 'razorpay';
+      billingCycle: 'monthly' | 'yearly';
+      currency: string;
+      action: 'validate' | 'create';
+    }) =>
+      adminService.syncPlanWithGateway(params.planId, {
+        provider: params.provider,
+        billingCycle: params.billingCycle,
+        currency: params.currency,
+        action: params.action,
+      }),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'plans'] });
+      if (res.priceId && editingPlan) {
+        setEditingPlan({
+          ...editingPlan,
+          providerIds: { ...editingPlan.providerIds, [res.field]: res.priceId },
+        });
+      }
+      setGatewaySyncMessage({
+        type: res.valid ? 'success' : 'error',
+        message: res.message,
+      });
+    },
+    onError: (err: any) => {
+      setGatewaySyncMessage({
+        type: 'error',
+        message: err?.message || 'Gateway plan sync failed.',
+      });
+    },
+  });
+
   const saveMutation = useMutation({
     mutationFn: async (plan: AdminSubscriptionPlan) => {
+      const editablePayload = {
+        name: plan.name,
+        description: plan.description,
+        priceMonthly: plan.priceMonthly,
+        priceYearly: plan.priceYearly,
+        currency: plan.currency,
+        regionalPricing: plan.regionalPricing || {},
+        features: plan.features || [],
+        limits: plan.limits || {},
+        providerIds: plan.providerIds || {},
+        isActive: plan.isActive,
+        sortOrder: plan.sortOrder,
+      };
       if (isCreating) {
-        const { id: _ignored, ...payload } = plan;
-        return adminService.createPlan(payload);
+        return adminService.createPlan({
+          slug: plan.slug,
+          ...editablePayload,
+        });
       }
-      const { id, slug: _slug, ...payload } = plan;
-      return adminService.updatePlan(id, payload);
+      return adminService.updatePlan(plan.id, editablePayload);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'plans'] });
@@ -40,6 +93,7 @@ export const AdminPlansPage: React.FC = () => {
 
   const openNewPlan = () => {
     setIsCreating(true);
+    setGatewaySyncMessage(null);
     setEditingPlan({
       id: '',
       slug: '',
@@ -48,8 +102,18 @@ export const AdminPlansPage: React.FC = () => {
       priceMonthly: 0,
       priceYearly: 0,
       currency: 'USD',
+      regionalPricing: {
+        USD: { monthly: 0, yearly: 0 },
+        INR: { monthly: 0, yearly: 0 },
+      },
       features: [],
-      limits: { maxResumes: 10, maxExportsPerMonth: 50, aiImports: 3, premiumTemplates: true },
+      limits: {
+        maxResumes: 10,
+        maxExportsPerMonth: 50,
+        aiImports: 3,
+        aiAtsChecks: 5,
+        premiumTemplates: true,
+      },
       providerIds: {
         stripeMonthly: '',
         stripeYearly: '',
@@ -163,6 +227,7 @@ export const AdminPlansPage: React.FC = () => {
             <button
               onClick={() => {
                 setIsCreating(false);
+                setGatewaySyncMessage(null);
                 setEditingPlan(plan);
               }}
               className="mt-4 w-full py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -286,6 +351,117 @@ export const AdminPlansPage: React.FC = () => {
                 </div>
               </div>
 
+              <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                <h4 className="text-xs font-bold uppercase text-slate-400">
+                  Regional Pricing (Stripe USD &amp; Razorpay INR)
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      USD Monthly ($)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={editingPlan.regionalPricing?.USD?.monthly ?? editingPlan.priceMonthly}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setEditingPlan({
+                          ...editingPlan,
+                          regionalPricing: {
+                            ...editingPlan.regionalPricing,
+                            USD: {
+                              monthly: val,
+                              yearly:
+                                editingPlan.regionalPricing?.USD?.yearly ?? editingPlan.priceYearly,
+                            },
+                          },
+                        });
+                      }}
+                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      USD Yearly ($)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={editingPlan.regionalPricing?.USD?.yearly ?? editingPlan.priceYearly}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setEditingPlan({
+                          ...editingPlan,
+                          regionalPricing: {
+                            ...editingPlan.regionalPricing,
+                            USD: {
+                              monthly:
+                                editingPlan.regionalPricing?.USD?.monthly ??
+                                editingPlan.priceMonthly,
+                              yearly: val,
+                            },
+                          },
+                        });
+                      }}
+                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      INR Monthly (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="1"
+                      value={editingPlan.regionalPricing?.INR?.monthly ?? 0}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setEditingPlan({
+                          ...editingPlan,
+                          regionalPricing: {
+                            ...editingPlan.regionalPricing,
+                            INR: {
+                              monthly: val,
+                              yearly: editingPlan.regionalPricing?.INR?.yearly ?? 0,
+                            },
+                          },
+                        });
+                      }}
+                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      INR Yearly (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="1"
+                      value={editingPlan.regionalPricing?.INR?.yearly ?? 0}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setEditingPlan({
+                          ...editingPlan,
+                          regionalPricing: {
+                            ...editingPlan.regionalPricing,
+                            INR: {
+                              monthly: editingPlan.regionalPricing?.INR?.monthly ?? 0,
+                              yearly: val,
+                            },
+                          },
+                        });
+                      }}
+                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="pt-2 border-t border-slate-100 space-y-3">
                 <h4 className="text-xs font-bold uppercase text-slate-400">
                   Features & Usage Limits
@@ -310,7 +486,7 @@ export const AdminPlansPage: React.FC = () => {
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
                   />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Max Resumes (-1 = unlimited)
@@ -378,6 +554,33 @@ export const AdminPlansPage: React.FC = () => {
                       className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs"
                     />
                   </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      AI ATS Checks / Month (-1 = unlimited)
+                    </label>
+                    <input
+                      type="number"
+                      min={-1}
+                      value={
+                        editingPlan.limits?.aiAtsChecks ??
+                        (editingPlan.slug === 'free'
+                          ? 5
+                          : editingPlan.slug === 'pro'
+                            ? 50
+                            : -1)
+                      }
+                      onChange={(e) =>
+                        setEditingPlan({
+                          ...editingPlan,
+                          limits: {
+                            ...editingPlan.limits,
+                            aiAtsChecks: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
                 </div>
                 <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
                   <input
@@ -397,62 +600,110 @@ export const AdminPlansPage: React.FC = () => {
                 </label>
               </div>
 
-              <div className="pt-2 border-t border-slate-100">
-                <h4 className="text-xs font-bold uppercase text-slate-400 mb-2">
-                  Stripe & Razorpay Provider IDs
+              <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                <h4 className="text-xs font-bold uppercase text-slate-400">
+                  Stripe &amp; Razorpay Provider IDs
                 </h4>
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    placeholder="Stripe Monthly Price ID (price_...)"
-                    value={editingPlan.providerIds?.stripeMonthly || ''}
-                    onChange={(e) =>
-                      setEditingPlan({
-                        ...editingPlan,
-                        providerIds: { ...editingPlan.providerIds, stripeMonthly: e.target.value },
-                      })
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Stripe Yearly Price ID (price_...)"
-                    value={editingPlan.providerIds?.stripeYearly || ''}
-                    onChange={(e) =>
-                      setEditingPlan({
-                        ...editingPlan,
-                        providerIds: { ...editingPlan.providerIds, stripeYearly: e.target.value },
-                      })
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Razorpay Monthly Plan ID (plan_...)"
-                    value={editingPlan.providerIds?.razorpayMonthly || ''}
-                    onChange={(e) =>
-                      setEditingPlan({
-                        ...editingPlan,
-                        providerIds: {
-                          ...editingPlan.providerIds,
-                          razorpayMonthly: e.target.value,
-                        },
-                      })
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Razorpay Yearly Plan ID (plan_...)"
-                    value={editingPlan.providerIds?.razorpayYearly || ''}
-                    onChange={(e) =>
-                      setEditingPlan({
-                        ...editingPlan,
-                        providerIds: { ...editingPlan.providerIds, razorpayYearly: e.target.value },
-                      })
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
-                  />
+                {gatewaySyncMessage && (
+                  <div
+                    className={`p-2.5 rounded-lg text-xs border ${
+                      gatewaySyncMessage.type === 'success'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-rose-50 border-rose-200 text-rose-800'
+                    }`}
+                  >
+                    {gatewaySyncMessage.message}
+                  </div>
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {(
+                    [
+                      {
+                        field: 'stripeMonthly',
+                        label: 'Stripe Monthly Price ID (price_...)',
+                        provider: 'stripe' as const,
+                        cycle: 'monthly' as const,
+                        currency: 'USD',
+                      },
+                      {
+                        field: 'stripeYearly',
+                        label: 'Stripe Yearly Price ID (price_...)',
+                        provider: 'stripe' as const,
+                        cycle: 'yearly' as const,
+                        currency: 'USD',
+                      },
+                      {
+                        field: 'razorpayMonthly',
+                        label: 'Razorpay Monthly Plan ID (plan_...)',
+                        provider: 'razorpay' as const,
+                        cycle: 'monthly' as const,
+                        currency: 'INR',
+                      },
+                      {
+                        field: 'razorpayYearly',
+                        label: 'Razorpay Yearly Plan ID (plan_...)',
+                        provider: 'razorpay' as const,
+                        cycle: 'yearly' as const,
+                        currency: 'INR',
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <div key={item.field} className="space-y-1.5">
+                      <input
+                        type="text"
+                        placeholder={item.label}
+                        value={editingPlan.providerIds?.[item.field] || ''}
+                        onChange={(e) =>
+                          setEditingPlan({
+                            ...editingPlan,
+                            providerIds: {
+                              ...editingPlan.providerIds,
+                              [item.field]: e.target.value,
+                            },
+                          })
+                        }
+                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono"
+                      />
+                      {!isCreating && editingPlan.id && editingPlan.slug !== 'free' && (
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            disabled={syncGatewayMutation.isPending}
+                            onClick={() =>
+                              syncGatewayMutation.mutate({
+                                planId: editingPlan.id,
+                                provider: item.provider,
+                                billingCycle: item.cycle,
+                                currency: item.currency,
+                                action: 'validate',
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            Validate
+                          </button>
+                          <button
+                            type="button"
+                            disabled={syncGatewayMutation.isPending}
+                            onClick={() =>
+                              syncGatewayMutation.mutate({
+                                planId: editingPlan.id,
+                                provider: item.provider,
+                                billingCycle: item.cycle,
+                                currency: item.currency,
+                                action: 'create',
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-blue-200 bg-blue-50 text-[11px] font-medium text-blue-700 hover:bg-blue-100"
+                          >
+                            <Sparkles className="w-3 h-3" />
+                            Auto-Create
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
 
