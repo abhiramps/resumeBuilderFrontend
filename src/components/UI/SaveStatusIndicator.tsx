@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertCircle, Check, Loader2, RefreshCw } from "lucide-react";
 import type { AppApiError } from "../../utils/apiError";
+import { humanizeValidationMessage } from "../../utils/errorMessages";
 
 export type SaveStatus = "saved" | "saving" | "unsaved" | "error";
 
@@ -11,6 +12,7 @@ export interface SaveStatusIndicatorProps {
   errorMessage?: string | null;
   saveError?: AppApiError | null;
   onRetry?: () => void;
+  onShowDetails?: () => void;
 }
 
 /**
@@ -24,6 +26,7 @@ export const SaveStatusIndicator: React.FC<SaveStatusIndicatorProps> = ({
   errorMessage,
   saveError,
   onRetry,
+  onShowDetails,
 }) => {
   const resolvedStatus: SaveStatus =
     status ?? (isSaving ? "saving" : hasError ? "error" : "saved");
@@ -42,14 +45,20 @@ export const SaveStatusIndicator: React.FC<SaveStatusIndicatorProps> = ({
   }
 
   if (resolvedStatus === "error") {
+    const isValidationError = saveError?.code === "VALIDATION_ERROR";
     const shortReason = saveError?.isNetworkError
       ? "Offline — saved locally"
       : saveError?.isTimeout
       ? "Save timed out"
       : saveError?.code === "PREMIUM_TEMPLATE_REQUIRED"
       ? "Pro template required"
+      : isValidationError
+      ? "Not saved — invalid input"
       : "Save failed";
-    const fullDetail = saveError?.message || errorMessage || "Changes are backed up locally. Click Retry to save.";
+    const rawDetail = saveError?.message || errorMessage || "";
+    const fullDetail =
+      (rawDetail ? humanizeValidationMessage(rawDetail) : "") ||
+      "Changes are backed up locally. Click Retry to save.";
 
     return (
       <div
@@ -57,11 +66,22 @@ export const SaveStatusIndicator: React.FC<SaveStatusIndicatorProps> = ({
         role="alert"
         title={fullDetail}
       >
-        <span className="inline-flex items-center gap-1 text-[12px] font-semibold">
-          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-          <span className="truncate max-w-[190px] sm:max-w-[260px]">{shortReason}</span>
-        </span>
-        {onRetry && (
+        {onShowDetails ? (
+          <button
+            type="button"
+            onClick={onShowDetails}
+            className="inline-flex items-center gap-1 text-[12px] font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger rounded text-left"
+          >
+            <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate max-w-[190px] sm:max-w-[260px]">{shortReason}</span>
+          </button>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[12px] font-semibold">
+            <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate max-w-[190px] sm:max-w-[260px]">{shortReason}</span>
+          </span>
+        )}
+        {onRetry && !isValidationError && (
           <button
             type="button"
             onClick={onRetry}

@@ -38,6 +38,134 @@ export interface PresentErrorOptions {
   fallbackMessage?: string;
 }
 
+export interface ResumeFieldTarget {
+  sectionTarget: string;
+  field?: string;
+  label: string;
+}
+
+const RESUME_FIELD_LABELS: Record<string, string> = {
+  linkedin: 'LinkedIn URL',
+  github: 'GitHub URL',
+  githuburl: 'Project GitHub URL',
+  portfolio: 'Portfolio URL',
+  website: 'Website URL',
+  liveurl: 'Project live URL',
+  email: 'Email address',
+  fullname: 'Full name',
+  phone: 'Phone number',
+  location: 'Location',
+  summary: 'Professional summary',
+  credentialid: 'Credential ID',
+};
+
+function labelFromFieldPath(fieldPath: string): string {
+  const cleaned = fieldPath.replace(/\[\d+\]/g, '');
+  const parts = cleaned
+    .split('.')
+    .filter((p) => p && p.toLowerCase() !== 'content' && p.toLowerCase() !== 'personalinfo' && !/^\d+$/.test(p));
+  const leaf = parts[parts.length - 1] || cleaned;
+  const lowerLeaf = leaf.toLowerCase();
+
+  if (lowerLeaf === 'url') {
+    const parent = (parts[parts.length - 2] || '').toLowerCase();
+    if (parent === 'certifications') return 'Credential URL';
+    if (parent === 'projects') return 'Project URL';
+    return 'URL';
+  }
+
+  if (RESUME_FIELD_LABELS[lowerLeaf]) {
+    return RESUME_FIELD_LABELS[lowerLeaf];
+  }
+
+  const spaced = leaf
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : fieldPath;
+}
+
+/**
+ * Turn raw Joi/backend validation strings (e.g. "Content.personalInfo.linkedin must be a valid uri")
+ * into clear, human-readable text while leaving already-friendly messages intact.
+ */
+export function humanizeValidationMessage(rawMessage: string, fieldPath?: string): string {
+  const trimmed = (rawMessage || '').trim();
+  if (!trimmed) return '';
+
+  let msg = trimmed.replace(/^"?((?:content|personalInfo)(?:\.[a-zA-Z0-9_\[\]-]+)+)"?\s+/i, (_m, path: string) => {
+    return `${labelFromFieldPath(fieldPath || path)} `;
+  });
+
+  msg = msg
+    .replace(
+      /must be a valid uri with a scheme matching.*$/i,
+      'must be a valid URL starting with http:// or https://'
+    )
+    .replace(/must be a valid uri$/i, 'must be a valid URL starting with http:// or https://');
+
+  return msg.charAt(0).toUpperCase() + msg.slice(1);
+}
+
+/**
+ * Map a backend validation field path (e.g. "content.personalInfo.linkedin")
+ * to an editor section + optional field key so the UI can jump straight to it.
+ */
+export function resolveResumeFieldTarget(fieldPath: string): ResumeFieldTarget | null {
+  if (!fieldPath) return null;
+  const normalized = fieldPath
+    .replace(/\[\d+\]/g, '')
+    .replace(/^content\./i, '')
+    .trim();
+  const segments = normalized.split('.').filter((s) => s && !/^\d+$/.test(s));
+  if (segments.length === 0) return null;
+
+  const root = segments[0].toLowerCase();
+  const leaf = segments[segments.length - 1];
+  const lowerLeaf = leaf?.toLowerCase();
+
+  if (root === 'personalinfo') {
+    const fieldMap: Record<string, { field: string; label: string }> = {
+      fullname: { field: 'fullName', label: 'Full name' },
+      title: { field: 'title', label: 'Professional title' },
+      email: { field: 'email', label: 'Email' },
+      phone: { field: 'phone', label: 'Phone number' },
+      location: { field: 'location', label: 'Location' },
+      linkedin: { field: 'linkedin', label: 'LinkedIn URL' },
+      github: { field: 'github', label: 'GitHub URL' },
+      portfolio: { field: 'portfolio', label: 'Portfolio URL' },
+      website: { field: 'portfolio', label: 'Portfolio URL' },
+    };
+    const matched = lowerLeaf ? fieldMap[lowerLeaf] : undefined;
+    return {
+      sectionTarget: 'personal-info',
+      field: matched?.field,
+      label: matched?.label || 'Personal details',
+    };
+  }
+
+  switch (root) {
+    case 'summary':
+      return { sectionTarget: 'summary', label: 'Professional Summary' };
+    case 'experience':
+      return { sectionTarget: 'experience', label: 'Work Experience' };
+    case 'education':
+      return { sectionTarget: 'education', label: 'Education' };
+    case 'skills':
+      return { sectionTarget: 'skills', label: 'Skills' };
+    case 'projects':
+      return { sectionTarget: 'projects', label: 'Projects' };
+    case 'certifications':
+      return { sectionTarget: 'certifications', label: 'Certifications' };
+    case 'additionalinfo':
+      return { sectionTarget: 'additional-info', label: 'Additional Information' };
+    case 'layout':
+      return { sectionTarget: 'design', label: 'Design' };
+    default:
+      return null;
+  }
+}
+
 /**
  * Translate any API or runtime error into a clear, user-friendly presentation
  * with a consistent title, message, severity, field errors, and recovery CTA.
@@ -46,7 +174,11 @@ export function presentError(err: unknown, options: PresentErrorOptions = {}): P
   const { billingEnabled = true, fallbackMessage } = options;
   const apiErr = normalizeError(err, fallbackMessage);
   const details = apiErr.details;
-  const fieldErrors = extractFieldErrors(apiErr);
+  const rawFieldErrors = extractFieldErrors(apiErr);
+  const fieldErrors: Record<string, string> = {};
+  for (const [field, msg] of Object.entries(rawFieldErrors)) {
+    fieldErrors[field] = humanizeValidationMessage(msg, field);
+  }
 
   const base = (
     overrides: Partial<Omit<PresentedError, 'code' | 'status' | 'fieldErrors' | 'error'>>
@@ -307,11 +439,17 @@ export function presentError(err: unknown, options: PresentErrorOptions = {}): P
         action: { label: 'Retry', kind: 'retry' },
       });
 
-    case 'VALIDATION_ERROR':
+    case 'VALIDATION_ERROR': {
+      const firstFieldEntry = Object.entries(fieldErrors)[0];
+      const humanizedMessage =
+        humanizeValidationMessage(apiErr.message, firstFieldEntry?.[0]) ||
+        firstFieldEntry?.[1] ||
+        'Please review the highlighted fields and try again.';
       return base({
         title: 'Check your input',
-        message: apiErr.message || 'Please review the highlighted fields and try again.',
+        message: humanizedMessage,
       });
+    }
 
     case 'RESUME_NOT_FOUND':
       return base({

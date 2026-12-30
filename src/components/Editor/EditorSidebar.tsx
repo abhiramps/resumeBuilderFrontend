@@ -525,7 +525,10 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
           totalSteps={totalSteps}
           onBackToOutline={() => navigateToSection(null)}
         >
-          <PersonalInfoEditor focusField={focusField} />
+          <PersonalInfoEditor
+            focusField={focusField}
+            focusNonce={focusSectionRequest?.nonce}
+          />
         </SectionDetailShell>
       );
     }

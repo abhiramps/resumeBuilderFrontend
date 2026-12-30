@@ -14,8 +14,8 @@ import { useResumeContext } from '../contexts/ResumeContext';
 import { useToast } from '../contexts/ToastContext';
 import { useUpgradePrompt } from '../contexts/UpgradePromptContext';
 import { PDFExportProvider, usePDFExportContext } from '../contexts/PDFExportContext';
-import { isUpgradeError } from '../utils/apiError';
-import { presentError } from '../utils/errorMessages';
+import { AppApiError, isUpgradeError } from '../utils/apiError';
+import { presentError, resolveResumeFieldTarget } from '../utils/errorMessages';
 import { EditorSidebar } from '../components/Editor/EditorSidebar';
 import { ATSScorePanel } from '../components/Editor/ATSScorePanel';
 import { PreviewContainer } from '../components/Preview/PreviewContainer';
@@ -32,8 +32,11 @@ import {
 import { usePDFExport, formatExportFileName } from '../hooks/usePDFExport';
 import { useReactToPrint } from 'react-to-print';
 import {
+  AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Download,
+  RefreshCw,
   Share2,
   History,
   Printer,
@@ -48,6 +51,7 @@ import {
   Check,
   ChevronDown,
   HelpCircle,
+  X,
 } from 'lucide-react';
 import { QuickStartTutorial } from '../components/Tutorial';
 import { SEO } from '../components/common/SEO';
@@ -203,6 +207,7 @@ const EditorPageContent: React.FC = () => {
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
   const [isNewResume, setIsNewResume] = useState(false);
+  const [dismissedSaveError, setDismissedSaveError] = useState<AppApiError | string | null>(null);
 
   const isMac = typeof navigator !== 'undefined' && /MAC/i.test(navigator.platform);
   const undoShortcut = isMac ? '⌘Z' : 'Ctrl+Z';
@@ -459,6 +464,7 @@ const EditorPageContent: React.FC = () => {
 
   const handleManualSave = useCallback(async () => {
     if (!currentResume) return;
+    setDismissedSaveError(null);
     try {
       await updateResume({
         title: editedTitle || currentResume.title,
@@ -466,11 +472,12 @@ const EditorPageContent: React.FC = () => {
         content: frontendResumeToBackendContent(resume),
       });
     } catch {
-      // Surfaced cleanly via SaveStatusIndicator + Retry
+      // Surfaced cleanly via SaveStatusIndicator + Save Error Banner
     }
   }, [resume, currentResume, updateResume, editedTitle]);
 
   const handleRetrySave = useCallback(async () => {
+    setDismissedSaveError(null);
     try {
       await retrySave();
     } catch {
@@ -685,6 +692,7 @@ const EditorPageContent: React.FC = () => {
                 errorMessage={error}
                 saveError={lastError}
                 onRetry={saveStatus === 'error' || saveStatus === 'unsaved' ? handleRetrySave : undefined}
+                onShowDetails={saveStatus === 'error' ? () => setDismissedSaveError(null) : undefined}
               />
             </div>
           </div>
@@ -902,6 +910,104 @@ const EditorPageContent: React.FC = () => {
           </div>
         </div>
       </header>
+
+      {/* Save Error Banner: surfaces the exact reason whenever saving fails */}
+      {saveStatus === 'error' &&
+        (lastError || error) &&
+        dismissedSaveError !== (lastError || error) &&
+        (() => {
+          const activeSaveErr = lastError || error;
+          const presented = presentError(activeSaveErr, {
+            fallbackMessage: 'Your latest changes could not be saved to the server.',
+          });
+          const fieldItems = Object.entries(presented.fieldErrors).map(([field, msg]) => ({
+            field,
+            message: msg,
+            target: resolveResumeFieldTarget(field),
+          }));
+          const singleTarget = fieldItems.length === 1 ? fieldItems[0].target : null;
+          const isValidationErr = presented.code === 'VALIDATION_ERROR';
+
+          return (
+            <div
+              role="alert"
+              className="bg-danger-soft border-b border-danger/25 text-danger px-3 sm:px-5 py-2.5 flex items-start justify-between gap-3 print:hidden flex-shrink-0"
+            >
+              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1 text-[13px] leading-snug">
+                  {fieldItems.length > 1 ? (
+                    <>
+                      <p className="font-semibold">
+                        Couldn&apos;t save resume — please fix these fields:
+                      </p>
+                      <ul className="mt-1 space-y-1">
+                        {fieldItems.map((item) => (
+                          <li key={item.field} className="flex flex-wrap items-center gap-2">
+                            <span>• {item.message}</span>
+                            {item.target && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleJumpToSection(
+                                    item.target!.sectionTarget,
+                                    item.target!.field
+                                  )
+                                }
+                                className="inline-flex items-center gap-0.5 font-semibold underline hover:opacity-80"
+                              >
+                                <span>Fix {item.target.label}</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p className="break-words">
+                      <span className="font-semibold">Couldn&apos;t save resume: </span>
+                      <span>{fieldItems[0]?.message || presented.message}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 flex-shrink-0">
+                {singleTarget && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleJumpToSection(singleTarget.sectionTarget, singleTarget.field)
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control bg-danger text-white text-[12px] font-semibold hover:opacity-90 transition-opacity"
+                  >
+                    <span>Fix {singleTarget.label}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {!isValidationErr && (
+                  <button
+                    type="button"
+                    onClick={handleRetrySave}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control bg-danger text-white text-[12px] font-semibold hover:opacity-90 transition-opacity"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Retry</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDismissedSaveError(activeSaveErr)}
+                  aria-label="Dismiss save error"
+                  className="p-1 rounded-control hover:bg-danger/10 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
       {/* Main Workspace */}
       <div className="flex-1 flex min-h-0 overflow-hidden print:overflow-visible print:block">
