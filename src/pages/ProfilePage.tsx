@@ -22,6 +22,7 @@ import {
   useUserSubscription,
 } from '../hooks/useBilling';
 import { usePublicConfig } from '../hooks/useTemplates';
+import { formatLimitValue } from '../utils/planFormatting';
 import { Check, CreditCard, Crown, ExternalLink } from 'lucide-react';
 
 export const ProfilePage: React.FC = () => {
@@ -303,6 +304,36 @@ export const ProfilePage: React.FC = () => {
                       </div>
                     )}
                   </div>
+
+                  {/* Included Plan Quotas */}
+                  {subSummary?.limits && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 border-t border-border-ui">
+                      <div className="rounded-control bg-canvas border border-border-ui/80 px-3 py-2">
+                        <p className="text-[11px] text-ink-muted">Resumes</p>
+                        <p className="text-xs font-bold text-ink mt-0.5">
+                          {formatLimitValue(subSummary.limits.maxResumes)}
+                        </p>
+                      </div>
+                      <div className="rounded-control bg-canvas border border-border-ui/80 px-3 py-2">
+                        <p className="text-[11px] text-ink-muted">AI Imports</p>
+                        <p className="text-xs font-bold text-ink mt-0.5">
+                          {formatLimitValue(subSummary.limits.aiImports, ' / mo')}
+                        </p>
+                      </div>
+                      <div className="rounded-control bg-canvas border border-border-ui/80 px-3 py-2">
+                        <p className="text-[11px] text-ink-muted">AI ATS Checks</p>
+                        <p className="text-xs font-bold text-ink mt-0.5">
+                          {formatLimitValue(subSummary.limits.aiAtsChecks, ' / mo')}
+                        </p>
+                      </div>
+                      <div className="rounded-control bg-canvas border border-border-ui/80 px-3 py-2">
+                        <p className="text-[11px] text-ink-muted">Templates</p>
+                        <p className="text-xs font-bold text-ink mt-0.5">
+                          {subSummary.limits.premiumTemplates ? 'All Free & Pro' : 'Free ATS set'}
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Action Buttons */}
                   <div className="flex flex-wrap gap-2.5 pt-2 border-t border-border-ui">
