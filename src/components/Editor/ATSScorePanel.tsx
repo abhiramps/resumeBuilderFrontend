@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Check,
   AlertCircle,
@@ -20,7 +21,9 @@ import type {
 } from '../../types/resume.types';
 import type { AtsSuggestion, AtsSuggestionPriority } from '../../types/ats.types';
 import { useAtsAnalysis } from '../../hooks/useAtsAnalysis';
+import { usePublicConfig } from '../../hooks/useTemplates';
 import { extractPlaceholders } from '../../utils/atsPayload';
+import { InlineAlert } from '../UI/InlineAlert';
 
 interface ATSScorePanelProps {
   validation: ATSValidation;
@@ -227,9 +230,19 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
   className = '',
   onJumpToSection,
 }) => {
+  const navigate = useNavigate();
+  const { data: publicConfig } = usePublicConfig();
+  const billingEnabled = publicConfig?.billing?.enabled !== false;
   const [tab, setTab] = useState<PanelTab>('overview');
+  const [errorDismissed, setErrorDismissed] = useState(false);
   const ai = useAtsAnalysis({ resume, resumeId, ruleScore: validation.score, dispatch });
   const { result } = ai;
+
+  React.useEffect(() => {
+    if (ai.error) {
+      setErrorDismissed(false);
+    }
+  }, [ai.error]);
 
   const checks: ATSCheckItem[] = validation.checks ?? [];
   const failedChecks = checks.filter((c) => !c.passed);
@@ -345,10 +358,35 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
         ))}
       </div>
 
-      {ai.error && (
-        <div role="alert" className="rounded-[12px] bg-danger-soft border border-danger/20 px-4 py-3 text-[13px] text-danger">
-          {ai.error.message}
-        </div>
+      {ai.error && !errorDismissed && (
+        <InlineAlert
+          variant={ai.error.code === 'AI_QUOTA_EXCEEDED' ? 'warning' : 'error'}
+          title={
+            ai.error.code === 'AI_QUOTA_EXCEEDED'
+              ? 'Monthly AI limit reached'
+              : ai.error.code === 'AI_TIMEOUT'
+              ? 'AI analysis timed out'
+              : ai.error.code === 'NETWORK_ERROR'
+              ? 'Connection issue'
+              : 'AI analysis unavailable'
+          }
+          message={ai.error.message}
+          action={
+            ai.error.code === 'AI_QUOTA_EXCEEDED' && billingEnabled
+              ? {
+                  label: 'Upgrade Plan',
+                  onClick: () => navigate('/pricing'),
+                }
+              : ai.error.code !== 'AI_QUOTA_EXCEEDED'
+              ? {
+                  label: 'Try again',
+                  icon: 'retry',
+                  onClick: () => void ai.run(),
+                }
+              : undefined
+          }
+          onDismiss={() => setErrorDismissed(true)}
+        />
       )}
 
       {/* ---------------- Overview ---------------- */}
@@ -392,9 +430,22 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
             {renderRunButton()}
             {quotaText && <p className="text-[12px] text-ink-muted">{quotaText}</p>}
             {quotaExhausted && (
-              <p className="text-[12px] text-warning">
-                You&apos;ve reached your AI analysis limit for this period. Rule-based checks still update live.
-              </p>
+              <div className="rounded-control bg-warning-soft border border-warning/30 p-3 space-y-2">
+                <p className="text-[12.5px] text-ink leading-snug">
+                  You&apos;ve reached your monthly AI ATS check limit. Rule-based checks still update live
+                  {billingEnabled ? ', or upgrade your plan for more monthly AI checks.' : '.'}
+                </p>
+                {billingEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/pricing')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-accent text-white text-[12px] font-semibold hover:bg-accent-hover transition-colors"
+                  >
+                    <span>Upgrade Plan</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             )}
             <p className="text-[11px] text-ink-muted leading-relaxed">
               Running AI analysis sends your resume text (and job description, if added) to our AI provider.

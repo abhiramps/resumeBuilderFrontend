@@ -10,21 +10,27 @@ import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 import { Modal } from '../components/UI/Modal';
 import { BrandMark } from '../components/UI/BrandMark';
+import { InlineAlert } from '../components/UI/InlineAlert';
+import { useToast } from '../contexts/ToastContext';
 import { ArrowLeft, Copy, Check, Globe, Lock, Eye, Calendar, ExternalLink } from 'lucide-react';
 import { SEO } from '../components/common/SEO';
 
 export const SharePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const toast = useToast();
   const {
     shareLink,
     isShared,
     analytics,
     isLoading,
+    isQueryError,
     error,
     createShareLink,
     revokeShareLink,
     getAnalytics,
+    refetchShare,
+    clearError,
   } = useSharing(id!);
 
   const [copied, setCopied] = useState(false);
@@ -68,6 +74,9 @@ export const SharePage: React.FC = () => {
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       console.error('Failed to copy link:', err);
+      toast.error('Could not copy link automatically. Select and copy the URL manually.', {
+        title: 'Clipboard unavailable',
+      });
     }
   };
 
@@ -94,9 +103,17 @@ export const SharePage: React.FC = () => {
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {error && (
-          <div className="rounded-control bg-danger-soft border border-danger/25 px-4 py-3 text-[14px] text-danger">
-            {error}
-          </div>
+          <InlineAlert
+            variant="error"
+            title={isQueryError ? 'Unable to load sharing settings' : 'Sharing action failed'}
+            message={error}
+            action={
+              isQueryError
+                ? { label: 'Try again', icon: 'retry', onClick: () => void refetchShare() }
+                : undefined
+            }
+            onDismiss={!isQueryError ? clearError : undefined}
+          />
         )}
 
         {isLoading && (
@@ -105,7 +122,7 @@ export const SharePage: React.FC = () => {
           </div>
         )}
 
-        {!isLoading && !isShared && (
+        {!isLoading && !isQueryError && !isShared && (
           <div className="bg-surface border border-border-ui rounded-card p-8 text-center max-w-xl mx-auto space-y-4">
             <div className="mx-auto w-12 h-12 bg-accent-soft rounded-control flex items-center justify-center text-accent">
               <Lock className="w-6 h-6" />

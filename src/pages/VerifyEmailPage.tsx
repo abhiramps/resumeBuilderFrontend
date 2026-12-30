@@ -3,6 +3,8 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { AuthSplitLayout } from '../components/Layout/AuthSplitLayout';
 import { Button } from '../components/UI/Button';
 import { API_CONFIG } from '../config/api.config';
+import { apiClient } from '../utils/axios';
+import { presentError } from '../utils/errorMessages';
 import { useAuth } from '../contexts/AuthContext';
 import { SEO } from '../components/common/SEO';
 import { Check, AlertCircle } from 'lucide-react';
@@ -19,35 +21,25 @@ export const VerifyEmailPage: React.FC = () => {
   useEffect(() => {
     if (!token) {
       setStatus('error');
-      setErrorMessage('No verification token provided.');
+      setErrorMessage('No verification token was provided in this link.');
       return;
     }
 
     const verifyEmail = async () => {
       try {
-        const response = await fetch(`${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.AUTH.VERIFY}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token }),
+        await apiClient.post(API_CONFIG.ENDPOINTS.AUTH.VERIFY, { token });
+        setStatus('success');
+        await refreshAuth().catch(() => {});
+      } catch (err) {
+        const presented = presentError(err, {
+          fallbackMessage: 'Verification failed. This link may be invalid or expired.',
         });
-
-        if (response.ok) {
-          setStatus('success');
-          await refreshAuth();
-        } else {
-          const data = await response.json();
-          setStatus('error');
-          setErrorMessage(
-            data.error?.message || 'Verification failed. The link may be invalid or expired.'
-          );
-        }
-      } catch {
         setStatus('error');
-        setErrorMessage('Network error. Please try again later.');
+        setErrorMessage(presented.message);
       }
     };
 
-    verifyEmail();
+    void verifyEmail();
   }, [token, refreshAuth]);
 
   return (

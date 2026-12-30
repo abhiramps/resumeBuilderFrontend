@@ -11,9 +11,12 @@ import {
   ChevronUp,
   Sparkles,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useResumeBackend } from '../../contexts/ResumeBackendContext';
 import { useTemplates, usePublicConfig } from '../../hooks/useTemplates';
+import { AppApiError, normalizeError } from '../../utils/apiError';
+import { presentError } from '../../utils/errorMessages';
 import { defaultSections } from '../../constants/defaultResume';
 import {
   LiveResumeThumbnail,
@@ -21,6 +24,7 @@ import {
   getSamplePreviewResume,
 } from '../Templates/LiveResumeThumbnail';
 import { Button } from './Button';
+import { InlineAlert } from './InlineAlert';
 import { Input } from './Input';
 import { BrandMark } from './BrandMark';
 import type { ResumeContent } from '../../types/api.types';
@@ -71,15 +75,17 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
   onSwitchToImport,
   onCreated,
 }) => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { createResume, updateResume } = useResumeBackend();
   const { templates } = useTemplates();
   const { data: publicConfig } = usePublicConfig();
+  const billingEnabled = publicConfig?.billing?.enabled !== false;
 
   const [step, setStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [creationPhase, setCreationPhase] = useState<'idle' | 'creating' | 'styling' | 'opening'>('idle');
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<AppApiError | null>(null);
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
   const wasOpenRef = useRef(false);
 
@@ -264,8 +270,8 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
       setCreationPhase('opening');
       await new Promise((resolve) => setTimeout(resolve, 180));
       onCreated(created.id);
-    } catch (err: any) {
-      setSubmitError(err?.message || 'Could not create resume. Please try again.');
+    } catch (err: unknown) {
+      setSubmitError(normalizeError(err, 'Could not create resume. Please try again.'));
       setCreationPhase('idle');
       setIsSubmitting(false);
     }
@@ -431,14 +437,29 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
           onFocusCapture={handleMobileFocusCapture}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 custom-scrollbar space-y-5"
         >
-          {submitError && (
-            <div
-              role="alert"
-              className="rounded-control bg-danger-soft border border-danger/25 px-4 py-3 text-[13px] font-medium text-danger"
-            >
-              {submitError}
-            </div>
-          )}
+          {submitError && (() => {
+            const presented = presentError(submitError, { billingEnabled });
+            return (
+              <InlineAlert
+                variant={presented.severity}
+                title={presented.title}
+                message={presented.message}
+                fieldErrors={presented.fieldErrors}
+                action={
+                  presented.action?.kind === 'upgrade'
+                    ? {
+                        label: presented.action.label,
+                        onClick: () => {
+                          onClose();
+                          navigate(presented.action?.to || '/pricing');
+                        },
+                      }
+                    : undefined
+                }
+                onDismiss={() => setSubmitError(null)}
+              />
+            );
+          })()}
 
           {/* STEP 1: Basics & Template */}
           {step === 0 && (

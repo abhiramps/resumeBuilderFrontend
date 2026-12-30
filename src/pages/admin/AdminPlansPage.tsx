@@ -14,6 +14,9 @@ import {
   isPlanHighlighted,
   normalizePlanLimits,
 } from '../../utils/planFormatting';
+import { AppApiError, normalizeError } from '../../utils/apiError';
+import { presentError } from '../../utils/errorMessages';
+import { InlineAlert } from '../../components/UI/InlineAlert';
 
 export const AdminPlansPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -23,6 +26,7 @@ export const AdminPlansPage: React.FC = () => {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
+  const [modalError, setModalError] = useState<AppApiError | null>(null);
   const [gatewaySyncMessage, setGatewaySyncMessage] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -127,16 +131,18 @@ export const AdminPlansPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: TEMPLATE_QUERY_KEYS.publicConfig });
       setEditingPlan(null);
       setIsCreating(false);
+      setModalError(null);
       setFeedback({ type: 'success', message: 'Subscription plan saved.' });
     },
-    onError: (err: any) => {
-      setFeedback({ type: 'error', message: err.message || 'Failed to save plan.' });
+    onError: (err: unknown) => {
+      setModalError(normalizeError(err, 'Failed to save plan.'));
     },
   });
 
   const openNewPlan = () => {
     setIsCreating(true);
     setGatewaySyncMessage(null);
+    setModalError(null);
     setEditingPlan({
       id: '',
       slug: '',
@@ -196,15 +202,24 @@ export const AdminPlansPage: React.FC = () => {
       </div>
 
       {feedback && (
-        <div
-          className={`p-3.5 rounded-lg text-sm border ${
-            feedback.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
-          }`}
-        >
-          {feedback.message}
-        </div>
+        <InlineAlert
+          variant={feedback.type}
+          message={feedback.message}
+          onDismiss={() => setFeedback(null)}
+        />
+      )}
+
+      {plansQuery.isError && (
+        <InlineAlert
+          variant="error"
+          title="Could not load subscription plans"
+          message={presentError(plansQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void plansQuery.refetch(),
+          }}
+        />
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -359,6 +374,7 @@ export const AdminPlansPage: React.FC = () => {
                 onClick={() => {
                   setIsCreating(false);
                   setGatewaySyncMessage(null);
+                  setModalError(null);
                   setEditingPlan(plan);
                 }}
                 className="mt-4 w-full py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-800 hover:bg-slate-100 inline-flex items-center justify-center gap-1.5 transition-colors"
@@ -379,11 +395,17 @@ export const AdminPlansPage: React.FC = () => {
           isSaving={saveMutation.isPending}
           syncingField={syncingField}
           gatewaySyncMessage={gatewaySyncMessage}
+          submitError={modalError}
+          onDismissSubmitError={() => setModalError(null)}
           onClose={() => {
             setEditingPlan(null);
             setIsCreating(false);
+            setModalError(null);
           }}
-          onSave={(updated) => saveMutation.mutate(updated)}
+          onSave={(updated) => {
+            setModalError(null);
+            saveMutation.mutate(updated);
+          }}
           onSyncGateway={(req) => syncGatewayMutation.mutate(req)}
         />
       )}

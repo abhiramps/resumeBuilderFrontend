@@ -1,14 +1,35 @@
-
-
 import React, { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { AuthSplitLayout } from '../components/Layout/AuthSplitLayout';
 import { SEO } from '../components/common/SEO';
 
 export const OAuthCallbackPage: React.FC = () => {
     const navigate = useNavigate();
+    const location = useLocation();
     const { isAuthenticated, error } = useAuth();
+
+    // Immediately detect OAuth provider errors / user cancellation in query or hash
+    useEffect(() => {
+        const searchParams = new URLSearchParams(location.search);
+        const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+        const oauthError = searchParams.get('error') || hashParams.get('error');
+        const oauthDesc = (
+            searchParams.get('error_description') ||
+            hashParams.get('error_description') ||
+            ''
+        ).toLowerCase();
+
+        if (oauthError) {
+            const isCancelled =
+                oauthError === 'access_denied' ||
+                oauthDesc.includes('cancel') ||
+                oauthDesc.includes('denied');
+            navigate(isCancelled ? '/login?error=oauth_cancelled' : '/login?error=oauth_failed', {
+                replace: true,
+            });
+        }
+    }, [location.search, location.hash, navigate]);
 
     useEffect(() => {
         if (isAuthenticated) {
@@ -20,7 +41,7 @@ export const OAuthCallbackPage: React.FC = () => {
         const timer = setTimeout(() => {
             if (!isAuthenticated) {
                 console.error("OAuth callback timeout");
-                navigate('/login?error=timeout');
+                navigate('/login?error=timeout', { replace: true });
             }
         }, 10000);
 

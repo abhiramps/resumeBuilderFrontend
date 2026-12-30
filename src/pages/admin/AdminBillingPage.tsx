@@ -25,6 +25,8 @@ import {
   GatewayConnectionTestResult,
 } from '../../services/admin.service';
 import { API_CONFIG } from '../../config/api.config';
+import { InlineAlert } from '../../components/UI/InlineAlert';
+import { presentError } from '../../utils/errorMessages';
 import { TEMPLATE_QUERY_KEYS } from '../../hooks/useTemplates';
 
 type BillingTab = 'gateways' | 'subscriptions' | 'payments' | 'webhooks';
@@ -62,6 +64,8 @@ export const AdminBillingPage: React.FC = () => {
   const [refundTarget, setRefundTarget] = useState<AdminPaymentItem | null>(null);
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
+  const [cancelModalError, setCancelModalError] = useState<string | null>(null);
+  const [refundModalError, setRefundModalError] = useState<string | null>(null);
 
   // Webhooks filter state
   const [whProvider, setWhProvider] = useState('');
@@ -167,10 +171,13 @@ export const AdminBillingPage: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'billing'] });
       setCancelTarget(null);
+      setCancelModalError(null);
       setFeedback({ type: 'success', message: 'Subscription cancelled.' });
     },
-    onError: (err: any) => {
-      setFeedback({ type: 'error', message: err?.message || 'Failed to cancel subscription.' });
+    onError: (err: unknown) => {
+      setCancelModalError(
+        presentError(err, { fallbackMessage: 'Failed to cancel subscription.' }).message
+      );
     },
   });
 
@@ -180,6 +187,7 @@ export const AdminBillingPage: React.FC = () => {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'billing'] });
       setRefundTarget(null);
+      setRefundModalError(null);
       setRefundAmount('');
       setRefundReason('');
       setFeedback({
@@ -187,8 +195,10 @@ export const AdminBillingPage: React.FC = () => {
         message: `Refund ${data.refund.refundId} issued successfully.`,
       });
     },
-    onError: (err: any) => {
-      setFeedback({ type: 'error', message: err?.message || 'Failed to issue refund.' });
+    onError: (err: unknown) => {
+      setRefundModalError(
+        presentError(err, { fallbackMessage: 'Failed to issue refund.' }).message
+      );
     },
   });
 
@@ -336,6 +346,61 @@ export const AdminBillingPage: React.FC = () => {
           );
         })}
       </div>
+
+      {(overviewQuery.isError || gatewayStatusQuery.isError) && (
+        <InlineAlert
+          variant="error"
+          title="Could not load billing status"
+          message={presentError(overviewQuery.error || gatewayStatusQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => {
+              void overviewQuery.refetch();
+              void gatewayStatusQuery.refetch();
+            },
+          }}
+        />
+      )}
+
+      {activeTab === 'subscriptions' && subscriptionsQuery.isError && (
+        <InlineAlert
+          variant="error"
+          title="Could not load subscriptions"
+          message={presentError(subscriptionsQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void subscriptionsQuery.refetch(),
+          }}
+        />
+      )}
+
+      {activeTab === 'payments' && paymentsQuery.isError && (
+        <InlineAlert
+          variant="error"
+          title="Could not load payments"
+          message={presentError(paymentsQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void paymentsQuery.refetch(),
+          }}
+        />
+      )}
+
+      {activeTab === 'webhooks' && webhooksQuery.isError && (
+        <InlineAlert
+          variant="error"
+          title="Could not load webhook events"
+          message={presentError(webhooksQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void webhooksQuery.refetch(),
+          }}
+        />
+      )}
 
       {/* ==================== TAB 1: GATEWAYS & CONTROLS ==================== */}
       {activeTab === 'gateways' && gw && (
@@ -1051,6 +1116,13 @@ export const AdminBillingPage: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4">
             <h3 className="font-bold text-slate-900">Cancel Subscription</h3>
+            {cancelModalError && (
+              <InlineAlert
+                variant="error"
+                message={cancelModalError}
+                onDismiss={() => setCancelModalError(null)}
+              />
+            )}
             <p className="text-xs text-slate-600">
               Cancel <strong>{cancelTarget.user.email}</strong>&apos;s{' '}
               <span className="capitalize">{cancelTarget.planId}</span> subscription (
@@ -1066,16 +1138,20 @@ export const AdminBillingPage: React.FC = () => {
             </label>
             <div className="flex justify-end gap-2 pt-2">
               <button
-                onClick={() => setCancelTarget(null)}
+                onClick={() => {
+                  setCancelTarget(null);
+                  setCancelModalError(null);
+                }}
                 className="px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg"
               >
                 Close
               </button>
               <button
                 disabled={cancelSubMutation.isPending}
-                onClick={() =>
-                  cancelSubMutation.mutate({ id: cancelTarget.id, immediate: cancelImmediate })
-                }
+                onClick={() => {
+                  setCancelModalError(null);
+                  cancelSubMutation.mutate({ id: cancelTarget.id, immediate: cancelImmediate });
+                }}
                 className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg"
               >
                 {cancelSubMutation.isPending ? 'Cancelling...' : 'Confirm Cancel'}
@@ -1091,6 +1167,7 @@ export const AdminBillingPage: React.FC = () => {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              setRefundModalError(null);
               refundMutation.mutate({
                 id: refundTarget.id,
                 amount: refundAmount ? Number(refundAmount) : undefined,
@@ -1100,6 +1177,13 @@ export const AdminBillingPage: React.FC = () => {
             className="bg-white rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4"
           >
             <h3 className="font-bold text-slate-900">Issue Refund</h3>
+            {refundModalError && (
+              <InlineAlert
+                variant="error"
+                message={refundModalError}
+                onDismiss={() => setRefundModalError(null)}
+              />
+            )}
             <p className="text-xs text-slate-600">
               Payment of <strong>{refundTarget.currency} {refundTarget.amount.toFixed(2)}</strong>{' '}
               via <span className="capitalize">{refundTarget.provider}</span> ({refundTarget.user.email}).
@@ -1134,7 +1218,10 @@ export const AdminBillingPage: React.FC = () => {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setRefundTarget(null)}
+                onClick={() => {
+                  setRefundTarget(null);
+                  setRefundModalError(null);
+                }}
                 className="px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg"
               >
                 Cancel

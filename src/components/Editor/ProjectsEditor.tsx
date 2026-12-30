@@ -1130,9 +1130,11 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
         const contentToSave = mapResumeToContent(resume);
         contentToSave.projects = updatedProjects;
 
-        updateResume({
-            content: contentToSave as any
-        });
+        Promise.resolve(
+            updateResume({
+                content: contentToSave as any
+            })
+        ).catch(() => {});
     };
 
     /**

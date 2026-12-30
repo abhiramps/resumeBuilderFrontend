@@ -18,8 +18,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
 import { usePublicConfig } from '../hooks/useTemplates';
 import { useUserSubscription, BILLING_QUERY_KEYS } from '../hooks/useBilling';
+import { presentError } from '../utils/errorMessages';
+import { InlineAlert } from '../components/UI/InlineAlert';
 import {
   billingService,
   BillingCycle,
@@ -53,9 +56,16 @@ const QUOTA_ICONS = {
 
 export const PricingPage: React.FC = () => {
   const navigate = useNavigate();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, isAuthenticated, refreshAuth } = useAuth();
-  const { data: publicConfig, isLoading: configLoading } = usePublicConfig();
+  const {
+    data: publicConfig,
+    isLoading: configLoading,
+    isError: configError,
+    error: configErrObj,
+    refetch: refetchConfig,
+  } = usePublicConfig();
   const { data: subSummary } = useUserSubscription(isAuthenticated);
 
   const billing = publicConfig?.billing;
@@ -68,9 +78,12 @@ export const PricingPage: React.FC = () => {
   const [selectedCurrency, setSelectedCurrency] = useState<SupportedCurrency>('USD');
   const userChoseCurrencyRef = useRef(false);
   const [checkingOutSlug, setCheckingOutSlug] = useState<string | null>(null);
-  const [banner, setBanner] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(
-    null
-  );
+  const [banner, setBanner] = useState<{
+    type: 'success' | 'error' | 'info' | 'warning';
+    title?: string;
+    message: string;
+    action?: { label: string; to: string };
+  } | null>(null);
 
   // Sync default region/currency once billing config loads (respecting manual switches)
   useEffect(() => {
@@ -106,6 +119,16 @@ export const PricingPage: React.FC = () => {
       next.delete('session_id');
       next.delete('provider');
       setSearchParams(next, { replace: true });
+      return;
+    }
+
+    if (status === 'success' && sessionId && !isAuthenticated) {
+      setBanner({
+        type: 'info',
+        title: 'Sign in to finish activation',
+        message: 'Sign in to your account so we can confirm and display your upgraded subscription.',
+        action: { label: 'Sign In', to: '/login' },
+      });
       return;
     }
 
@@ -259,18 +282,32 @@ export const PricingPage: React.FC = () => {
       });
 
       rzp.on('payment.failed', (resp: any) => {
+        const msg = resp?.error?.description || 'Payment failed. Please check your payment details and try again.';
         setBanner({
           type: 'error',
-          message: resp?.error?.description || 'Payment failed. Please try again.',
+          title: 'Payment failed',
+          message: msg,
         });
+        toast.error(msg, { title: 'Payment failed' });
         setCheckingOutSlug(null);
       });
 
       rzp.open();
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const presented = presentError(err, {
+        fallbackMessage: 'Unable to initiate checkout. Please try again.',
+      });
       setBanner({
-        type: 'error',
-        message: err?.message || 'Unable to initiate checkout. Please try again.',
+        type: presented.severity,
+        title: presented.title,
+        message: presented.message,
+        action:
+          presented.action?.to
+            ? { label: presented.action.label, to: presented.action.to }
+            : undefined,
+      });
+      toast.fromError(err, {
+        fallbackMessage: 'Unable to initiate checkout. Please try again.',
       });
       setCheckingOutSlug(null);
     }
@@ -318,17 +355,18 @@ export const PricingPage: React.FC = () => {
 
       {/* Status Banner */}
       {banner && (
-        <div
-          role="status"
-          className={`mt-6 max-w-2xl mx-auto px-4 py-3 rounded-control border text-sm font-medium ${
-            banner.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : banner.type === 'error'
-                ? 'bg-rose-50 border-rose-200 text-rose-800'
-                : 'bg-sky-50 border-sky-200 text-sky-800'
-          }`}
-        >
-          {banner.message}
+        <div className="mt-6 max-w-2xl mx-auto">
+          <InlineAlert
+            variant={banner.type}
+            title={banner.title}
+            message={banner.message}
+            action={
+              banner.action
+                ? { label: banner.action.label, onClick: () => navigate(banner.action!.to) }
+                : undefined
+            }
+            onDismiss={() => setBanner(null)}
+          />
         </div>
       )}
 
@@ -423,8 +461,31 @@ export const PricingPage: React.FC = () => {
         </div>
       )}
 
+      {/* Config load failure state (never falsely claim billing is paused on network/5xx error) */}
+      {!configLoading && configError && (
+        <div className="mt-8 max-w-xl mx-auto">
+          {(() => {
+            const presented = presentError(configErrObj, {
+              fallbackMessage: 'Unable to load pricing plans right now. Please try again.',
+            });
+            return (
+              <InlineAlert
+                variant="error"
+                title={presented.title}
+                message={presented.message}
+                action={{
+                  label: 'Try again',
+                  icon: 'retry',
+                  onClick: () => void refetchConfig(),
+                }}
+              />
+            );
+          })()}
+        </div>
+      )}
+
       {/* Disabled billing state */}
-      {!configLoading && !billingEnabled && (
+      {!configLoading && !configError && !billingEnabled && (
         <div className="mt-8 max-w-xl mx-auto bg-surface border border-border-ui rounded-card p-6 text-center">
           <Crown className="w-8 h-8 text-accent mx-auto mb-3" />
           <h2 className="text-lg font-bold text-ink">Paid billing is currently paused</h2>

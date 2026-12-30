@@ -4,15 +4,18 @@
  */
 
 import React, { useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Modal } from './Modal';
 import { Button } from './Button';
+import { InlineAlert } from './InlineAlert';
+import { usePublicConfig } from '../../hooks/useTemplates';
+import { presentError } from '../../utils/errorMessages';
 import {
     Download,
     Upload,
     FileJson,
     FileText,
     CheckCircle,
-    AlertCircle
 } from 'lucide-react';
 import { useImportExport } from '../../hooks/useImportExport';
 import type { ResumeResponse } from '../../types/api.types';
@@ -37,6 +40,9 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
     mode,
     onImportSuccess,
 }) => {
+    const navigate = useNavigate();
+    const { data: publicConfig } = usePublicConfig();
+    const billingEnabled = publicConfig?.billing?.enabled !== false;
     const [activeTab, setActiveTab] = useState<TabType>('export');
     const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('json');
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -46,6 +52,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
         isExporting,
         isImporting,
         error,
+        errorObj,
         exportAsJSON,
         exportAsPDF,
         exportAsDOCX,
@@ -192,12 +199,28 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                 )}
 
                 {/* Error Message */}
-                {error && (
-                    <div role="alert" className="flex items-center gap-2.5 p-3.5 bg-danger-soft border border-danger/25 rounded-control">
-                        <AlertCircle className="w-5 h-5 text-danger flex-shrink-0" />
-                        <p className="text-[13px] font-medium text-danger">{error}</p>
-                    </div>
-                )}
+                {error && (() => {
+                    const presented = presentError(errorObj || error, { billingEnabled });
+                    return (
+                        <InlineAlert
+                            variant={presented.severity}
+                            title={presented.title}
+                            message={presented.message}
+                            action={
+                                presented.action?.kind === 'upgrade'
+                                    ? {
+                                        label: presented.action.label,
+                                        onClick: () => {
+                                            onClose();
+                                            navigate(presented.action?.to || '/pricing');
+                                        },
+                                    }
+                                    : undefined
+                            }
+                            onDismiss={clearError}
+                        />
+                    );
+                })()}
 
                 {/* Export Tab */}
                 {(activeTab === 'export' || mode === 'bulk') && (

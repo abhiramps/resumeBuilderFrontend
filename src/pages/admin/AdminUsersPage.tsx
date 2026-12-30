@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search, ChevronLeft, ChevronRight, Shield, UserCheck, UserX } from 'lucide-react';
 import { adminService } from '../../services/admin.service';
+import { InlineAlert } from '../../components/UI/InlineAlert';
+import { presentError } from '../../utils/errorMessages';
 
 export const AdminUsersPage: React.FC = () => {
   const [page, setPage] = useState(1);
@@ -97,6 +99,19 @@ export const AdminUsersPage: React.FC = () => {
           <option value="false">Suspended</option>
         </select>
       </div>
+
+      {usersQuery.isError && (
+        <InlineAlert
+          variant="error"
+          title="Could not load users"
+          message={presentError(usersQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void usersQuery.refetch(),
+          }}
+        />
+      )}
 
       {/* Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">

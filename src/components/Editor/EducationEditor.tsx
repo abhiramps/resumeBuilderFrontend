@@ -760,9 +760,11 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({
         const contentToSave = mapResumeToContent(resume);
         contentToSave.education = updatedEducation;
 
-        updateResume({
-            content: contentToSave as any
-        });
+        Promise.resolve(
+            updateResume({
+                content: contentToSave as any
+            })
+        ).catch(() => {});
     };
 
     /**

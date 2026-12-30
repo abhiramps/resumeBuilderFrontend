@@ -4,6 +4,7 @@
  */
 
 import { apiClient, setAuthToken, clearAuthToken, getAuthToken } from '../utils/axios';
+import { normalizeError } from '../utils/apiError';
 import { API_CONFIG, STORAGE_KEYS } from '../config/api.config';
 import { supabase } from '../lib/supabase';
 import type {
@@ -213,15 +214,25 @@ export const authService = {
                 session: session,
             };
         } catch (err) {
-                console.error("Frontend: Failed to sync user with backend:", err);
-                
-                // If backend sync fails, we return the Supabase user data so the frontend can at least function.
-                
+                const apiErr = normalizeError(err);
+                console.error("Frontend: Failed to sync user with backend:", apiErr);
+
+                // Never let a suspended account enter the app with a raw Supabase fallback
+                if (apiErr.code === 'ACCOUNT_SUSPENDED' || apiErr.status === 403) {
+                    clearAuthToken();
+                    try {
+                        await supabase.auth.signOut();
+                    } catch {
+                        // ignore
+                    }
+                    throw apiErr;
+                }
+
+                // If backend sync fails transiently, return the Supabase user data so the frontend can function.
                 const fallbackUser = {
-                    ...supabaseUser!, // We assume session has user
+                    ...supabaseUser!,
                     email: supabaseUser?.email || '',
                     fullName: supabaseUser?.user_metadata?.full_name,
-                    // Fix type mismatch for email_confirmed_at
                     email_confirmed_at: supabaseUser?.email_confirmed_at || undefined
                 };
                 return {

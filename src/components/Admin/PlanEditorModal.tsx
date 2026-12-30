@@ -25,6 +25,9 @@ import {
 } from 'lucide-react';
 import type { AdminSubscriptionPlan } from '../../services/admin.service';
 import type { BillingCycle } from '../../services/billing.service';
+import type { AppApiError } from '../../utils/apiError';
+import { presentError } from '../../utils/errorMessages';
+import { InlineAlert } from '../UI/InlineAlert';
 import {
   buildQuotaHighlights,
   calculateYearlySavingsPercent,
@@ -55,6 +58,8 @@ interface PlanEditorModalProps {
   isSaving: boolean;
   syncingField: string | null;
   gatewaySyncMessage: { type: 'success' | 'error'; message: string } | null;
+  submitError?: AppApiError | null;
+  onDismissSubmitError?: () => void;
   onClose: () => void;
   onSave: (plan: AdminSubscriptionPlan) => void;
   onSyncGateway: (req: GatewaySyncRequest) => void;
@@ -136,6 +141,8 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
   isSaving,
   syncingField,
   gatewaySyncMessage,
+  submitError,
+  onDismissSubmitError,
   onClose,
   onSave,
   onSyncGateway,
@@ -439,6 +446,20 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
         <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
           {/* Left Column: Active Tab Form */}
           <div className="flex-1 overflow-y-auto p-6 space-y-5 text-sm">
+            {submitError && (() => {
+              const presented = presentError(submitError, {
+                fallbackMessage: 'Failed to save plan. Please check your entries and try again.',
+              });
+              return (
+                <InlineAlert
+                  variant="error"
+                  title={presented.title}
+                  message={presented.message}
+                  fieldErrors={presented.fieldErrors}
+                  onDismiss={onDismissSubmitError}
+                />
+              );
+            })()}
             {/* ==================== TAB 1: BASICS ==================== */}
             {activeTab === 'basics' && (
               <div className="space-y-5">

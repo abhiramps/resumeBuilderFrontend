@@ -15,12 +15,18 @@ import {
 import { adminService, AdminTemplateWithUsage } from '../../services/admin.service';
 import { TEMPLATE_QUERY_KEYS } from '../../hooks/useTemplates';
 import { TemplateThumbnail } from '../../components/Templates/TemplateThumbnail';
+import { InlineAlert } from '../../components/UI/InlineAlert';
+import { Modal } from '../../components/UI/Modal';
+import { Button } from '../../components/UI/Button';
+import { presentError } from '../../utils/errorMessages';
 
 export const AdminTemplatesPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [deleteTarget, setDeleteTarget] = useState<AdminTemplateWithUsage | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -66,10 +72,12 @@ export const AdminTemplatesPage: React.FC = () => {
     mutationFn: (id: string) => adminService.deleteTemplate(id),
     onSuccess: (res) => {
       invalidateTemplates();
+      setDeleteTarget(null);
+      setDeleteError(null);
       setFeedback({ type: 'success', message: res.message });
     },
-    onError: (err: any) => {
-      setFeedback({ type: 'error', message: err.message || 'Failed to delete template.' });
+    onError: (err: unknown) => {
+      setDeleteError(presentError(err, { fallbackMessage: 'Failed to delete template.' }).message);
     },
   });
 
@@ -87,13 +95,8 @@ export const AdminTemplatesPage: React.FC = () => {
   }, [templatesQuery.data, search, categoryFilter]);
 
   const handleDelete = (tpl: AdminTemplateWithUsage) => {
-    const promptMsg =
-      tpl.resumeCount > 0
-        ? `"${tpl.name}" is used by ${tpl.resumeCount} resume(s). It will be archived (deactivated) instead of deleted. Continue?`
-        : `Permanently delete "${tpl.name}"? This cannot be undone.`;
-    if (window.confirm(promptMsg)) {
-      deleteMutation.mutate(tpl.id);
-    }
+    setDeleteError(null);
+    setDeleteTarget(tpl);
   };
 
   return (
@@ -115,21 +118,24 @@ export const AdminTemplatesPage: React.FC = () => {
       </div>
 
       {feedback && (
-        <div
-          className={`p-3.5 rounded-lg text-sm border flex items-center justify-between ${
-            feedback.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
-          }`}
-        >
-          <span>{feedback.message}</span>
-          <button
-            onClick={() => setFeedback(null)}
-            className="text-xs underline ml-4 opacity-75 hover:opacity-100"
-          >
-            Dismiss
-          </button>
-        </div>
+        <InlineAlert
+          variant={feedback.type}
+          message={feedback.message}
+          onDismiss={() => setFeedback(null)}
+        />
+      )}
+
+      {templatesQuery.isError && (
+        <InlineAlert
+          variant="error"
+          title="Could not load templates"
+          message={presentError(templatesQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void templatesQuery.refetch(),
+          }}
+        />
       )}
 
       {/* Filters */}
@@ -290,6 +296,54 @@ export const AdminTemplatesPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <Modal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleteMutation.isPending) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        title={deleteTarget && deleteTarget.resumeCount > 0 ? 'Archive template?' : 'Delete template?'}
+        size="sm"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            {deleteError && (
+              <InlineAlert
+                variant="error"
+                message={deleteError}
+                onDismiss={() => setDeleteError(null)}
+              />
+            )}
+            <p className="text-sm text-ink-muted leading-relaxed">
+              {deleteTarget.resumeCount > 0
+                ? `"${deleteTarget.name}" is used by ${deleteTarget.resumeCount} resume(s). It will be archived (deactivated) instead of permanently deleted.`
+                : `Permanently delete "${deleteTarget.name}"? This action cannot be undone.`}
+            </p>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteError(null);
+                }}
+                disabled={deleteMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                loading={deleteMutation.isPending}
+                onClick={() => deleteMutation.mutate(deleteTarget.id)}
+              >
+                {deleteTarget.resumeCount > 0 ? 'Archive template' : 'Delete template'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

@@ -13,6 +13,8 @@ import { AppShell } from '../components/Layout/AppShell';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 import { Modal } from '../components/UI/Modal';
+import { InlineAlert } from '../components/UI/InlineAlert';
+import { presentError } from '../utils/errorMessages';
 import { useReplayTutorial } from '../components/Tutorial';
 import { SEO } from '../components/common/SEO';
 import {
@@ -43,13 +45,20 @@ export const ProfilePage: React.FC = () => {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showCancelSubModal, setShowCancelSubModal] = useState(false);
+  const [cancelSubError, setCancelSubError] = useState<string | null>(null);
   const [billingFeedback, setBillingFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
 
   const { data: publicConfig } = usePublicConfig();
-  const { data: subSummary, isLoading: subLoading } = useUserSubscription(true);
+  const {
+    data: subSummary,
+    isLoading: subLoading,
+    isError: subError,
+    error: subErrorObj,
+    refetch: refetchSub,
+  } = useUserSubscription(true);
   const portalMutation = useBillingPortal();
   const cancelSubMutation = useCancelSubscription();
   const resumeSubMutation = useResumeSubscription();
@@ -242,20 +251,27 @@ export const ProfilePage: React.FC = () => {
             </div>
 
             {billingFeedback && (
-              <div
-                className={`rounded-control px-3.5 py-2.5 text-[13px] font-medium border ${
-                  billingFeedback.type === 'success'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-danger-soft border-danger/25 text-danger'
-                }`}
-              >
-                {billingFeedback.message}
-              </div>
+              <InlineAlert
+                variant={billingFeedback.type}
+                message={billingFeedback.message}
+                onDismiss={() => setBillingFeedback(null)}
+              />
             )}
 
             <div className="bg-surface border border-border-ui rounded-card p-5 space-y-4">
               {subLoading ? (
                 <p className="text-sm text-ink-muted">Loading subscription details...</p>
+              ) : subError ? (
+                <InlineAlert
+                  variant="error"
+                  title="Could not load subscription details"
+                  message={presentError(subErrorObj).message}
+                  action={{
+                    label: 'Try again',
+                    icon: 'retry',
+                    onClick: () => void refetchSub(),
+                  }}
+                />
               ) : (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -450,11 +466,23 @@ export const ProfilePage: React.FC = () => {
       {/* Cancel Subscription Confirmation Modal */}
       <Modal
         isOpen={showCancelSubModal}
-        onClose={() => !cancelSubMutation.isPending && setShowCancelSubModal(false)}
+        onClose={() => {
+          if (!cancelSubMutation.isPending) {
+            setShowCancelSubModal(false);
+            setCancelSubError(null);
+          }
+        }}
         title="Cancel subscription?"
         size="sm"
       >
         <div className="space-y-4">
+          {cancelSubError && (
+            <InlineAlert
+              variant="error"
+              message={cancelSubError}
+              onDismiss={() => setCancelSubError(null)}
+            />
+          )}
           <p className="text-[14px] text-ink-muted leading-relaxed">
             Your subscription will stop renewing automatically. You will retain access to your
             current plan until the end of the active billing period.
@@ -462,7 +490,10 @@ export const ProfilePage: React.FC = () => {
           <div className="flex justify-end gap-2.5 pt-2">
             <Button
               variant="secondary"
-              onClick={() => setShowCancelSubModal(false)}
+              onClick={() => {
+                setShowCancelSubModal(false);
+                setCancelSubError(null);
+              }}
               disabled={cancelSubMutation.isPending}
             >
               Keep plan
@@ -471,6 +502,7 @@ export const ProfilePage: React.FC = () => {
               variant="danger"
               loading={cancelSubMutation.isPending}
               onClick={async () => {
+                setCancelSubError(null);
                 setBillingFeedback(null);
                 try {
                   await cancelSubMutation.mutateAsync();
@@ -479,11 +511,10 @@ export const ProfilePage: React.FC = () => {
                     type: 'success',
                     message: 'Your subscription has been scheduled for cancellation.',
                   });
-                } catch (err: any) {
-                  setBillingFeedback({
-                    type: 'error',
-                    message: err?.message || 'Unable to cancel subscription.',
-                  });
+                } catch (err: unknown) {
+                  setCancelSubError(
+                    presentError(err, { fallbackMessage: 'Unable to cancel subscription.' }).message
+                  );
                 }
               }}
             >

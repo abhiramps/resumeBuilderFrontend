@@ -10,6 +10,7 @@ import { useResumeBackend } from '../contexts/ResumeBackendContext';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 import { Modal } from '../components/UI/Modal';
+import { InlineAlert } from '../components/UI/InlineAlert';
 import { ArrowLeft, Clock, RotateCcw, Plus, Eye } from 'lucide-react';
 import type { ResumeVersion } from '../types/version.types';
 import { SEO } from '../components/common/SEO';
@@ -21,10 +22,12 @@ export const VersionsPage: React.FC = () => {
   const {
     versions,
     isLoading,
+    isQueryError,
     error,
     listVersions,
     createVersion,
     restoreVersion,
+    clearError,
   } = useVersions(id!);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -106,9 +109,17 @@ export const VersionsPage: React.FC = () => {
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-5">
         {error && (
-          <div className="rounded-control bg-danger-soft border border-danger/25 px-4 py-3 text-[14px] text-danger">
-            {error}
-          </div>
+          <InlineAlert
+            variant="error"
+            title={isQueryError ? 'Unable to load version history' : 'Action failed'}
+            message={error}
+            action={
+              isQueryError
+                ? { label: 'Try again', icon: 'retry', onClick: () => void listVersions() }
+                : undefined
+            }
+            onDismiss={!isQueryError ? clearError : undefined}
+          />
         )}
 
         {isLoading && (
@@ -117,7 +128,7 @@ export const VersionsPage: React.FC = () => {
           </div>
         )}
 
-        {!isLoading && versions.length === 0 && (
+        {!isLoading && !isQueryError && versions.length === 0 && (
           <div className="bg-surface border border-border-ui rounded-card p-8 text-center max-w-xl mx-auto space-y-4">
             <div className="w-12 h-12 rounded-control bg-accent-soft text-accent flex items-center justify-center mx-auto">
               <Clock className="w-6 h-6" />

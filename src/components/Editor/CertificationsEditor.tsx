@@ -599,9 +599,11 @@ export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ clas
         const contentToSave = mapResumeToContent(resume);
         contentToSave.certifications = updatedCertifications;
 
-        updateResume({
-            content: contentToSave as any
-        });
+        Promise.resolve(
+            updateResume({
+                content: contentToSave as any
+            })
+        ).catch(() => {});
     };
 
     const handleStartAddCertification = () => {

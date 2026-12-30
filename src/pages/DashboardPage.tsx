@@ -8,9 +8,16 @@ import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useResumeBackend } from '../contexts/ResumeBackendContext';
 import { useAuth } from '../contexts/AuthContext';
-import { useTemplates } from '../hooks/useTemplates';
+import { useToast } from '../contexts/ToastContext';
+import { useUpgradePrompt } from '../contexts/UpgradePromptContext';
+import { useTemplates, usePublicConfig } from '../hooks/useTemplates';
+import { useUserSubscription } from '../hooks/useBilling';
+import { normalizePlanLimits } from '../utils/planFormatting';
+import { isUpgradeError } from '../utils/apiError';
+import { presentError } from '../utils/errorMessages';
 import { AppShell } from '../components/Layout/AppShell';
 import { Button } from '../components/UI/Button';
+import { InlineAlert } from '../components/UI/InlineAlert';
 import { Modal } from '../components/UI/Modal';
 import { CreateResumeWizardModal } from '../components/UI/CreateResumeWizardModal';
 import { ImportExportModal } from '../components/UI/ImportExportModal';
@@ -65,16 +72,37 @@ function formatRelativeDate(dateStr?: string): string {
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, isEmailVerified } = useAuth();
+  const toast = useToast();
+  const { showUpgradePrompt } = useUpgradePrompt();
   const { templates } = useTemplates();
+  const { data: publicConfig } = usePublicConfig();
+  const { data: subSummary } = useUserSubscription(!!user);
   const {
     resumes,
     isLoading,
     error,
+    lastError,
+    loadError,
+    clearError,
     listResumes,
     prefetchResume,
     deleteResume,
     duplicateResume,
   } = useResumeBackend();
+
+  const billingEnabled = publicConfig?.billing?.enabled !== false;
+  const isAdminUser = user?.role === 'admin' || user?.role === 'super_admin';
+  const resumeLimitInfo = useMemo(() => {
+    if (isAdminUser) return null;
+    const effectiveTier = (subSummary?.effectiveTier || 'free').toLowerCase();
+    const matchedPlan = (publicConfig?.plans || []).find((p) => p.slug === effectiveTier);
+    const maxResumes =
+      subSummary?.limits?.maxResumes ??
+      (matchedPlan ? normalizePlanLimits(matchedPlan).maxResumes : effectiveTier === 'free' ? 5 : -1);
+    if (maxResumes === -1) return null;
+    const used = resumes.length;
+    return { used, limit: maxResumes, atLimit: used >= maxResumes, plan: effectiveTier };
+  }, [isAdminUser, subSummary, publicConfig?.plans, resumes.length]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showMobileSearch, setShowMobileSearch] = useState(false);
@@ -175,6 +203,19 @@ export const DashboardPage: React.FC = () => {
   const existingTitles = useMemo(() => resumes.map((r) => r.title), [resumes]);
 
   const openCreateDialog = () => {
+    if (resumeLimitInfo?.atLimit) {
+      showUpgradePrompt({
+        resource: 'resumes',
+        used: resumeLimitInfo.used,
+        limit: resumeLimitInfo.limit,
+        plan: resumeLimitInfo.plan,
+        message: `You've used all ${resumeLimitInfo.limit} resumes included in your ${
+          resumeLimitInfo.plan.charAt(0).toUpperCase() + resumeLimitInfo.plan.slice(1)
+        } plan. Delete an existing resume or upgrade for more.`,
+        upgradeUrl: '/pricing',
+      });
+      return;
+    }
     setShowCreateModal(true);
   };
 
@@ -182,8 +223,18 @@ export const DashboardPage: React.FC = () => {
     setActiveMenu(null);
     try {
       await duplicateResume(id);
+      toast.success('Resume duplicated.');
     } catch (err) {
-      console.error('Failed to duplicate resume:', err);
+      if (isUpgradeError(err)) {
+        showUpgradePrompt(err);
+      } else {
+        toast.fromError(err, {
+          billingEnabled,
+          onRetry: () => {
+            void handleDuplicateResume(id);
+          },
+        });
+      }
     }
   };
 
@@ -266,9 +317,49 @@ export const DashboardPage: React.FC = () => {
 
       {/* Page Title & Primary Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-ink leading-tight">
-          My resumes
-        </h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-ink leading-tight">
+            My resumes
+          </h1>
+          {resumeLimitInfo && !loadError && (
+            <button
+              type="button"
+              onClick={() => {
+                if (resumeLimitInfo.atLimit && billingEnabled) {
+                  showUpgradePrompt({
+                    resource: 'resumes',
+                    used: resumeLimitInfo.used,
+                    limit: resumeLimitInfo.limit,
+                    plan: resumeLimitInfo.plan,
+                    message: `You've used all ${resumeLimitInfo.limit} resumes on your ${
+                      resumeLimitInfo.plan.charAt(0).toUpperCase() + resumeLimitInfo.plan.slice(1)
+                    } plan. Upgrade to create more.`,
+                    upgradeUrl: '/pricing',
+                  });
+                } else if (billingEnabled) {
+                  navigate('/pricing');
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold border transition-colors ${
+                resumeLimitInfo.atLimit
+                  ? 'bg-danger-soft text-danger border-danger/25 hover:bg-danger/15'
+                  : 'bg-surface text-ink-muted border-border-ui hover:border-accent/40 hover:text-ink'
+              }`}
+              title={
+                resumeLimitInfo.atLimit
+                  ? 'Resume limit reached — click to upgrade'
+                  : 'Active resumes on your current plan'
+              }
+            >
+              <span>
+                {resumeLimitInfo.used} / {resumeLimitInfo.limit} resumes
+              </span>
+              {resumeLimitInfo.atLimit && billingEnabled && (
+                <span className="underline">Upgrade</span>
+              )}
+            </button>
+          )}
+        </div>
 
         <div className="grid grid-cols-2 sm:flex items-center gap-3">
           <Button
@@ -355,6 +446,26 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
         </section>
+      ) : !isLoading && loadError && resumes.length === 0 ? (
+        <section aria-label="Failed to load resumes" className="mb-8">
+          {(() => {
+            const presented = presentError(loadError, { billingEnabled });
+            return (
+              <InlineAlert
+                variant="error"
+                title={presented.title}
+                message={presented.message}
+                action={{
+                  label: 'Try again',
+                  icon: 'retry',
+                  onClick: () => {
+                    void listResumes({ limit: 100 }).catch(() => {});
+                  },
+                }}
+              />
+            );
+          })()}
+        </section>
       ) : !isLoading && resumes.length === 0 ? (
         <section
           aria-label="Get started"
@@ -390,9 +501,27 @@ export const DashboardPage: React.FC = () => {
       ) : null}
 
       {/* Error Message */}
-      {error && (
-        <div className="mb-6 rounded-card bg-danger-soft border border-danger/20 px-4 py-3 text-[14px] text-danger">
-          {error}
+      {error && !loadError && (
+        <div className="mb-6">
+          {(() => {
+            const presented = presentError(lastError || error, { billingEnabled });
+            return (
+              <InlineAlert
+                variant={presented.severity}
+                title={presented.title}
+                message={presented.message}
+                action={
+                  presented.action?.kind === 'upgrade'
+                    ? {
+                        label: presented.action.label,
+                        onClick: () => navigate(presented.action?.to || '/pricing'),
+                      }
+                    : undefined
+                }
+                onDismiss={clearError}
+              />
+            );
+          })()}
         </div>
       )}
 

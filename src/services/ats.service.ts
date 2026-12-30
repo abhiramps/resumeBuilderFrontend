@@ -5,16 +5,23 @@
 
 import { apiClient } from '../utils/axios';
 import { API_CONFIG } from '../config/api.config';
+import { normalizeError } from '../utils/apiError';
 import type { ApiResponse } from '../types/api.types';
 import type { AtsAnalysisResult, AtsAnalyzeRequest, AtsQuota } from '../types/ats.types';
 
-export type AtsErrorCode = 'AI_QUOTA_EXCEEDED' | 'AI_UNAVAILABLE' | 'NETWORK_ERROR' | 'UNKNOWN';
+export type AtsErrorCode =
+  | 'AI_QUOTA_EXCEEDED'
+  | 'AI_TIMEOUT'
+  | 'AI_UNAVAILABLE'
+  | 'NETWORK_ERROR'
+  | 'UNKNOWN';
 
 export class AtsAnalysisError extends Error {
   constructor(
     message: string,
     public readonly code: AtsErrorCode,
-    public readonly quota?: AtsQuota
+    public readonly quota?: AtsQuota,
+    public readonly resetsAt?: string
   ) {
     super(message);
     this.name = 'AtsAnalysisError';
@@ -32,24 +39,34 @@ export const atsService = {
       );
       return response.data.data;
     } catch (err) {
-      const e = err as { status?: number; code?: string; message?: string; details?: { quota?: AtsQuota } };
-      if (e?.code === 'AI_QUOTA_EXCEEDED') {
+      const apiErr = normalizeError(err, 'AI analysis failed. Please try again.');
+      if (apiErr.code === 'AI_QUOTA_EXCEEDED') {
         throw new AtsAnalysisError(
-          'You have used all AI ATS analyses for this period.',
+          apiErr.message || 'You have used all AI ATS analyses for this month.',
           'AI_QUOTA_EXCEEDED',
-          e.details?.quota
+          apiErr.details?.quota,
+          apiErr.details?.resetsAt
         );
       }
-      if (e?.code === 'AI_UNAVAILABLE') {
+      if (apiErr.code === 'AI_TIMEOUT' || apiErr.isTimeout) {
+        throw new AtsAnalysisError(
+          'AI analysis timed out. Please try again in a moment.',
+          'AI_TIMEOUT'
+        );
+      }
+      if (apiErr.code === 'AI_UNAVAILABLE') {
         throw new AtsAnalysisError(
           'AI analysis is unavailable right now. Your rule-based checks still work; please try again shortly.',
           'AI_UNAVAILABLE'
         );
       }
-      if (e?.code === 'NETWORK_ERROR') {
-        throw new AtsAnalysisError(e.message || 'Network error', 'NETWORK_ERROR');
+      if (apiErr.isNetworkError) {
+        throw new AtsAnalysisError(
+          apiErr.message || 'Unable to connect to the server. Please check your internet connection.',
+          'NETWORK_ERROR'
+        );
       }
-      throw new AtsAnalysisError(e?.message || 'AI analysis failed. Please try again.', 'UNKNOWN');
+      throw new AtsAnalysisError(apiErr.message || 'AI analysis failed. Please try again.', 'UNKNOWN');
     }
   },
 };

@@ -4,13 +4,24 @@
  */
 
 import { QueryClient } from '@tanstack/react-query';
+import { normalizeError } from '../utils/apiError';
+
+function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+    if (failureCount >= 1) return false;
+    const apiErr = normalizeError(error);
+    // Never retry deterministic 4xx client errors (401, 403, 404, 409, 422, 429, etc.)
+    if (apiErr.status >= 400 && apiErr.status < 500) {
+        return false;
+    }
+    return true;
+}
 
 export const queryClient = new QueryClient({
     defaultOptions: {
         queries: {
             staleTime: 1000 * 60 * 5, // 5 minutes - data is fresh for 5 minutes
             gcTime: 1000 * 60 * 30, // 30 minutes - cache time (formerly cacheTime)
-            retry: 1, // Retry failed requests once
+            retry: shouldRetryQuery,
             refetchOnWindowFocus: false, // Don't refetch on window focus
             refetchOnReconnect: true, // Refetch on reconnect
             refetchOnMount: true, // Refetch on component mount
