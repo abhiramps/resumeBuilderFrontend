@@ -109,11 +109,21 @@ export const useVersionsManagement = (resumeId: string) => {
     const [error, setError] = useState<string | null>(null);
 
     // Fetch versions list
-    const { data: versionsData, isLoading: isQueryLoading, refetch } = useQuery({
+    const {
+        data: versionsData,
+        isLoading: isQueryLoading,
+        isError: isQueryError,
+        error: queryError,
+        refetch,
+    } = useQuery({
         queryKey: QUERY_KEYS.versions(resumeId),
         queryFn: () => versionService.list(resumeId),
         enabled: !!resumeId,
     });
+
+    const queryErrorMessage = isQueryError
+        ? (queryError instanceof Error ? queryError.message : 'Failed to load version history.')
+        : null;
 
     const listVersions = useCallback(async () => {
         setIsActionLoading(true);
@@ -158,9 +168,11 @@ export const useVersionsManagement = (resumeId: string) => {
     return {
         versions: versionsData || [],
         isLoading: isQueryLoading || isActionLoading,
-        error,
+        isQueryError,
+        error: error || queryErrorMessage,
         listVersions,
         createVersion,
         restoreVersion,
+        clearError: () => setError(null),
     };
 };

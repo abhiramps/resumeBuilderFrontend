@@ -10,6 +10,9 @@ import { TEMPLATE_QUERY_KEYS } from '../../hooks/useTemplates';
 import { TemplateBlueprint } from '../../types/template.types';
 import { Resume } from '../../types/resume.types';
 import { ResumePreview } from '../../components/Preview/ResumePreview';
+import { InlineAlert } from '../../components/UI/InlineAlert';
+import { AppApiError, normalizeError } from '../../utils/apiError';
+import { presentError } from '../../utils/errorMessages';
 
 const DEFAULT_BLUEPRINT: TemplateBlueprint = {
   layout: {
@@ -226,6 +229,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
   const [jsonDraft, setJsonDraft] = useState(() => JSON.stringify(DEFAULT_BLUEPRINT, null, 2));
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorObj, setErrorObj] = useState<AppApiError | null>(null);
 
   const templateQuery = useQuery({
     queryKey: ['admin', 'templates', id],
@@ -339,8 +343,10 @@ export const AdminTemplateEditorPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: TEMPLATE_QUERY_KEYS.all });
       navigate('/admin/templates');
     },
-    onError: (err: any) => {
-      setErrorMsg(err.message || 'Failed to save template');
+    onError: (err: unknown) => {
+      const apiErr = normalizeError(err, 'Failed to save template');
+      setErrorObj(apiErr);
+      setErrorMsg(apiErr.message);
     },
   });
 
@@ -409,11 +415,36 @@ export const AdminTemplateEditorPage: React.FC = () => {
         </button>
       </div>
 
-      {errorMsg && (
-        <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
-          {errorMsg}
-        </div>
+      {isEditing && templateQuery.isError && (
+        <InlineAlert
+          variant="error"
+          title="Could not load template"
+          message={presentError(templateQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void templateQuery.refetch(),
+          }}
+        />
       )}
+
+      {errorMsg && (() => {
+        const presented = presentError(errorObj || errorMsg, {
+          fallbackMessage: 'Failed to save template.',
+        });
+        return (
+          <InlineAlert
+            variant="error"
+            title={presented.title}
+            message={presented.message}
+            fieldErrors={presented.fieldErrors}
+            onDismiss={() => {
+              setErrorMsg(null);
+              setErrorObj(null);
+            }}
+          />
+        );
+      })()}
 
       {/* Split-Screen Studio */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">

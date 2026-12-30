@@ -11,7 +11,11 @@ import React, { useEffect, useLayoutEffect, useState, useRef, useCallback } from
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useResumeBackend } from '../contexts/ResumeBackendContext';
 import { useResumeContext } from '../contexts/ResumeContext';
+import { useToast } from '../contexts/ToastContext';
+import { useUpgradePrompt } from '../contexts/UpgradePromptContext';
 import { PDFExportProvider, usePDFExportContext } from '../contexts/PDFExportContext';
+import { isUpgradeError } from '../utils/apiError';
+import { presentError } from '../utils/errorMessages';
 import { EditorSidebar } from '../components/Editor/EditorSidebar';
 import { ATSScorePanel } from '../components/Editor/ATSScorePanel';
 import { PreviewContainer } from '../components/Preview/PreviewContainer';
@@ -140,6 +144,8 @@ const EditorPageContent: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const toast = useToast();
+  const { showUpgradePrompt } = useUpgradePrompt();
   const justCreated = Boolean((location.state as { justCreated?: boolean } | null)?.justCreated);
 
   const {
@@ -154,6 +160,7 @@ const EditorPageContent: React.FC = () => {
     isSaving,
     saveStatus,
     error,
+    lastError,
   } = useResumeBackend();
   const { resume, dispatch, atsValidation, canUndo, canRedo, undo, redo } = useResumeContext();
 
@@ -301,7 +308,9 @@ const EditorPageContent: React.FC = () => {
     onPrintError: (errorLocation, err) => {
       console.error('Print Export Error:', errorLocation, err);
       setIsPrintExporting(false);
-      alert('Failed to open print dialog. Please try Download PDF instead.');
+      toast.error('Failed to open the print dialog. Try Download PDF instead.', {
+        title: 'Print failed',
+      });
     },
     pageStyle,
   });
@@ -313,7 +322,9 @@ const EditorPageContent: React.FC = () => {
       return;
     }
     if (!previewRef.current) {
-      alert('Resume preview is not ready yet. Please switch to Preview and try again.');
+      toast.warning('Resume preview is not ready yet. Switch to Preview and try again.', {
+        title: 'Preview not ready',
+      });
       return;
     }
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -359,12 +370,21 @@ const EditorPageContent: React.FC = () => {
       resume.id === id &&
       lastTemplateRef.current !== resume.template
     ) {
+      const previousTemplate = lastTemplateRef.current;
       lastTemplateRef.current = resume.template;
       if (currentResume && currentResume.id === id) {
-        Promise.resolve(updateResume({ templateId: resume.template })).catch(() => {});
+        Promise.resolve(updateResume({ templateId: resume.template })).catch((err) => {
+          if (isUpgradeError(err)) {
+            lastTemplateRef.current = previousTemplate;
+            dispatch({ type: 'SET_TEMPLATE', payload: previousTemplate });
+            showUpgradePrompt(err);
+          } else {
+            toast.fromError(err, { fallbackMessage: 'Could not save template change.' });
+          }
+        });
       }
     }
-  }, [resume.id, resume.template, currentResume, id, updateResume]);
+  }, [resume.id, resume.template, currentResume, id, updateResume, dispatch, showUpgradePrompt, toast]);
 
   // Load resume on mount or route id change (reuses fresh prefetch cache or skips redundant GET after Create wizard)
   useEffect(() => {
@@ -520,12 +540,13 @@ const EditorPageContent: React.FC = () => {
 
   if (!isResumeReady) {
     if (error && !isLoading) {
+      const presented = presentError(lastError || error);
       return (
         <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
           <SEO title="Resume Editor" noindex />
           <div className="bg-surface rounded-card border border-border-ui p-6 max-w-md w-full text-center space-y-4">
-            <h2 className="text-[18px] font-bold text-ink">Unable to load resume</h2>
-            <p className="text-[14px] text-danger">{error}</p>
+            <h2 className="text-[18px] font-bold text-ink">{presented.title}</h2>
+            <p className="text-[14px] text-ink-muted">{presented.message}</p>
             <div className="flex items-center justify-center gap-3">
               <Button variant="secondary" size="sm" onClick={() => navigate('/dashboard')}>
                 Back to resumes
@@ -539,7 +560,7 @@ const EditorPageContent: React.FC = () => {
                     setFreshLoadedId(null);
                     loadResume(id, { force: true })
                       .then(() => setFreshLoadedId(id))
-                      .catch(() => setFreshLoadedId(id));
+                      .catch(() => {});
                   }}
                 >
                   Retry
@@ -661,6 +682,8 @@ const EditorPageContent: React.FC = () => {
                 status={saveStatus}
                 isSaving={isSaving}
                 hasError={!!error}
+                errorMessage={error}
+                saveError={lastError}
                 onRetry={saveStatus === 'error' || saveStatus === 'unsaved' ? handleRetrySave : undefined}
               />
             </div>

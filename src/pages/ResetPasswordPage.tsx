@@ -9,6 +9,8 @@ import { clearAuthToken } from '../utils/axios';
 import { AuthSplitLayout } from '../components/Layout/AuthSplitLayout';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
+import { InlineAlert } from '../components/UI/InlineAlert';
+import { presentError } from '../utils/errorMessages';
 import { SEO } from '../components/common/SEO';
 import { Check } from 'lucide-react';
 
@@ -95,9 +97,10 @@ export const ResetPasswordPage: React.FC = () => {
       clearAuthToken();
       setSuccess(true);
       setTimeout(() => navigate('/login', { replace: true }), 3000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Reset password error:', err);
-      setError(err.message || 'Failed to reset password');
+      const presented = presentError(err, { fallbackMessage: 'Failed to reset password. Please try again.' });
+      setError(presented.message);
     } finally {
       setIsLoading(false);
     }
@@ -148,12 +151,7 @@ export const ResetPasswordPage: React.FC = () => {
           </div>
 
           {error && (
-            <div
-              role="alert"
-              className="rounded-control bg-danger-soft border border-danger/25 px-4 py-3 text-[13px] font-medium text-danger"
-            >
-              {error}
-            </div>
+            <InlineAlert variant="error" message={error} onDismiss={() => setError(null)} />
           )}
 
           <Input

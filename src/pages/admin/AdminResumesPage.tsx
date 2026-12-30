@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search, ChevronLeft, ChevronRight, Globe } from 'lucide-react';
 import { adminService } from '../../services/admin.service';
+import { InlineAlert } from '../../components/UI/InlineAlert';
+import { presentError } from '../../utils/errorMessages';
 
 export const AdminResumesPage: React.FC = () => {
   const [page, setPage] = useState(1);
@@ -79,6 +81,19 @@ export const AdminResumesPage: React.FC = () => {
           Show deleted
         </label>
       </div>
+
+      {resumesQuery.isError && (
+        <InlineAlert
+          variant="error"
+          title="Could not load resumes"
+          message={presentError(resumesQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void resumesQuery.refetch(),
+          }}
+        />
+      )}
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">

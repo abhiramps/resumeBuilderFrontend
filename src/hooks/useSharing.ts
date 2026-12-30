@@ -104,6 +104,8 @@ export const useSharing = (resumeId: string) => {
     const {
         data: shareData,
         isLoading: isFetchingShare,
+        isError: isShareQueryError,
+        error: shareQueryError,
         refetch: refetchShare,
     } = useQuery<{ isShared: boolean; shareLink: ShareResumeResponse | null }>({
         queryKey: shareStatusKey,
@@ -172,14 +174,23 @@ export const useSharing = (resumeId: string) => {
         await refetchAnalytics();
     }, [refetchAnalytics]);
 
+    const shareQueryErrorMessage = isShareQueryError
+        ? shareQueryError instanceof Error
+            ? shareQueryError.message
+            : 'Failed to load sharing settings.'
+        : null;
+
     return {
         shareLink: shareData?.shareLink || null,
         isShared: shareData?.isShared || false,
         analytics: analytics || null,
         isLoading: isFetchingShare || isMutating,
-        error,
+        isQueryError: isShareQueryError,
+        error: error || shareQueryErrorMessage,
         createShareLink,
         revokeShareLink,
         getAnalytics,
+        refetchShare,
+        clearError: () => setError(null),
     };
 };

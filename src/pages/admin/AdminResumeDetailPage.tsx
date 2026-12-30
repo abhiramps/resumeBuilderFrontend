@@ -6,6 +6,8 @@ import { adminService } from '../../services/admin.service';
 import { useTemplates } from '../../hooks/useTemplates';
 import { backendToFrontendResume } from '../../utils/resumeConverter';
 import { ResumePreview } from '../../components/Preview/ResumePreview';
+import { InlineAlert } from '../../components/UI/InlineAlert';
+import { presentError } from '../../utils/errorMessages';
 
 export const AdminResumeDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -100,6 +102,29 @@ export const AdminResumeDetailPage: React.FC = () => {
 
   if (resumeQuery.isLoading) {
     return <div className="p-8 text-center text-slate-500">Loading resume...</div>;
+  }
+
+  if (resumeQuery.isError) {
+    const presented = presentError(resumeQuery.error, {
+      fallbackMessage: 'Failed to load resume details.',
+    });
+    return (
+      <div className="max-w-xl mx-auto py-8 space-y-4">
+        <InlineAlert
+          variant="error"
+          title={presented.title}
+          message={presented.message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void resumeQuery.refetch(),
+          }}
+        />
+        <Link to="/admin/resumes" className="text-sm font-medium text-blue-600 hover:underline">
+          ← Back to resumes
+        </Link>
+      </div>
+    );
   }
 
   if (!r) {

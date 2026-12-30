@@ -5,6 +5,7 @@ import { useResumeBackend } from '../../contexts/ResumeBackendContext';
 import { downloadResumeJSON, importResumeFromFile } from '../../utils/jsonExporter';
 import { frontendResumeToBackendContent } from '../../utils/resumeConverter';
 import { createDefaultResume } from '../../constants/defaultResume';
+import { normalizeError } from '../../utils/apiError';
 
 export const DataManagement: React.FC = () => {
     const { resume, dispatch } = useResumeContext();
@@ -40,19 +41,18 @@ export const DataManagement: React.FC = () => {
                 };
                 dispatch({ type: 'SET_RESUME', payload: importedResume });
                 if (currentResume) {
-                    Promise.resolve(
-                        updateResume({
-                            templateId: importedResume.template,
-                            content: frontendResumeToBackendContent(importedResume),
-                        })
-                    ).catch(() => {});
+                    await updateResume({
+                        templateId: importedResume.template,
+                        content: frontendResumeToBackendContent(importedResume),
+                    });
                 }
                 showMessage('success', 'Resume imported successfully!');
             } else {
                 showMessage('error', result.error || 'Failed to import resume');
             }
         } catch (error) {
-            showMessage('error', 'Failed to read file');
+            const apiErr = normalizeError(error, 'Failed to import resume. Your changes were saved locally.');
+            showMessage('error', apiErr.message);
         }
 
         // Reset input
@@ -65,22 +65,25 @@ export const DataManagement: React.FC = () => {
         setShowResetConfirm(true);
     };
 
-    const confirmReset = () => {
+    const confirmReset = async () => {
         const defaultResume = {
             ...createDefaultResume(),
             id: resume.id,
         };
         dispatch({ type: 'SET_RESUME', payload: defaultResume });
-        if (currentResume) {
-            Promise.resolve(
-                updateResume({
+        setShowResetConfirm(false);
+        try {
+            if (currentResume) {
+                await updateResume({
                     templateId: defaultResume.template,
                     content: frontendResumeToBackendContent(defaultResume),
-                })
-            ).catch(() => {});
+                });
+            }
+            showMessage('success', 'Resume reset to default');
+        } catch (error) {
+            const apiErr = normalizeError(error, 'Failed to save reset to server. Saved locally.');
+            showMessage('error', apiErr.message);
         }
-        setShowResetConfirm(false);
-        showMessage('success', 'Resume reset to default');
     };
 
     const cancelReset = () => {

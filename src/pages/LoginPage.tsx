@@ -4,26 +4,80 @@
  * forgot password, Google & GitHub OAuth, and split-screen live preview.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { AuthSplitLayout } from '../components/Layout/AuthSplitLayout';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
+import { InlineAlert } from '../components/UI/InlineAlert';
 import { SEO } from '../components/common/SEO';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { login, loginWithOAuth, isLoading, error, clearError } = useAuth();
   const urlErrorParam = searchParams.get('error');
-  const urlErrorMessage =
-    urlErrorParam === 'timeout'
-      ? 'Sign-in timed out while completing OAuth. Please try signing in again.'
-      : urlErrorParam
-      ? 'Sign-in could not be completed. Please try again.'
-      : null;
-  const displayError = error || urlErrorMessage;
+  const urlReasonParam = searchParams.get('reason');
+
+  useEffect(() => {
+    clearError();
+    return () => clearError();
+  }, [clearError]);
+
+  const urlBanner = (() => {
+    if (urlReasonParam === 'session_expired') {
+      return {
+        variant: 'warning' as const,
+        title: 'Session expired',
+        message: 'Your session timed out. Please sign in again to continue.',
+      };
+    }
+    if (urlReasonParam === 'account_suspended') {
+      return {
+        variant: 'error' as const,
+        title: 'Account suspended',
+        message: 'Your account is currently suspended. Please contact support for assistance.',
+      };
+    }
+    if (urlErrorParam === 'oauth_cancelled') {
+      return {
+        variant: 'info' as const,
+        title: 'Sign-in cancelled',
+        message: 'Social sign-in was cancelled before completion. Try again whenever you are ready.',
+      };
+    }
+    if (urlErrorParam === 'timeout') {
+      return {
+        variant: 'warning' as const,
+        title: 'Sign-in timed out',
+        message: 'Sign-in timed out while completing OAuth. Please try signing in again.',
+      };
+    }
+    if (urlErrorParam) {
+      return {
+        variant: 'error' as const,
+        title: 'Sign-in failed',
+        message: 'Sign-in could not be completed. Please try again.',
+      };
+    }
+    return null;
+  })();
+
+  const dismissUrlBanner = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('error');
+    next.delete('reason');
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleOAuthClick = async (provider: 'google' | 'github') => {
+    try {
+      await loginWithOAuth(provider);
+    } catch {
+      // Handled by AuthContext error state
+    }
+  };
 
   const [formData, setFormData] = useState({
     email: '',
@@ -90,14 +144,16 @@ export const LoginPage: React.FC = () => {
       </div>
 
       <form className="mt-7 space-y-5" onSubmit={handleSubmit} noValidate>
-        {displayError && (
-          <div
-            role="alert"
-            className="rounded-control bg-danger-soft border border-danger/25 px-4 py-3 text-[13px] font-medium text-danger"
-          >
-            {displayError}
-          </div>
-        )}
+        {error ? (
+          <InlineAlert variant="error" message={error} onDismiss={clearError} />
+        ) : urlBanner ? (
+          <InlineAlert
+            variant={urlBanner.variant}
+            title={urlBanner.title}
+            message={urlBanner.message}
+            onDismiss={dismissUrlBanner}
+          />
+        ) : null}
 
         <Input
           id="email"
@@ -156,7 +212,7 @@ export const LoginPage: React.FC = () => {
             type="button"
             variant="secondary"
             fullWidth
-            onClick={() => loginWithOAuth('google')}
+            onClick={() => void handleOAuthClick('google')}
             disabled={isLoading}
           >
             Google
@@ -165,7 +221,7 @@ export const LoginPage: React.FC = () => {
             type="button"
             variant="secondary"
             fullWidth
-            onClick={() => loginWithOAuth('github')}
+            onClick={() => void handleOAuthClick('github')}
             disabled={isLoading}
           >
             GitHub

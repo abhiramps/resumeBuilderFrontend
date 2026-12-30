@@ -689,9 +689,11 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
         const contentToSave = mapResumeToContent(resume);
         contentToSave.skills = flatSkills;
 
-        updateResume({
-            content: contentToSave as any
-        });
+        Promise.resolve(
+            updateResume({
+                content: contentToSave as any
+            })
+        ).catch(() => {});
     };
 
     /**

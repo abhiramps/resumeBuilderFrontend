@@ -27,6 +27,7 @@ import {
 } from "../pages";
 import { useAuth } from "../contexts/AuthContext";
 import { ResumeProvider } from "../contexts/ResumeContext";
+import { RouteErrorFallback } from "../components/common/ErrorBoundary";
 
 // Lazy-loaded Admin CMS chunks (never bundled into regular user pages)
 const AdminLayout = lazy(() => import("../components/Admin/AdminLayout"));
@@ -117,6 +118,9 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 };
 
 export const router = createBrowserRouter([
+  {
+    errorElement: <RouteErrorFallback />,
+    children: [
   {
     path: "/",
     element: <LandingPage />,
@@ -292,5 +296,7 @@ export const router = createBrowserRouter([
   {
     path: "*",
     element: <NotFoundPage />,
+  },
+    ],
   },
 ]);

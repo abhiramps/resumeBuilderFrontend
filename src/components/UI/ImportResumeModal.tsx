@@ -29,6 +29,10 @@ import {
   AlignJustify,
   X,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { AppApiError, isUpgradeError, normalizeError } from '../../utils/apiError';
+import { presentError } from '../../utils/errorMessages';
+import { useUpgradePrompt } from '../../contexts/UpgradePromptContext';
 import { resumeService } from '../../services/resume.service';
 import { useTemplates, usePublicConfig } from '../../hooks/useTemplates';
 import { useAuth } from '../../contexts/AuthContext';
@@ -97,21 +101,12 @@ const MATCH_REASON_LABELS: Record<SectionParseReport['matchReason'], string> = {
 
 const ACCEPTED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.json'];
 
-function extractApiError(err: unknown): { message: string; code?: string } {
-  const anyErr = err as {
-    response?: { data?: { error?: { message?: string; code?: string }; message?: string } };
-    message?: string;
-  };
-  const apiErr = anyErr?.response?.data?.error;
-  if (apiErr?.message) {
-    return { message: apiErr.message, code: apiErr.code };
-  }
-  if (anyErr?.response?.data?.message) {
-    return { message: anyErr.response.data.message };
-  }
+function extractApiError(err: unknown): { message: string; code?: string; apiError: AppApiError } {
+  const apiError = normalizeError(err, 'Something went wrong while processing your resume.');
   return {
-    message:
-      err instanceof Error ? err.message : 'Something went wrong while processing your resume.',
+    message: apiError.message,
+    code: apiError.code,
+    apiError,
   };
 }
 
@@ -171,9 +166,12 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
   onClose,
   onImportSuccess,
 }) => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { templates } = useTemplates();
   const { data: publicConfig } = usePublicConfig();
+  const { showUpgradePrompt } = useUpgradePrompt();
+  const billingEnabled = publicConfig?.billing?.enabled !== false;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const premiumGatingEnabled = publicConfig?.settings?.enable_premium_templates === true;
@@ -199,6 +197,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
   const [isEnhancingAi, setIsEnhancingAi] = useState(false);
   const [savePhase, setSavePhase] = useState<'idle' | 'saving' | 'opening'>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [errorObj, setErrorObj] = useState<AppApiError | null>(null);
   const [isScannedPdfError, setIsScannedPdfError] = useState(false);
 
   // Retain last source input so user can trigger on-demand "Enhance with AI" in Step 2
@@ -672,6 +671,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
   const handleConfirmImport = async () => {
     if (!parsed) return;
     setError(null);
+    setErrorObj(null);
 
     try {
       setSavePhase('saving');
@@ -685,9 +685,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
       await new Promise((resolve) => setTimeout(resolve, 180));
       onImportSuccess(created);
     } catch (err) {
-      const { message } = extractApiError(err);
-      setError(message);
+      const { apiError } = extractApiError(err);
+      const presented = presentError(apiError, { billingEnabled });
+      setError(presented.message);
+      setErrorObj(apiError);
       setSavePhase('idle');
+      if (isUpgradeError(apiError)) {
+        showUpgradePrompt(apiError);
+      }
     }
   };
 
@@ -1078,12 +1083,26 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                     onClick={() => {
                       setInputTab('paste');
                       setError(null);
+                      setErrorObj(null);
                       setIsScannedPdfError(false);
                     }}
                     className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent hover:underline"
                   >
                     <ClipboardPaste className="w-3.5 h-3.5" />
                     <span>Switch to Paste text →</span>
+                  </button>
+                )}
+                {errorObj && isUpgradeError(errorObj) && billingEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleClose();
+                      navigate(errorObj.details?.upgradeUrl || '/pricing');
+                    }}
+                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-accent text-white text-[12.5px] font-semibold hover:bg-accent-hover transition-colors"
+                  >
+                    <span>Upgrade Plan</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -1327,22 +1346,39 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                       <Check className="w-5 h-5 text-success stroke-[2.5] flex-shrink-0" />
                     </div>
                   ) : aiQuotaExhausted ? (
-                    <div className="flex items-start gap-3 px-4 py-3 rounded-[12px] bg-warning-soft border border-[#F3DFC1]">
-                      <div className="w-8 h-8 rounded-control bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <AlertTriangle className="w-4 h-4" />
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-[12px] bg-warning-soft border border-[#F3DFC1]">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-control bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 mt-0.5">
+                          <AlertTriangle className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-bold text-ink">
+                            Standard parser used · Monthly AI import limit reached
+                            {parsed.meta.aiQuota && parsed.meta.aiQuota.limit !== -1
+                              ? ` (${parsed.meta.aiQuota.used}/${parsed.meta.aiQuota.limit})`
+                              : ''}
+                          </p>
+                          <p className="text-[12px] text-ink-subtle mt-0.5 leading-snug">
+                            You&apos;ve reached your monthly AI import quota. Review and adjust any
+                            sections below, or upgrade your plan for higher monthly AI limits.
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-bold text-ink">
-                          Standard parser used · Monthly AI import limit reached
-                          {parsed.meta.aiQuota && parsed.meta.aiQuota.limit !== -1
-                            ? ` (${parsed.meta.aiQuota.used}/${parsed.meta.aiQuota.limit})`
-                            : ''}
-                        </p>
-                        <p className="text-[12px] text-ink-subtle mt-0.5 leading-snug">
-                          You&apos;ve reached your monthly AI import quota. Review and adjust any
-                          sections below, or upgrade to Pro for 50 AI imports/month.
-                        </p>
-                      </div>
+                      {billingEnabled && (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          onClick={() => {
+                            handleClose();
+                            navigate('/pricing');
+                          }}
+                          rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                          className="w-full sm:w-auto flex-shrink-0 whitespace-nowrap"
+                        >
+                          Upgrade Plan
+                        </Button>
+                      )}
                     </div>
                   ) : (
                     <div className="rounded-[12px] bg-accent-soft border border-accent-border/50 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">

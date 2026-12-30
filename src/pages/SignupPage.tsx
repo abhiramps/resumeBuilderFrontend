@@ -4,29 +4,60 @@
  * signup pause config, OAuth, and terms consent.
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { AuthSplitLayout } from "../components/Layout/AuthSplitLayout";
 import { Button } from "../components/UI/Button";
 import { Input } from "../components/UI/Input";
-import { EmailVerificationBanner } from "../components/UI/EmailVerificationBanner";
+import { InlineAlert } from "../components/UI/InlineAlert";
 import { SEO } from "../components/common/SEO";
 import { usePublicConfig } from "../hooks/useTemplates";
+import { useToast } from "../contexts/ToastContext";
 
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
+  const toast = useToast();
   const { data: publicConfig } = usePublicConfig();
   const signupsPaused = publicConfig?.settings?.allow_signups === false;
   const {
     signup,
     loginWithOAuth,
+    resendVerificationEmail,
     isLoading,
     error,
     clearError,
     pendingVerificationEmail,
     clearPendingVerification,
   } = useAuth();
+
+  const [resendingEmail, setResendingEmail] = useState(false);
+
+  useEffect(() => {
+    clearError();
+    return () => clearError();
+  }, [clearError]);
+
+  const handleOAuthClick = async (provider: "google" | "github") => {
+    try {
+      await loginWithOAuth(provider);
+    } catch {
+      // Handled by AuthContext error state
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!pendingVerificationEmail || resendingEmail) return;
+    setResendingEmail(true);
+    try {
+      await resendVerificationEmail(pendingVerificationEmail);
+      toast.success(`Verification email resent to ${pendingVerificationEmail}.`);
+    } catch (err) {
+      toast.fromError(err, { fallbackMessage: "Could not resend verification email." });
+    } finally {
+      setResendingEmail(false);
+    }
+  };
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -54,11 +85,6 @@ export const SignupPage: React.FC = () => {
       }
       clearError();
     };
-
-  const handleVerificationComplete = () => {
-    clearPendingVerification();
-    navigate("/dashboard");
-  };
 
   const handleChangeEmail = () => {
     clearPendingVerification();
@@ -128,31 +154,49 @@ export const SignupPage: React.FC = () => {
       </div>
 
       {showVerificationBanner && pendingVerificationEmail && (
-        <div className="mt-6">
-          <EmailVerificationBanner
-            email={pendingVerificationEmail}
-            onVerificationComplete={handleVerificationComplete}
-            onChangeEmail={handleChangeEmail}
-            onDismiss={handleDismissBanner}
-            className="rounded-control"
-          />
+        <div className="mt-6 rounded-card bg-accent-soft border border-accent/25 p-4 space-y-3">
+          <div>
+            <p className="text-[14px] font-bold text-ink">Check your inbox to verify your email</p>
+            <p className="text-[13px] text-ink-muted mt-1 leading-relaxed">
+              We sent a verification link to{" "}
+              <strong className="text-ink">{pendingVerificationEmail}</strong>. Open the link to
+              activate your account.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              loading={resendingEmail}
+              onClick={() => void handleResendVerification()}
+            >
+              Resend email
+            </Button>
+            <Button type="button" variant="secondary" size="sm" onClick={handleDismissBanner}>
+              Go to sign in
+            </Button>
+            <button
+              type="button"
+              onClick={handleChangeEmail}
+              className="text-[12.5px] font-semibold text-accent hover:underline px-1"
+            >
+              Use another email
+            </button>
+          </div>
         </div>
       )}
 
       <form className="mt-6 space-y-4" onSubmit={handleSubmit} noValidate>
         {signupsPaused && (
-          <div className="rounded-control bg-warning-soft border border-warning/20 px-4 py-3 text-[13px] font-medium text-warning">
-            New account registrations are temporarily paused. Please check back later.
-          </div>
+          <InlineAlert
+            variant="warning"
+            message="New account registrations are temporarily paused. Please check back later."
+          />
         )}
 
         {error && (
-          <div
-            role="alert"
-            className="rounded-control bg-danger-soft border border-danger/25 px-4 py-3 text-[13px] font-medium text-danger"
-          >
-            {error}
-          </div>
+          <InlineAlert variant="error" message={error} onDismiss={clearError} />
         )}
 
         <Input
@@ -261,7 +305,7 @@ export const SignupPage: React.FC = () => {
             type="button"
             variant="secondary"
             fullWidth
-            onClick={() => loginWithOAuth("google")}
+            onClick={() => void handleOAuthClick("google")}
             disabled={isLoading || signupsPaused}
           >
             Google
@@ -270,7 +314,7 @@ export const SignupPage: React.FC = () => {
             type="button"
             variant="secondary"
             fullWidth
-            onClick={() => loginWithOAuth("github")}
+            onClick={() => void handleOAuthClick("github")}
             disabled={isLoading || signupsPaused}
           >
             GitHub

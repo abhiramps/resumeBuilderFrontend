@@ -10,6 +10,10 @@ import { AppShell } from '../components/Layout/AppShell';
 import { SEO } from '../components/common/SEO';
 import { Button } from '../components/UI/Button';
 import { Modal } from '../components/UI/Modal';
+import { InlineAlert } from '../components/UI/InlineAlert';
+import { AppApiError, isUpgradeError, normalizeError } from '../utils/apiError';
+import { presentError } from '../utils/errorMessages';
+import { useUpgradePrompt } from '../contexts/UpgradePromptContext';
 import {
   LiveResumeThumbnail,
   getTemplateBackdropColor,
@@ -29,13 +33,14 @@ import { Check, Lock, ArrowRight } from 'lucide-react';
 export const TemplatesPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { showUpgradePrompt } = useUpgradePrompt();
   const { templates } = useTemplates();
   const { data: publicConfig } = usePublicConfig();
   const { resumes, listResumes, loadResume, updateResume, createResume } = useResumeBackend();
 
   const [previewTemplate, setPreviewTemplate] = useState<ApiResumeTemplate | null>(null);
   const [isApplying, setIsApplying] = useState(false);
-  const [applyError, setApplyError] = useState<string | null>(null);
+  const [applyError, setApplyError] = useState<AppApiError | null>(null);
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const [previewContainerWidth, setPreviewContainerWidth] = useState<number>(560);
 
@@ -152,9 +157,14 @@ export const TemplatesPage: React.FC = () => {
         setPreviewTemplate(null);
         navigate(`/editor/${created.id}`);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to apply template:', err);
-      setApplyError(err?.message || 'Failed to apply template. Please try again.');
+      const apiErr = normalizeError(err, 'Failed to apply template. Please try again.');
+      setApplyError(apiErr);
+      if (isUpgradeError(apiErr)) {
+        setPreviewTemplate(null);
+        showUpgradePrompt(apiErr);
+      }
     } finally {
       setIsApplying(false);
     }
@@ -259,14 +269,28 @@ export const TemplatesPage: React.FC = () => {
               </div>
             </div>
 
-            {applyError && (
-              <div
-                role="alert"
-                className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
-              >
-                {applyError}
-              </div>
-            )}
+            {applyError && (() => {
+              const presented = presentError(applyError, { billingEnabled });
+              return (
+                <InlineAlert
+                  variant={presented.severity}
+                  title={presented.title}
+                  message={presented.message}
+                  action={
+                    presented.action?.kind === 'upgrade'
+                      ? {
+                          label: presented.action.label,
+                          onClick: () => {
+                            setPreviewTemplate(null);
+                            navigate(presented.action?.to || '/pricing');
+                          },
+                        }
+                      : undefined
+                  }
+                  onDismiss={() => setApplyError(null)}
+                />
+              );
+            })()}
 
             {/* Scaled multi-page preview */}
             <div

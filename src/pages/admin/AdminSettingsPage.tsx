@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Save, Settings, ShieldAlert, Sliders, CreditCard, ArrowRight } from 'lucide-react';
 import { adminService, AdminSystemSetting } from '../../services/admin.service';
 import { TEMPLATE_QUERY_KEYS } from '../../hooks/useTemplates';
+import { InlineAlert } from '../../components/UI/InlineAlert';
+import { presentError } from '../../utils/errorMessages';
 
 const CATEGORIES = [
   { id: 'general', label: 'General & Maintenance', icon: Settings },
@@ -229,15 +231,24 @@ export const AdminSettingsPage: React.FC = () => {
       </div>
 
       {feedback && (
-        <div
-          className={`p-3.5 rounded-lg text-sm border ${
-            feedback.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
-          }`}
-        >
-          {feedback.message}
-        </div>
+        <InlineAlert
+          variant={feedback.type}
+          message={feedback.message}
+          onDismiss={() => setFeedback(null)}
+        />
+      )}
+
+      {settingsQuery.isError && (
+        <InlineAlert
+          variant="error"
+          title="Could not load system settings"
+          message={presentError(settingsQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void settingsQuery.refetch(),
+          }}
+        />
       )}
 
       {/* Category Tabs */}
@@ -287,7 +298,7 @@ export const AdminSettingsPage: React.FC = () => {
             </div>
           </div>
         ))}
-        {!settingsQuery.isLoading && visibleSettings.length === 0 && (
+        {!settingsQuery.isLoading && !settingsQuery.isError && visibleSettings.length === 0 && (
           <div className="p-8 text-center text-sm text-slate-400">
             No settings found in this category. Run <code>npm run prisma:seed</code> on the backend
             to populate default settings.

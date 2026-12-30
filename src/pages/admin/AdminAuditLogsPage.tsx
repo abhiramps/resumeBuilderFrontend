@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { adminService, AdminAuditLogItem } from '../../services/admin.service';
+import { InlineAlert } from '../../components/UI/InlineAlert';
+import { presentError } from '../../utils/errorMessages';
 
 export const AdminAuditLogsPage: React.FC = () => {
   const [page, setPage] = useState(1);
@@ -49,6 +51,19 @@ export const AdminAuditLogsPage: React.FC = () => {
           <option value="plan">Plans</option>
         </select>
       </div>
+
+      {logsQuery.isError && (
+        <InlineAlert
+          variant="error"
+          title="Could not load audit logs"
+          message={presentError(logsQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void logsQuery.refetch(),
+          }}
+        />
+      )}
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">

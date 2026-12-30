@@ -1,6 +1,9 @@
 import { useRef, useCallback, useState } from 'react';
 import { Resume } from '../types/resume.types';
 import { resumeService } from '../services/resume.service';
+import { useToast } from '../contexts/ToastContext';
+import { useUpgradePrompt } from '../contexts/UpgradePromptContext';
+import { isUpgradeError } from '../utils/apiError';
 
 export interface PDFExportOptions {
   fileName?: string;
@@ -31,6 +34,8 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
   const localRef = useRef<HTMLDivElement>(null);
   const componentRef = externalRef || localRef;
   const [isExporting, setIsExporting] = useState(false);
+  const toast = useToast();
+  const { showUpgradePrompt } = useUpgradePrompt();
 
   // Generate filename based on resume data and current timestamp
   const generateFileName = useCallback((customName?: string): string => {
@@ -84,7 +89,9 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
   // Export handler
   const handleExport = useCallback(async (options?: PDFExportOptions, additionalStyles?: string) => {
     if (!componentRef.current) {
-      console.error('Component ref not available');
+      toast.warning('Resume preview is not ready yet. Switch to Preview and try again.', {
+        title: 'Preview not ready',
+      });
       return;
     }
 
@@ -155,12 +162,20 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
 
     } catch (error) {
       console.error('PDF Export failed:', error);
-      // Ideally show a toast notification here if available
-      alert('Failed to generate PDF. Please try again.');
+      if (isUpgradeError(error)) {
+        showUpgradePrompt(error);
+      } else {
+        toast.fromError(error, {
+          fallbackMessage: 'Failed to generate PDF. Please try again or use Print / Save as PDF.',
+          onRetry: () => {
+            void handleExport(options, additionalStyles);
+          },
+        });
+      }
     } finally {
       setIsExporting(false);
     }
-  }, [resume, generateFileName, extractStyles, componentRef]);
+  }, [resume, generateFileName, extractStyles, componentRef, toast, showUpgradePrompt]);
 
   return {
     componentRef,

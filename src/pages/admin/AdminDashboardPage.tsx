@@ -21,6 +21,8 @@ import {
   Bar,
 } from 'recharts';
 import { adminService } from '../../services/admin.service';
+import { InlineAlert } from '../../components/UI/InlineAlert';
+import { presentError } from '../../utils/errorMessages';
 
 export const AdminDashboardPage: React.FC = () => {
   const [range, setRange] = useState<'7d' | '30d' | '90d'>('30d');
@@ -123,11 +125,25 @@ export const AdminDashboardPage: React.FC = () => {
         </button>
       </div>
 
-      {overviewQuery.isError && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
-          Failed to load analytics overview. Make sure the backend API is running and your account
-          has admin permissions.
-        </div>
+      {(overviewQuery.isError || timeseriesQuery.isError || templateUsageQuery.isError) && (
+        <InlineAlert
+          variant="error"
+          title="Could not load analytics data"
+          message={
+            presentError(
+              overviewQuery.error || timeseriesQuery.error || templateUsageQuery.error,
+              {
+                fallbackMessage:
+                  'Failed to load analytics. Make sure the backend API is running and your account has admin permissions.',
+              }
+            ).message
+          }
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: handleRefresh,
+          }}
+        />
       )}
 
       {/* KPI Cards */}

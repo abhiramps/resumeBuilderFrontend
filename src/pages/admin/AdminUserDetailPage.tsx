@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Save, UserCheck, UserX, FileText, CreditCard } from 'lucide-react';
 import { adminService } from '../../services/admin.service';
 import { useAuth } from '../../contexts/AuthContext';
+import { InlineAlert } from '../../components/UI/InlineAlert';
+import { presentError } from '../../utils/errorMessages';
 
 export const AdminUserDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -93,6 +95,29 @@ export const AdminUserDetailPage: React.FC = () => {
 
   if (userQuery.isLoading) {
     return <div className="p-8 text-center text-slate-500">Loading user profile...</div>;
+  }
+
+  if (userQuery.isError) {
+    const presented = presentError(userQuery.error, {
+      fallbackMessage: 'Failed to load user profile.',
+    });
+    return (
+      <div className="max-w-xl mx-auto py-8 space-y-4">
+        <InlineAlert
+          variant="error"
+          title={presented.title}
+          message={presented.message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void userQuery.refetch(),
+          }}
+        />
+        <Link to="/admin/users" className="text-sm font-medium text-blue-600 hover:underline">
+          ← Back to users
+        </Link>
+      </div>
+    );
   }
 
   if (!u) {
