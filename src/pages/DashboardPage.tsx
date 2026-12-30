@@ -305,20 +305,18 @@ export const DashboardPage: React.FC = () => {
     <AppShell activeNav="resumes">
       <SEO title="My resumes" noindex />
 
-      {/* Email Verification Banner */}
+      {/* Email Verification Banner (avoid outer wrapper spacing when banner returns null) */}
       {!isEmailVerified && user && (
-        <div className="mb-6">
-          <EmailVerificationBanner
-            email={user.email}
-            className="rounded-card border border-border-ui shadow-none"
-          />
-        </div>
+        <EmailVerificationBanner
+          email={user.email}
+          className="mb-6 rounded-card border border-border-ui shadow-none"
+        />
       )}
 
       {/* Page Title & Primary Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-ink leading-tight">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 sm:gap-4 mb-6">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+          <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-ink leading-tight">
             My resumes
           </h1>
           {resumeLimitInfo && !loadError && (
@@ -340,7 +338,7 @@ export const DashboardPage: React.FC = () => {
                   navigate('/pricing');
                 }
               }}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold border transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold border whitespace-nowrap transition-colors ${
                 resumeLimitInfo.atLimit
                   ? 'bg-danger-soft text-danger border-danger/25 hover:bg-danger/15'
                   : 'bg-surface text-ink-muted border-border-ui hover:border-accent/40 hover:text-ink'
@@ -361,21 +359,21 @@ export const DashboardPage: React.FC = () => {
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:flex items-center gap-3">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2.5 sm:gap-3">
           <Button
             variant="secondary"
             onClick={() => setShowImportResumeModal(true)}
-            className="w-full sm:w-auto px-5"
+            className="w-full sm:w-auto px-3 sm:px-5 whitespace-nowrap"
           >
-            <Upload className="w-4 h-4 mr-2" />
+            <Upload className="w-4 h-4 mr-1.5 sm:mr-2 flex-shrink-0" />
             <span>Import</span>
           </Button>
           <Button
             variant="primary"
             onClick={openCreateDialog}
-            className="w-full sm:w-auto px-5"
+            className="w-full sm:w-auto px-3 sm:px-5 whitespace-nowrap"
           >
-            <Plus className="w-4 h-4 mr-1.5" />
+            <Plus className="w-4 h-4 mr-1.5 flex-shrink-0" />
             <span>New resume</span>
           </Button>
         </div>
@@ -469,31 +467,43 @@ export const DashboardPage: React.FC = () => {
       ) : !isLoading && resumes.length === 0 ? (
         <section
           aria-label="Get started"
-          className="rounded-hero bg-surface border border-border-ui px-6 py-8 sm:px-9 sm:py-10 mb-8"
+          className="rounded-hero bg-surface border border-border-ui p-5 sm:px-9 sm:py-10 mb-8"
         >
           <div className="max-w-xl space-y-4">
             <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center">
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-[22px] sm:text-[24px] font-bold text-ink">
+              <h2 className="text-[20px] sm:text-[24px] font-bold text-ink leading-snug">
                 Create your first ATS-ready resume
               </h2>
               <p className="text-[14px] text-ink-muted mt-1.5 leading-relaxed">
                 Start fresh with a role-based resume, import an existing PDF or DOCX, or compare templates with sample content.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Button variant="primary" onClick={openCreateDialog}>
-                <Plus className="w-4 h-4 mr-1.5" />
-                Create resume
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 pt-2">
+              <Button
+                variant="primary"
+                onClick={openCreateDialog}
+                className="w-full sm:w-auto whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4 mr-1.5 flex-shrink-0" />
+                <span>Create resume</span>
               </Button>
-              <Button variant="secondary" onClick={() => setShowImportResumeModal(true)}>
-                <Upload className="w-4 h-4 mr-2" />
-                Import existing
+              <Button
+                variant="secondary"
+                onClick={() => setShowImportResumeModal(true)}
+                className="w-full sm:w-auto whitespace-nowrap"
+              >
+                <Upload className="w-4 h-4 mr-2 flex-shrink-0" />
+                <span>Import existing</span>
               </Button>
-              <Button variant="soft" onClick={() => navigate('/templates')}>
-                Browse templates
+              <Button
+                variant="soft"
+                onClick={() => navigate('/templates')}
+                className="w-full sm:w-auto whitespace-nowrap"
+              >
+                <span>Browse templates</span>
               </Button>
             </div>
           </div>

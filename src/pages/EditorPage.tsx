@@ -974,7 +974,7 @@ const EditorPageContent: React.FC = () => {
             )}
 
             {activeMode === 'ats' && (
-              <div className="h-full overflow-y-auto px-5 py-5 custom-scrollbar pb-24 lg:pb-8">
+              <div className="h-full overflow-y-auto overflow-x-hidden px-4 sm:px-5 py-4 sm:py-5 custom-scrollbar pb-24 lg:pb-8">
                 <ATSScorePanel
                   validation={atsValidation}
                   resume={resume}

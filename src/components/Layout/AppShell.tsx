@@ -175,16 +175,19 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Sticky Top Bar */}
       <header className="sticky top-0 z-30 h-16 bg-surface border-b border-border-ui">
         <div
-          className={`${maxWidthClass} mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4`}
+          className={`${maxWidthClass} mx-auto h-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4`}
         >
           {/* Left: Brand + Desktop Nav Pills */}
           <div className="flex items-center gap-6 lg:gap-10 min-w-0">
             <Link
               to="/dashboard"
-              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 rounded-control"
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 rounded-control min-w-0"
               aria-label="ResumeBuildr Home"
             >
-              <BrandMark size="md" />
+              <BrandMark
+                size="md"
+                className="gap-2 sm:gap-2.5 [&>span:first-child]:w-8 [&>span:first-child]:h-8 sm:[&>span:first-child]:w-9 sm:[&>span:first-child]:h-9 [&>span:last-child]:text-[16px] sm:[&>span:last-child]:text-[18px]"
+              />
             </Link>
 
             <nav className="hidden md:flex items-center gap-2.5" aria-label="Primary navigation">
@@ -211,19 +214,20 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           {/* Right: Upgrade (if billing enabled) + Admin + User Avatar */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
             {billingEnabled && (
               <button
                 type="button"
                 onClick={() => navigate("/pricing")}
-                className={`inline-flex items-center gap-1.5 px-3.5 min-h-[42px] rounded-control text-[13px] font-semibold transition-colors ${
+                className={`inline-flex items-center justify-center gap-1.5 w-10 h-10 sm:w-auto sm:h-auto sm:px-3.5 sm:min-h-[42px] rounded-control text-[13px] font-semibold transition-colors ${
                   isFreeTier
                     ? "bg-accent text-white hover:opacity-95 shadow-sm"
                     : "bg-accent-soft text-accent border border-transparent hover:bg-[#E2DCFF]"
                 }`}
                 title={isFreeTier ? "Upgrade to Pro" : "View Plan & Pricing"}
+                aria-label={isFreeTier ? "Upgrade to Pro" : "View Plan & Pricing"}
               >
-                <Crown className="w-4 h-4" />
+                <Crown className="w-4 h-4 flex-shrink-0" />
                 <span className="hidden sm:inline">
                   {isFreeTier ? "Upgrade" : user?.subscriptionTier?.toUpperCase() || "Pro"}
                 </span>
@@ -233,10 +237,11 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => navigate("/admin")}
-                className="inline-flex items-center gap-1.5 px-3.5 min-h-[42px] rounded-control text-[13px] font-semibold bg-surface text-ink border border-border-ui hover:border-border-ui-strong hover:bg-canvas transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 w-10 h-10 sm:w-auto sm:h-auto sm:px-3.5 sm:min-h-[42px] rounded-control text-[13px] font-semibold bg-surface text-ink border border-border-ui hover:border-border-ui-strong hover:bg-canvas transition-colors"
                 title="Open Admin CMS"
+                aria-label="Open Admin CMS"
               >
-                <ShieldCheck className="w-4 h-4 text-accent" />
+                <ShieldCheck className="w-4 h-4 text-accent flex-shrink-0" />
                 <span className="hidden sm:inline">Admin</span>
               </button>
             )}
@@ -245,7 +250,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               onClick={() => navigate("/profile")}
               aria-label="Account settings"
               aria-current={activeNav === "profile" ? "page" : undefined}
-              className={`w-[42px] h-[42px] rounded-control flex items-center justify-center text-[14px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${
+              className={`w-10 h-10 sm:w-[42px] sm:h-[42px] rounded-control flex items-center justify-center text-[13px] sm:text-[14px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${
                 activeNav === "profile"
                   ? "bg-accent text-white"
                   : "bg-accent-soft text-accent hover:bg-[#E2DCFF]"
@@ -267,14 +272,14 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Mobile Bottom Navigation */}
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-border-ui px-3 py-2.5 grid grid-cols-3 gap-2"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-border-ui px-2.5 py-2.5 grid grid-cols-3 gap-1.5"
         aria-label="Mobile navigation"
       >
         <button
           type="button"
           onClick={() => navigate("/dashboard")}
           aria-current={activeNav === "resumes" ? "page" : undefined}
-          className={`min-h-[44px] rounded-control text-[14px] font-semibold transition-colors ${
+          className={`min-h-[44px] px-1.5 rounded-control text-[13px] font-semibold whitespace-nowrap transition-colors ${
             activeNav === "resumes"
               ? "bg-accent-soft text-accent"
               : "bg-surface text-ink border border-border-ui"
@@ -286,7 +291,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           type="button"
           onClick={() => navigate("/templates")}
           aria-current={activeNav === "templates" ? "page" : undefined}
-          className={`min-h-[44px] rounded-control text-[14px] font-semibold transition-colors ${
+          className={`min-h-[44px] px-1.5 rounded-control text-[13px] font-semibold whitespace-nowrap transition-colors ${
             activeNav === "templates"
               ? "bg-accent-soft text-accent"
               : "bg-surface text-ink border border-border-ui"
@@ -297,7 +302,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <button
           type="button"
           onClick={openTour}
-          className="min-h-[44px] rounded-control text-[14px] font-semibold bg-surface text-ink border border-border-ui hover:bg-canvas transition-colors"
+          className="min-h-[44px] px-1.5 rounded-control text-[13px] font-semibold whitespace-nowrap bg-surface text-ink border border-border-ui hover:bg-canvas transition-colors"
         >
           Quick tour
         </button>

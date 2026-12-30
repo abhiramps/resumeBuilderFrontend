@@ -275,7 +275,7 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
       type="button"
       onClick={ai.run}
       disabled={ai.isRunning || quotaExhausted}
-      className="inline-flex items-center justify-center gap-2 rounded-control bg-accent text-white text-[14px] font-semibold px-4 min-h-[44px] hover:bg-accent-hover disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-control bg-accent text-white text-[14px] font-semibold px-4 min-h-[44px] hover:bg-accent-hover disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
     >
       {ai.isRunning ? (
         <>
@@ -295,13 +295,13 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
 
   const renderCheck = (check: ATSCheckItem) =>
     !check.passed ? (
-      <div key={check.id} className="rounded-[12px] bg-warning-soft border border-[#F3DFC1] px-4 py-3.5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5 min-w-0">
+      <div key={check.id} className="rounded-[12px] bg-warning-soft border border-[#F3DFC1] px-3.5 sm:px-4 py-3.5 min-w-0">
+        <div className="flex items-start justify-between gap-2.5 sm:gap-3 min-w-0">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
             <AlertCircle className="w-4 h-4 text-warning mt-0.5 flex-shrink-0" />
-            <div className="min-w-0">
-              <p className="text-[14px] font-semibold text-ink leading-snug">{check.label}</p>
-              <p className="text-[12px] text-warning mt-0.5 leading-relaxed">{check.detail}</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-semibold text-ink leading-snug break-words">{check.label}</p>
+              <p className="text-[12px] text-warning mt-0.5 leading-relaxed break-words">{check.detail}</p>
             </div>
           </div>
           {check.fixSection && onJumpToSection && (
@@ -319,25 +319,29 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
     ) : (
       <div
         key={check.id}
-        className="rounded-[12px] bg-surface border border-border-ui px-4 py-3 flex items-center gap-2.5"
+        className="rounded-[12px] bg-surface border border-border-ui px-3.5 sm:px-4 py-3 flex items-center gap-2.5 min-w-0"
       >
         <Check className="w-4 h-4 text-success stroke-[2.5] flex-shrink-0" />
-        <p className="text-[14px] font-semibold text-success leading-snug">{check.label}</p>
+        <p className="text-[14px] font-semibold text-success leading-snug break-words min-w-0">{check.label}</p>
       </div>
     );
 
   const tabs: Array<{ id: PanelTab; label: string; icon: React.ReactNode; count?: number }> = [
-    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
-    { id: 'suggestions', label: 'Suggestions', icon: <Lightbulb className="w-3.5 h-3.5" />, count: result ? pendingCount : undefined },
-    { id: 'keywords', label: 'Keywords', icon: <Target className="w-3.5 h-3.5" /> },
-    { id: 'checks', label: 'Checks', icon: <ListChecks className="w-3.5 h-3.5" />, count: failedChecks.length || undefined },
+    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-3.5 h-3.5 flex-shrink-0" /> },
+    { id: 'suggestions', label: 'Suggestions', icon: <Lightbulb className="w-3.5 h-3.5 flex-shrink-0" />, count: result ? pendingCount : undefined },
+    { id: 'keywords', label: 'Keywords', icon: <Target className="w-3.5 h-3.5 flex-shrink-0" /> },
+    { id: 'checks', label: 'Checks', icon: <ListChecks className="w-3.5 h-3.5 flex-shrink-0" />, count: failedChecks.length || undefined },
   ];
 
   return (
-    <div className={`space-y-5 ${className}`}>
+    <div className={`space-y-5 min-w-0 ${className}`}>
       <h2 className="text-[24px] font-bold tracking-tight text-ink">ATS check</h2>
 
-      <div role="tablist" aria-label="ATS check sections" className="flex gap-1 rounded-control bg-canvas p-1">
+      <div
+        role="tablist"
+        aria-label="ATS check sections"
+        className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-1 rounded-control bg-canvas p-1"
+      >
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -345,14 +349,16 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
             type="button"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-[8px] px-2 min-h-[36px] text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            className={`min-w-0 inline-flex items-center justify-center gap-1.5 rounded-[8px] px-2.5 min-h-[38px] text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               tab === t.id ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
             }`}
           >
             {t.icon}
-            <span>{t.label}</span>
+            <span className="truncate">{t.label}</span>
             {t.count !== undefined && t.count > 0 && (
-              <span className="rounded-full bg-accent-soft text-accent text-[11px] px-1.5">{t.count}</span>
+              <span className="rounded-full bg-accent-soft text-accent text-[11px] px-1.5 flex-shrink-0">
+                {t.count}
+              </span>
             )}
           </button>
         ))}

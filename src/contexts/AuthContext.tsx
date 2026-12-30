@@ -38,7 +38,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState<
     string | null
@@ -61,7 +62,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         clearAuthToken();
         if (mounted) {
           setUser(null);
-          setIsLoading(false);
+          setIsInitializing(false);
         }
         return;
       }
@@ -69,21 +70,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const storedUser = authService.getStoredUser();
       if (mounted && storedUser) {
         setUser(storedUser);
-        setIsLoading(false);
+        setIsInitializing(false);
       }
 
       try {
         const session = await authService.getSession();
         if (mounted) {
           setUser(session.user);
-          setIsLoading(false);
+          setIsInitializing(false);
         }
       } catch (err: unknown) {
         const apiErr = normalizeError(err);
         if (mounted) {
           await authService.signOut();
           setUser(null);
-          setIsLoading(false);
+          setIsInitializing(false);
           if (apiErr.code === 'ACCOUNT_SUSPENDED' && !window.location.pathname.includes('/login')) {
             window.location.href = '/login?reason=account_suspended';
           }
@@ -311,6 +312,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       user,
       isAuthenticated: !!user,
       isLoading,
+      isInitializing,
       error,
       login,
       signup,
@@ -327,6 +329,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       user,
       isLoading,
+      isInitializing,
       error,
       login,
       signup,
