@@ -22,19 +22,33 @@ export const AdminPlansPage: React.FC = () => {
   });
 
   const syncGatewayMutation = useMutation({
-    mutationFn: (params: {
+    mutationFn: async (params: {
       planId: string;
       provider: 'stripe' | 'razorpay';
       billingCycle: 'monthly' | 'yearly';
       currency: string;
       action: 'validate' | 'create';
-    }) =>
-      adminService.syncPlanWithGateway(params.planId, {
+      regionalPricing?: AdminSubscriptionPlan['regionalPricing'];
+    }) => {
+      if (params.action === 'create' && params.currency === 'INR') {
+        const inrPrice = params.regionalPricing?.INR?.[params.billingCycle] ?? 0;
+        if (inrPrice <= 0) {
+          throw new Error(
+            `Please enter a positive INR ${params.billingCycle} price under Regional Pricing first.`
+          );
+        }
+        // Persist unsaved regional pricing edits before asking Razorpay to create the INR plan
+        await adminService.updatePlan(params.planId, {
+          regionalPricing: params.regionalPricing,
+        });
+      }
+      return adminService.syncPlanWithGateway(params.planId, {
         provider: params.provider,
         billingCycle: params.billingCycle,
         currency: params.currency,
         action: params.action,
-      }),
+      });
+    },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'plans'] });
       if (res.priceId && editingPlan) {
@@ -693,6 +707,7 @@ export const AdminPlansPage: React.FC = () => {
                                 billingCycle: item.cycle,
                                 currency: item.currency,
                                 action: 'create',
+                                regionalPricing: editingPlan.regionalPricing,
                               })
                             }
                             className="inline-flex items-center gap-1 px-2 py-1 rounded border border-blue-200 bg-blue-50 text-[11px] font-medium text-blue-700 hover:bg-blue-100"
