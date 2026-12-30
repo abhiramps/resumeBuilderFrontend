@@ -39,7 +39,44 @@ type PanelTab = 'overview' | 'suggestions' | 'keywords' | 'checks';
 
 const RULE_WEIGHT = 0.4;
 const AI_WEIGHT = 0.6;
+const RULE_MAX_POINTS = Math.round(RULE_WEIGHT * 100);
+const AI_MAX_POINTS = Math.round(AI_WEIGHT * 100);
 const MAX_JD_CHARS = 8000;
+
+interface ScoreBand {
+  label: string;
+  hint: string;
+  badgeCls: string;
+}
+
+const getScoreBand = (score: number): ScoreBand => {
+  if (score >= 85) {
+    return {
+      label: 'Strong',
+      hint: 'Recruiter-ready across formatting and impact.',
+      badgeCls: 'bg-success-soft text-success',
+    };
+  }
+  if (score >= 70) {
+    return {
+      label: 'Good',
+      hint: 'Competitive — a few high-impact upgrades available.',
+      badgeCls: 'bg-success-soft text-success',
+    };
+  }
+  if (score >= 55) {
+    return {
+      label: 'Fair',
+      hint: 'Solid base — strengthen metrics and clarity to stand out.',
+      badgeCls: 'bg-warning-soft text-warning',
+    };
+  }
+  return {
+    label: 'Needs work',
+    hint: 'Address the priority checks and AI suggestions below.',
+    badgeCls: 'bg-danger-soft text-danger',
+  };
+};
 
 const CATEGORY_ORDER: ATSCheckCategory[] = [
   'contact',
@@ -63,17 +100,84 @@ const PRIORITY_STYLE: Record<AtsSuggestionPriority, string> = {
 };
 
 const scoreTone = (score: number): { text: string; stroke: string; bar: string } => {
-  if (score >= 80) return { text: 'text-success', stroke: '#09755C', bar: 'bg-success' };
-  if (score >= 60) return { text: 'text-warning', stroke: '#B9772F', bar: 'bg-[#B9772F]' };
+  if (score >= 70) return { text: 'text-success', stroke: '#09755C', bar: 'bg-success' };
+  if (score >= 55) return { text: 'text-warning', stroke: '#B9772F', bar: 'bg-[#B9772F]' };
   return { text: 'text-danger', stroke: '#A73543', bar: 'bg-danger' };
 };
 
-const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 104 }) => {
+const ScoreRing: React.FC<{
+  score: number;
+  size?: number;
+  mode?: 'full' | 'preliminary';
+}> = ({ score, size = 104, mode = 'full' }) => {
   const r = (size - 12) / 2;
   const c = 2 * Math.PI * r;
-  const tone = scoreTone(score);
+  const clamped = Math.max(0, Math.min(100, score));
+  const tone = scoreTone(clamped);
+
+  if (mode === 'preliminary') {
+    const earnedPoints = Math.round(clamped * RULE_WEIGHT);
+    const maxFormatArc = c * RULE_WEIGHT;
+    const earnedArc = (earnedPoints / 100) * c;
+
+    return (
+      <div
+        className="relative flex-shrink-0"
+        style={{ width: size, height: size }}
+        role="img"
+        aria-label={`Format and structure score: ${earnedPoints} out of ${RULE_MAX_POINTS} points. Run AI analysis to evaluate the remaining ${AI_MAX_POINTS} points.`}
+      >
+        <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+          {/* Full circle dashed track represents the un-evaluated AI portion (60%) */}
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke="#D6DCE8"
+            strokeWidth={9}
+            strokeDasharray="4 4"
+          />
+          {/* Solid base track for the 40% format & structure segment */}
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke="#EEF0F6"
+            strokeWidth={10}
+            strokeDasharray={`${maxFormatArc} ${c}`}
+          />
+          {/* Earned format & structure progress within the 40% segment */}
+          {earnedArc > 0 && (
+            <circle
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              fill="none"
+              stroke={tone.stroke}
+              strokeWidth={10}
+              strokeLinecap="round"
+              strokeDasharray={`${earnedArc} ${c}`}
+              style={{ transition: 'stroke-dasharray 400ms ease' }}
+            />
+          )}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className={`text-[26px] font-bold leading-none ${tone.text}`}>{earnedPoints}</span>
+          <span className="text-[11px] font-medium text-ink-muted mt-0.5">/ {RULE_MAX_POINTS} pts</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
+    <div
+      className="relative flex-shrink-0"
+      style={{ width: size, height: size }}
+      role="img"
+      aria-label={`Score: ${clamped} out of 100`}
+    >
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#EEF0F6" strokeWidth={10} />
         <circle
@@ -85,12 +189,12 @@ const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 1
           strokeWidth={10}
           strokeLinecap="round"
           strokeDasharray={c}
-          strokeDashoffset={c - (Math.max(0, Math.min(100, score)) / 100) * c}
+          strokeDashoffset={c - (clamped / 100) * c}
           style={{ transition: 'stroke-dashoffset 400ms ease' }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={`text-[28px] font-bold leading-none ${tone.text}`}>{score}</span>
+        <span className={`text-[28px] font-bold leading-none ${tone.text}`}>{clamped}</span>
         <span className="text-[11px] text-ink-muted mt-0.5">/ 100</span>
       </div>
     </div>
@@ -248,9 +352,11 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
   const failedChecks = checks.filter((c) => !c.passed);
   const passedChecks = checks.filter((c) => c.passed);
 
+  const formatPoints = Math.round(validation.score * RULE_WEIGHT);
   const overall = result
     ? Math.round(RULE_WEIGHT * validation.score + AI_WEIGHT * result.aiScore)
     : validation.score;
+  const overallBand = result ? getScoreBand(overall) : null;
 
   const visibleSuggestions = (result?.suggestions ?? []).filter((s) => !ai.dismissedIds.has(s.id));
   const pendingCount = visibleSuggestions.filter((s) => !ai.appliedIds.has(s.id)).length;
@@ -267,8 +373,8 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
   const badge = result
     ? ai.isStale
       ? { text: 'AI result out of date', cls: 'bg-warning-soft text-warning' }
-      : { text: 'AI-verified', cls: 'bg-success-soft text-success' }
-    : { text: 'Rules only', cls: 'bg-canvas text-ink-muted' };
+      : { text: `AI-verified · ${overallBand!.label}`, cls: overallBand!.badgeCls }
+    : { text: `Preliminary · ${RULE_MAX_POINTS}% checked`, cls: 'bg-accent-soft text-accent' };
 
   const renderRunButton = (label?: string) => (
     <button
@@ -398,39 +504,180 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
       {/* ---------------- Overview ---------------- */}
       {tab === 'overview' && (
         <div className="space-y-5">
-          <div className="rounded-card border border-border-ui bg-surface px-5 py-5">
-            <div className="flex items-center gap-5">
-              <ScoreRing score={overall} />
-              <div className="min-w-0">
-                <span className={`inline-block text-[11px] font-semibold rounded-full px-2 py-0.5 ${badge.cls}`}>
-                  {badge.text}
-                </span>
-                <p className="text-[18px] font-bold text-ink mt-1.5 leading-tight">ATS score</p>
-                <p className="text-[12px] text-ink-muted mt-1">
-                  Rules {validation.score}
-                  {result ? ` · AI ${result.aiScore}` : ''}
-                </p>
-                {failedChecks.length > 0 ? (
-                  <p className="text-[12px] text-warning mt-0.5">
-                    {failedChecks.length} check{failedChecks.length === 1 ? '' : 's'} need attention
-                  </p>
-                ) : (
-                  <p className="text-[12px] text-success mt-0.5">All rule checks passed</p>
+          <div className="rounded-card border border-border-ui bg-surface px-4 sm:px-5 py-5">
+            {!result ? (
+              <>
+                <div className="flex items-center gap-4 sm:gap-5">
+                  <ScoreRing score={validation.score} mode="preliminary" />
+                  <div className="min-w-0 flex-1">
+                    <span className={`inline-block text-[11px] font-semibold rounded-full px-2 py-0.5 ${badge.cls}`}>
+                      {badge.text}
+                    </span>
+                    <p className="text-[17px] sm:text-[18px] font-bold text-ink mt-1.5 leading-tight">
+                      {failedChecks.length === 0 ? 'Format & structure ready' : 'Format checks need attention'}
+                    </p>
+                    {failedChecks.length > 0 ? (
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
+                        <span className="text-warning font-medium">
+                          {failedChecks.length} of {checks.length} checks need attention
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setTab('checks')}
+                          className="inline-flex items-center gap-0.5 font-semibold text-accent hover:underline"
+                        >
+                          <span>View</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-[12px] text-success mt-1 font-medium">
+                        All {checks.length} instant format checks passed
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Two-pillar breakdown showing 40% verified + 60% pending AI review */}
+                <div className="mt-4 pt-3.5 border-t border-border-ui grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setTab('checks')}
+                    className="text-left rounded-[10px] bg-canvas px-3 py-2.5 hover:bg-[#ECEFF7] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11.5px] text-ink-muted font-medium">
+                      <span>Format &amp; structure</span>
+                      <span>{RULE_MAX_POINTS}%</span>
+                    </div>
+                    <p className={`text-[15px] font-bold mt-0.5 ${scoreTone(validation.score).text}`}>
+                      {formatPoints} / {RULE_MAX_POINTS} pts
+                    </p>
+                    <p className="text-[11.5px] text-ink-muted mt-0.5">
+                      {passedChecks.length}/{checks.length} checks passed
+                    </p>
+                  </button>
+
+                  <div className="rounded-[10px] border border-dashed border-border-ui-strong bg-canvas/50 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2 text-[11.5px] text-ink-muted font-medium">
+                      <span>AI impact &amp; keywords</span>
+                      <span>{AI_MAX_POINTS}%</span>
+                    </div>
+                    <p className="text-[14px] font-semibold text-ink-muted mt-0.5">Not checked yet</p>
+                    <p className="text-[11.5px] text-ink-muted mt-0.5">
+                      Run AI below to unlock full score
+                    </p>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-4 sm:gap-5">
+                  <ScoreRing score={overall} />
+                  <div className="min-w-0 flex-1">
+                    <span className={`inline-block text-[11px] font-semibold rounded-full px-2 py-0.5 ${badge.cls}`}>
+                      {badge.text}
+                    </span>
+                    <p className="text-[17px] sm:text-[18px] font-bold text-ink mt-1.5 leading-tight">
+                      Overall ATS score
+                    </p>
+                    <p className="text-[12px] text-ink-muted mt-1 leading-snug">
+                      {overallBand!.hint}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Side-by-side verified pillars */}
+                <div className="mt-4 pt-3.5 border-t border-border-ui grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setTab('checks')}
+                    className="text-left rounded-[10px] bg-canvas px-3 py-2.5 hover:bg-[#ECEFF7] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <div className="flex items-center justify-between gap-1 text-[11px] text-ink-muted font-medium">
+                      <span className="truncate">Format &amp; structure</span>
+                      <span className="flex-shrink-0">{RULE_MAX_POINTS}%</span>
+                    </div>
+                    <p className="text-[15px] font-bold mt-0.5 text-ink">
+                      <span className={scoreTone(validation.score).text}>{validation.score}</span>
+                      <span className="text-[11.5px] font-normal text-ink-muted"> / 100</span>
+                    </p>
+                    <p className="text-[11px] text-ink-muted mt-0.5">
+                      {passedChecks.length}/{checks.length} checks
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTab('suggestions')}
+                    className="text-left rounded-[10px] bg-canvas px-3 py-2.5 hover:bg-[#ECEFF7] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <div className="flex items-center justify-between gap-1 text-[11px] text-ink-muted font-medium">
+                      <span className="truncate">AI content &amp; impact</span>
+                      <span className="flex-shrink-0">{AI_MAX_POINTS}%</span>
+                    </div>
+                    <p className="text-[15px] font-bold mt-0.5 text-ink">
+                      <span className={scoreTone(result.aiScore).text}>{result.aiScore}</span>
+                      <span className="text-[11.5px] font-normal text-ink-muted"> / 100</span>
+                    </p>
+                    <p className="text-[11px] text-ink-muted mt-0.5">
+                      {pendingCount > 0
+                        ? `${pendingCount} suggestion${pendingCount === 1 ? '' : 's'}`
+                        : 'All suggestions reviewed'}
+                    </p>
+                  </button>
+                </div>
+
+                {result.verdict && (
+                  <p className="text-[13px] text-ink mt-3.5 leading-relaxed">{result.verdict}</p>
                 )}
-              </div>
-            </div>
-            {result?.verdict && <p className="text-[13px] text-ink mt-4 leading-relaxed">{result.verdict}</p>}
+
+                {(pendingCount > 0 || !result.keywords) && (
+                  <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                    {pendingCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setTab('suggestions')}
+                        className="inline-flex items-center gap-1 rounded-control bg-accent-soft text-accent text-[12px] font-semibold px-3 py-1.5 hover:bg-accent/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        <span>
+                          Review {pendingCount} AI suggestion{pendingCount === 1 ? '' : 's'}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {!result.keywords && (
+                      <button
+                        type="button"
+                        onClick={() => setTab('keywords')}
+                        className="inline-flex items-center gap-1 rounded-control bg-canvas text-ink text-[12px] font-semibold px-3 py-1.5 hover:bg-[#ECEFF7] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        <span>Match a job description</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
-          <div className="rounded-card border border-border-ui bg-surface px-5 py-4 space-y-3">
+          <div className="rounded-card border border-border-ui bg-surface px-4 sm:px-5 py-4 space-y-3">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-accent" />
-              <p className="text-[14px] font-semibold text-ink">AI review</p>
+              <Sparkles className="w-4 h-4 text-accent flex-shrink-0" />
+              <p className="text-[14px] font-semibold text-ink">
+                {result ? 'AI review' : `Unlock your full ATS score (${AI_MAX_POINTS}%)`}
+              </p>
             </div>
             {!result && (
               <p className="text-[13px] text-ink-muted leading-relaxed">
-                Get an AI score for impact and clarity, specific rewrites you can apply in one click,
-                and an optional match against a job description.
+                Format checks only verify parsing, layout, and basic completeness ({RULE_MAX_POINTS}% of your score).
+                Run AI analysis to score real bullet impact, clarity, and job keyword fit ({AI_MAX_POINTS}%) — with
+                one-click rewrites.
+              </p>
+            )}
+            {result && ai.isStale && (
+              <p className="text-[12.5px] text-warning leading-snug">
+                You edited your resume since this AI review. Re-run to refresh your AI score and suggestions.
               </p>
             )}
             {renderRunButton()}
@@ -438,7 +685,7 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
             {quotaExhausted && (
               <div className="rounded-control bg-warning-soft border border-warning/30 p-3 space-y-2">
                 <p className="text-[12.5px] text-ink leading-snug">
-                  You&apos;ve reached your monthly AI ATS check limit. Rule-based checks still update live
+                  You&apos;ve reached your monthly AI ATS check limit. Format &amp; structure checks still update live
                   {billingEnabled ? ', or upgrade your plan for more monthly AI checks.' : '.'}
                 </p>
                 {billingEnabled && (
@@ -462,7 +709,7 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
           {result && result.categories.length > 0 && (
             <div className="space-y-3">
               <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">
-                AI breakdown
+                AI content &amp; impact breakdown ({AI_MAX_POINTS}%)
               </p>
               {result.categories.map((c) => (
                 <ScoreBar key={c.id} label={c.label} score={c.score} hint={c.summary} />
@@ -488,7 +735,7 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
           {validation.categoryScores && (
             <div className="space-y-3">
               <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">
-                Rule checks
+                Format &amp; structure checks ({RULE_MAX_POINTS}%)
               </p>
               {validation.categoryScores.map((c) => (
                 <ScoreBar key={c.id} label={`${c.label} (${c.passed}/${c.total})`} score={c.score} />

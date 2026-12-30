@@ -88,10 +88,10 @@ const TUTORIAL_STEPS: TutorialStep[] = [
   },
   {
     id: 'ats-check',
-    title: 'Check ATS readiness with one-click Fix',
+    title: 'Check ATS readiness & unlock AI review',
     description:
-      'ATS check separates basic contact details from formatting rules, explains each check plainly, and links Fix → straight to the exact field that needs attention.',
-    tip: 'Always review ATS check before sending a tailored application.',
+      'Instant checks verify formatting, structure, and completeness (40% of your score) with one-click Fix → links. Run AI analysis to unlock your full score with impact rewrites and job-description keyword matching (60%).',
+    tip: 'Always run AI review against the target job description before applying.',
     targetSelectors: ['[data-tutorial="ats-tab"]', '[data-tutorial="ats-tab-mobile"]'],
     preferredPosition: 'right',
     icon: ShieldCheck,

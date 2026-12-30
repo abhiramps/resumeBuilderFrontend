@@ -164,7 +164,7 @@ export const isValidPhone = (phone: string): boolean => {
 const isValidUrlish = (value: string): boolean => {
   const v = value.trim();
   if (!v) return false;
-  return /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(v);
+  return /^https?:\/\/([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(v);
 };
 
 /** Parses supported date formats into a comparable month index, or null if unrecognised. */
@@ -407,7 +407,7 @@ const runRules = (d: ResumeData): RuleResult[] => {
     failLabel: links.length ? 'Profile link looks malformed' : 'No LinkedIn / portfolio link',
     passDetail: 'Recruiters can verify your background online.',
     failDetail: links.length
-      ? 'Use a full link such as linkedin.com/in/yourname.'
+      ? 'Use a full link starting with https://, such as https://linkedin.com/in/yourname.'
       : 'Add a LinkedIn, GitHub or portfolio link.',
     fixSection: 'personal-info', fixField: 'linkedin', issueSection: 'Personal Information',
   });
