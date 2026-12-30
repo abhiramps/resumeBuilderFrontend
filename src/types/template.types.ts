@@ -66,6 +66,11 @@ export interface ApiResumeTemplate {
   updatedAt?: string;
 }
 
+export interface RegionalPriceEntry {
+  monthly: number;
+  yearly: number;
+}
+
 export interface PublicSubscriptionPlan {
   id: string;
   slug: string;
@@ -74,13 +79,28 @@ export interface PublicSubscriptionPlan {
   priceMonthly: number;
   priceYearly: number;
   currency: string;
+  regionalPricing?: Record<string, RegionalPriceEntry>;
   features: string[];
   limits: Record<string, unknown>;
   sortOrder: number;
 }
 
+export interface PublicBillingConfig {
+  enabled: boolean;
+  mode: "test" | "live";
+  defaultProvider: "stripe" | "razorpay";
+  defaultCurrency: string;
+  trialDays: number;
+  allowPlanSwitch: boolean;
+  gateways: {
+    stripe: { enabled: boolean; available: boolean };
+    razorpay: { enabled: boolean; available: boolean; keyId?: string };
+  };
+}
+
 export interface PublicConfig {
   settings: Record<string, unknown>;
+  billing?: PublicBillingConfig;
   plans: PublicSubscriptionPlan[];
 }
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Save, Settings, ShieldAlert, Sliders, CreditCard } from 'lucide-react';
+import { Save, Settings, ShieldAlert, Sliders, CreditCard, ArrowRight } from 'lucide-react';
 import { adminService, AdminSystemSetting } from '../../services/admin.service';
 import { TEMPLATE_QUERY_KEYS } from '../../hooks/useTemplates';
 
@@ -118,6 +119,32 @@ export const AdminSettingsPage: React.FC = () => {
           <option value="stripe">Stripe (Global)</option>
           <option value="razorpay">Razorpay (India / INR)</option>
           <option value="both">Both (Stripe + Razorpay)</option>
+        </select>
+      );
+    }
+
+    if (setting.key === 'payment_mode') {
+      return (
+        <select
+          value={String(val ?? 'test')}
+          onChange={(e) => setField(setting.key, e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
+        >
+          <option value="test">Test / Sandbox</option>
+          <option value="live">Live Production</option>
+        </select>
+      );
+    }
+
+    if (setting.key === 'default_payment_provider') {
+      return (
+        <select
+          value={String(val ?? 'stripe')}
+          onChange={(e) => setField(setting.key, e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
+        >
+          <option value="stripe">Stripe (USD)</option>
+          <option value="razorpay">Razorpay (INR)</option>
         </select>
       );
     }
@@ -269,11 +296,26 @@ export const AdminSettingsPage: React.FC = () => {
       </div>
 
       {activeCategory === 'billing' && (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
-          <strong>Security Note:</strong> Only non-secret gateway preferences (active provider,
-          currency, and plan price IDs) are stored in the database. Keep Stripe/Razorpay API secret
-          keys and webhook signing secrets strictly in AWS Lambda environment variables or AWS
-          Secrets Manager.
+        <div className="space-y-3">
+          <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <strong>Gateways &amp; Billing Control Center:</strong> Test live Stripe &amp;
+              Razorpay connections, inspect webhook logs, manage subscriptions, and issue refunds.
+            </div>
+            <Link
+              to="/admin/billing"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 flex-shrink-0"
+            >
+              Open Billing Console
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+            <strong>Security Note:</strong> Only non-secret gateway preferences (active provider,
+            currency, and plan price IDs) are stored in the database. Keep Stripe/Razorpay API
+            secret keys and webhook signing secrets strictly in AWS Lambda environment variables or
+            AWS Secrets Manager.
+          </div>
         </div>
       )}
     </div>

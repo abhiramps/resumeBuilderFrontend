@@ -73,6 +73,19 @@ export const API_CONFIG = {
       PUBLIC: '/config/public',
     },
 
+    // Billing (User)
+    BILLING: {
+      SUBSCRIPTION: '/billing/subscription',
+      PAYMENTS: '/billing/payments',
+      CHECKOUT: '/billing/checkout',
+      STRIPE_CONFIRM: '/billing/stripe/confirm-session',
+      RAZORPAY_VERIFY: '/billing/razorpay/verify',
+      PORTAL: '/billing/portal',
+      CANCEL: '/billing/cancel',
+      RESUME: '/billing/resume',
+      CHANGE_PLAN: '/billing/change-plan',
+    },
+
     // Admin CMS
     ADMIN: {
       ANALYTICS_OVERVIEW: '/admin/analytics/overview',
@@ -95,6 +108,18 @@ export const API_CONFIG = {
       SETTING_DETAIL: (key: string) => `/admin/settings/${key}`,
       PLANS: '/admin/plans',
       PLAN_DETAIL: (id: string) => `/admin/plans/${id}`,
+      PLAN_SYNC_GATEWAY: (id: string) => `/admin/plans/${id}/sync-gateway`,
+      BILLING_OVERVIEW: '/admin/billing/overview',
+      BILLING_GATEWAYS_STATUS: '/admin/billing/gateways/status',
+      BILLING_GATEWAYS_UPDATE: '/admin/billing/gateways',
+      BILLING_GATEWAY_TEST: (provider: string) => `/admin/billing/gateways/${provider}/test`,
+      BILLING_SUBSCRIPTIONS: '/admin/billing/subscriptions',
+      BILLING_SUBSCRIPTION_CANCEL: (id: string) => `/admin/billing/subscriptions/${id}/cancel`,
+      BILLING_SUBSCRIPTION_SYNC: (id: string) => `/admin/billing/subscriptions/${id}/sync`,
+      BILLING_PAYMENTS: '/admin/billing/payments',
+      BILLING_PAYMENT_REFUND: (id: string) => `/admin/billing/payments/${id}/refund`,
+      BILLING_WEBHOOKS: '/admin/billing/webhooks',
+      BILLING_WEBHOOK_RETRY: (id: string) => `/admin/billing/webhooks/${id}/retry`,
     },
   },
 } as const;

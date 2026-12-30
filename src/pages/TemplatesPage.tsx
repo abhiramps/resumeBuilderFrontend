@@ -89,7 +89,8 @@ export const TemplatesPage: React.FC = () => {
   const currentSlug = latestBackendResume?.templateId || 'professional';
 
   const premiumGatingEnabled = publicConfig?.settings?.enable_premium_templates === true;
-  const userTier = (user as any)?.subscriptionTier || 'free';
+  const billingEnabled = Boolean(publicConfig?.billing?.enabled);
+  const userTier = user?.subscriptionTier || 'free';
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const isLocked = (requiredTier?: string) =>
     premiumGatingEnabled &&
@@ -183,11 +184,19 @@ export const TemplatesPage: React.FC = () => {
             <button
               key={template.id}
               type="button"
-              disabled={locked}
-              onClick={() => !locked && setPreviewTemplate(template)}
+              disabled={locked && !billingEnabled}
+              onClick={() => {
+                if (locked) {
+                  if (billingEnabled) navigate('/pricing');
+                  return;
+                }
+                setPreviewTemplate(template);
+              }}
               className={`group text-left bg-surface rounded-card p-2.5 sm:p-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${
                 locked
-                  ? 'border border-border-ui opacity-70 cursor-not-allowed'
+                  ? billingEnabled
+                    ? 'border border-amber-200 hover:border-amber-400 opacity-90'
+                    : 'border border-border-ui opacity-70 cursor-not-allowed'
                   : isCurrent
                   ? 'border-2 border-accent-border shadow-[0_6px_24px_rgba(87,66,206,0.08)]'
                   : 'border border-border-ui hover:border-border-ui-strong hover:shadow-[0_6px_24px_rgba(24,33,57,0.06)]'
@@ -206,9 +215,9 @@ export const TemplatesPage: React.FC = () => {
                 </span>
 
                 {locked ? (
-                  <span className="inline-flex items-center gap-1 text-[12px] sm:text-[13px] font-semibold text-ink-muted">
+                  <span className="inline-flex items-center gap-1 text-[12px] sm:text-[13px] font-semibold text-amber-700">
                     <Lock className="w-3.5 h-3.5" />
-                    <span>Pro</span>
+                    <span>{billingEnabled ? 'Upgrade to Pro' : 'Pro'}</span>
                   </span>
                 ) : isCurrent ? (
                   <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent">
