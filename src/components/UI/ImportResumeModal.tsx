@@ -1315,7 +1315,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                                 ·{' '}
                                 {parsed.meta.aiQuota.limit === -1
                                   ? 'Unlimited AI imports'
-                                  : `${parsed.meta.aiQuota.remaining} of ${parsed.meta.aiQuota.limit} free AI imports left`}
+                                  : `${parsed.meta.aiQuota.remaining} of ${parsed.meta.aiQuota.limit} AI imports left this month`}
                               </span>
                             )}
                           </div>
@@ -1333,14 +1333,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                       </div>
                       <div className="min-w-0">
                         <p className="text-[13px] font-bold text-ink">
-                          Standard parser used · Free AI limit reached
+                          Standard parser used · Monthly AI import limit reached
                           {parsed.meta.aiQuota && parsed.meta.aiQuota.limit !== -1
                             ? ` (${parsed.meta.aiQuota.used}/${parsed.meta.aiQuota.limit})`
                             : ''}
                         </p>
                         <p className="text-[12px] text-ink-subtle mt-0.5 leading-snug">
-                          You&apos;ve used all free AI imports. Review and adjust any sections below
-                          before saving.
+                          You&apos;ve reached your monthly AI import quota. Review and adjust any
+                          sections below, or upgrade to Pro for 50 AI imports/month.
                         </p>
                       </div>
                     </div>
@@ -1365,7 +1365,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                             <p className="text-[11px] font-semibold text-accent mt-1">
                               {parsed.meta.aiQuota.limit === -1
                                 ? 'Unlimited AI imports available'
-                                : `${parsed.meta.aiQuota.remaining} of ${parsed.meta.aiQuota.limit} free AI imports left`}
+                                : `${parsed.meta.aiQuota.remaining} of ${parsed.meta.aiQuota.limit} AI imports left this month`}
                             </p>
                           )}
                         </div>

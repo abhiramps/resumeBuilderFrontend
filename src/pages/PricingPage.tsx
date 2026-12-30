@@ -1,16 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  AlertTriangle,
+  ArrowRight,
   Check,
   CreditCard,
   Crown,
+  FileText,
   Globe,
   IndianRupee,
+  Layers,
   Loader2,
+  Minus,
   ShieldCheck,
   Sparkles,
-  AlertTriangle,
-  ArrowRight,
+  Wand2,
+  Zap,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { usePublicConfig } from '../hooks/useTemplates';
@@ -19,7 +24,6 @@ import {
   billingService,
   BillingCycle,
   loadRazorpayCheckoutScript,
-  PaymentProvider,
 } from '../services/billing.service';
 import { queryClient } from '../lib/queryClient';
 import { AppShell } from '../components/Layout/AppShell';
@@ -27,39 +31,25 @@ import { BrandMark } from '../components/UI/BrandMark';
 import { Button } from '../components/UI/Button';
 import { SEO } from '../components/common/SEO';
 import type { PublicSubscriptionPlan } from '../types/template.types';
+import {
+  buildComparisonSections,
+  buildQuotaHighlights,
+  detectDefaultCurrency,
+  formatMoney,
+  getMaxYearlySavingsPercent,
+  getPlanBadgeText,
+  getPlanDisplayPrice,
+  isPlanHighlighted,
+  resolveProviderForCurrency,
+  SupportedCurrency,
+} from '../utils/planFormatting';
 
-function formatMoney(amount: number, currency: string): string {
-  const code = currency.toUpperCase();
-  const symbol =
-    code === 'INR' ? '₹' : code === 'EUR' ? '€' : code === 'GBP' ? '£' : '$';
-  if (amount === 0) return `${symbol}0`;
-  const formatted = Number.isInteger(amount) ? amount.toLocaleString() : amount.toFixed(2);
-  return `${symbol}${formatted}`;
-}
-
-function getPlanDisplayPrice(
-  plan: PublicSubscriptionPlan,
-  cycle: BillingCycle,
-  provider: PaymentProvider
-): { amount: number; currency: string; monthlyEquivalent?: number } {
-  const preferredCurrency = provider === 'razorpay' ? 'INR' : 'USD';
-  const regional = plan.regionalPricing?.[preferredCurrency];
-  if (regional && typeof regional[cycle] === 'number' && (regional[cycle] > 0 || plan.slug === 'free')) {
-    const amount = regional[cycle];
-    return {
-      amount,
-      currency: preferredCurrency,
-      monthlyEquivalent: cycle === 'yearly' && amount > 0 ? Math.round(amount / 12) : undefined,
-    };
-  }
-
-  const amount = cycle === 'yearly' ? plan.priceYearly : plan.priceMonthly;
-  return {
-    amount,
-    currency: (plan.currency || 'USD').toUpperCase(),
-    monthlyEquivalent: cycle === 'yearly' && amount > 0 ? Math.round(amount / 12) : undefined,
-  };
-}
+const QUOTA_ICONS = {
+  resumes: FileText,
+  aiImports: Wand2,
+  aiAtsChecks: Zap,
+  templates: Layers,
+} as const;
 
 export const PricingPage: React.FC = () => {
   const navigate = useNavigate();
@@ -74,24 +64,30 @@ export const PricingPage: React.FC = () => {
   const bothAvailable = stripeAvailable && razorpayAvailable;
   const billingEnabled = Boolean(billing?.enabled && (stripeAvailable || razorpayAvailable));
 
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
-  const [selectedProvider, setSelectedProvider] = useState<PaymentProvider>('stripe');
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
+  const [selectedCurrency, setSelectedCurrency] = useState<SupportedCurrency>('USD');
+  const userChoseCurrencyRef = useRef(false);
   const [checkingOutSlug, setCheckingOutSlug] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(
     null
   );
 
-  // Sync default gateway once config loads
+  // Sync default region/currency once billing config loads (respecting manual switches)
   useEffect(() => {
     if (!billing) return;
-    if (bothAvailable) {
-      setSelectedProvider(billing.defaultProvider === 'razorpay' ? 'razorpay' : 'stripe');
-    } else if (razorpayAvailable) {
-      setSelectedProvider('razorpay');
-    } else {
-      setSelectedProvider('stripe');
+    if (userChoseCurrencyRef.current) {
+      // Ensure manual choice is still supported if a gateway was toggled off
+      if (selectedCurrency === 'INR' && !razorpayAvailable && stripeAvailable) {
+        setSelectedCurrency('USD');
+      } else if (selectedCurrency === 'USD' && !stripeAvailable && razorpayAvailable) {
+        setSelectedCurrency('INR');
+      }
+      return;
     }
-  }, [billing, bothAvailable, razorpayAvailable]);
+    setSelectedCurrency(detectDefaultCurrency(billing));
+  }, [billing, razorpayAvailable, stripeAvailable, selectedCurrency]);
+
+  const selectedProvider = resolveProviderForCurrency(selectedCurrency, billing);
 
   // Handle Stripe checkout redirect return (?checkout=success&session_id=...)
   useEffect(() => {
@@ -117,7 +113,7 @@ export const PricingPage: React.FC = () => {
       let active = true;
       setBanner({
         type: 'info',
-        message: 'Confirming your subscription with Stripe...',
+        message: 'Confirming your subscription...',
       });
 
       billingService
@@ -162,7 +158,19 @@ export const PricingPage: React.FC = () => {
     return (publicConfig?.plans || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
   }, [publicConfig?.plans]);
 
+  const maxYearlySavings = useMemo(
+    () => getMaxYearlySavingsPercent(plans, selectedCurrency),
+    [plans, selectedCurrency]
+  );
+
+  const comparisonSections = useMemo(() => buildComparisonSections(plans), [plans]);
+
   const activeTier = subSummary?.effectiveTier || user?.subscriptionTier || 'free';
+
+  const handleCurrencyChange = (currency: SupportedCurrency) => {
+    userChoseCurrencyRef.current = true;
+    setSelectedCurrency(currency);
+  };
 
   const handleSelectPlan = async (plan: PublicSubscriptionPlan) => {
     if (plan.slug === 'free') {
@@ -204,7 +212,7 @@ export const PricingPage: React.FC = () => {
       const loaded = await loadRazorpayCheckoutScript();
       if (!loaded || !window.Razorpay) {
         throw new Error(
-          'Unable to load Razorpay Checkout. Please check your network or try Stripe.'
+          'Unable to load Razorpay Checkout. Please check your network and try again.'
         );
       }
 
@@ -224,7 +232,7 @@ export const PricingPage: React.FC = () => {
           razorpay_signature: string;
         }) => {
           try {
-            setBanner({ type: 'info', message: 'Verifying your Razorpay payment...' });
+            setBanner({ type: 'info', message: 'Verifying your payment...' });
             await billingService.verifyRazorpay(response);
             await queryClient.invalidateQueries({ queryKey: BILLING_QUERY_KEYS.subscription });
             await refreshAuth().catch(() => {});
@@ -253,7 +261,7 @@ export const PricingPage: React.FC = () => {
       rzp.on('payment.failed', (resp: any) => {
         setBanner({
           type: 'error',
-          message: resp?.error?.description || 'Razorpay payment failed. Please try again.',
+          message: resp?.error?.description || 'Payment failed. Please try again.',
         });
         setCheckingOutSlug(null);
       });
@@ -268,11 +276,21 @@ export const PricingPage: React.FC = () => {
     }
   };
 
+  const gridClass =
+    plans.length <= 2
+      ? 'max-w-3xl mx-auto grid-cols-1 md:grid-cols-2'
+      : 'max-w-6xl mx-auto grid-cols-1 md:grid-cols-2 lg:grid-cols-3';
+
+  const paymentMethodNote =
+    selectedProvider === 'razorpay'
+      ? 'UPI, Cards & NetBanking · Razorpay'
+      : 'Cards & Wallets · Stripe';
+
   const content = (
-    <div className="max-w-5xl mx-auto py-4 sm:py-8">
+    <div className="max-w-6xl mx-auto py-4 sm:py-8">
       <SEO
         title="Pricing & Plans"
-        description="Transparent pricing for ATS-friendly resumes, AI ATS critique, and premium templates."
+        description="Transparent pricing for ATS-friendly resumes, AI ATS critique, AI resume imports, and Pro templates."
       />
 
       {/* Header */}
@@ -285,8 +303,8 @@ export const PricingPage: React.FC = () => {
           Upgrade when you need more power
         </h1>
         <p className="text-[15px] sm:text-[16px] text-ink-muted mt-3">
-          Start free and unlock unlimited resumes, Pro templates, and higher AI ATS &amp; import
-          quotas anytime.
+          Start free and unlock unlimited resumes, Pro templates, 50 monthly AI resume imports, and
+          50 monthly AI ATS checks anytime.
         </p>
       </div>
 
@@ -314,15 +332,21 @@ export const PricingPage: React.FC = () => {
         </div>
       )}
 
-      {/* Controls: Billing Cycle + Gateway/Currency Switcher */}
+      {/* Controls: Centered Billing Cycle Toggle + Subtle Currency Switcher */}
       {billingEnabled && (
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-          {/* Monthly / Yearly Toggle */}
-          <div className="inline-flex items-center p-1 bg-surface border border-border-ui rounded-control">
+        <div className="mt-8 flex flex-col items-center gap-3.5">
+          {/* Primary Control: Monthly / Yearly */}
+          <div
+            role="tablist"
+            aria-label="Billing cycle"
+            className="inline-flex items-center p-1 bg-surface border border-border-ui rounded-control shadow-sm"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={billingCycle === 'monthly'}
               onClick={() => setBillingCycle('monthly')}
-              className={`px-4 py-2 rounded-control text-sm font-semibold transition-colors ${
+              className={`px-4 py-2 rounded-[8px] text-sm font-semibold transition-colors ${
                 billingCycle === 'monthly'
                   ? 'bg-accent text-white shadow-sm'
                   : 'text-ink-muted hover:text-ink'
@@ -332,53 +356,68 @@ export const PricingPage: React.FC = () => {
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={billingCycle === 'yearly'}
               onClick={() => setBillingCycle('yearly')}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-control text-sm font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] text-sm font-semibold transition-colors ${
                 billingCycle === 'yearly'
                   ? 'bg-accent text-white shadow-sm'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
               Yearly
-              <span
-                className={`text-[11px] px-1.5 py-0.5 rounded-full ${
-                  billingCycle === 'yearly'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-emerald-100 text-emerald-700'
-                }`}
-              >
-                Save ~25%
-              </span>
+              {maxYearlySavings > 0 && (
+                <span
+                  className={`text-[11px] px-1.5 py-0.5 rounded-full font-semibold ${
+                    billingCycle === 'yearly'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-emerald-100 text-emerald-700'
+                  }`}
+                >
+                  Save {maxYearlySavings}%
+                </span>
+              )}
             </button>
           </div>
 
-          {/* Gateway / Currency Switcher when both Stripe and Razorpay are active */}
+          {/* Secondary Control: Compact Currency / Region Selector */}
           {bothAvailable && (
-            <div className="inline-flex items-center p-1 bg-surface border border-border-ui rounded-control">
-              <button
-                type="button"
-                onClick={() => setSelectedProvider('stripe')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-control text-xs sm:text-sm font-semibold transition-colors ${
-                  selectedProvider === 'stripe'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
+            <div className="inline-flex items-center gap-2 text-xs text-ink-muted">
+              <span className="font-medium">Currency:</span>
+              <div
+                role="radiogroup"
+                aria-label="Billing currency"
+                className="inline-flex items-center rounded-full bg-canvas border border-border-ui p-0.5"
               >
-                <Globe className="w-3.5 h-3.5" />
-                Stripe (USD)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedProvider('razorpay')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-control text-xs sm:text-sm font-semibold transition-colors ${
-                  selectedProvider === 'razorpay'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <IndianRupee className="w-3.5 h-3.5" />
-                Razorpay (INR / UPI)
-              </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedCurrency === 'INR'}
+                  onClick={() => handleCurrencyChange('INR')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
+                    selectedCurrency === 'INR'
+                      ? 'bg-surface text-ink shadow-sm ring-1 ring-border-ui'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <IndianRupee className="w-3 h-3" />
+                  INR · India
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedCurrency === 'USD'}
+                  onClick={() => handleCurrencyChange('USD')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
+                    selectedCurrency === 'USD'
+                      ? 'bg-surface text-ink shadow-sm ring-1 ring-border-ui'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Globe className="w-3 h-3" />
+                  USD · Global
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -410,7 +449,7 @@ export const PricingPage: React.FC = () => {
           <Loader2 className="w-7 h-7 animate-spin text-accent" />
         </div>
       ) : (
-        <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className={`mt-10 grid items-stretch gap-6 ${gridClass}`}>
           {plans.map((plan) => {
             const isFree = plan.slug === 'free';
             const hasActiveSubForPlan =
@@ -420,62 +459,124 @@ export const PricingPage: React.FC = () => {
               ) && subSummary?.subscription?.planId === plan.slug;
             const isCurrentPlan =
               isAuthenticated && (activeTier === plan.slug || hasActiveSubForPlan);
-            const isHighlighted = plan.slug === 'pro';
-            const pricing = getPlanDisplayPrice(plan, billingCycle, selectedProvider);
+            const isHighlighted = isPlanHighlighted(plan, plans);
+            const badgeText = getPlanBadgeText(plan);
+            const pricing = getPlanDisplayPrice(plan, billingCycle, selectedCurrency);
+            const quotaHighlights = buildQuotaHighlights(plan);
             const isLoadingThis = checkingOutSlug === plan.slug;
+
+            const headlineAmount =
+              !isFree && billingCycle === 'yearly' && pricing.monthlyEquivalent
+                ? formatMoney(pricing.monthlyEquivalent, pricing.currency)
+                : formatMoney(pricing.amount, pricing.currency);
 
             return (
               <div
                 key={plan.id}
-                className={`relative bg-surface rounded-card p-6 flex flex-col transition-shadow ${
+                className={`relative bg-surface rounded-card p-6 flex flex-col h-full transition-shadow ${
                   isHighlighted
                     ? 'border-2 border-accent shadow-[0_12px_36px_rgba(87,66,206,0.12)]'
                     : 'border border-border-ui'
                 }`}
               >
                 {isHighlighted && (
-                  <span className="absolute -top-3 left-6 px-3 py-0.5 rounded-full bg-accent text-white text-xs font-semibold">
-                    Most Popular
+                  <span className="absolute -top-3 left-6 px-3 py-0.5 rounded-full bg-accent text-white text-xs font-semibold shadow-sm whitespace-nowrap">
+                    {badgeText}
                   </span>
                 )}
 
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-xl font-bold text-ink">{plan.name}</h2>
-                    {plan.description && (
-                      <p className="text-xs text-ink-muted mt-1">{plan.description}</p>
-                    )}
-                  </div>
-                  {isCurrentPlan && (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
-                      Current
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-5 pb-5 border-b border-border-ui">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-4xl font-extrabold text-ink">
-                      {formatMoney(pricing.amount, pricing.currency)}
-                    </span>
-                    {!isFree && (
-                      <span className="text-sm text-ink-muted">
-                        / {billingCycle === 'yearly' ? 'year' : 'month'}
+                {/* Band 1: Header (consistent min-height so price rows align across cards) */}
+                <div className="md:min-h-[72px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-xl font-bold text-ink truncate">{plan.name}</h2>
+                    {isCurrentPlan && (
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 flex-shrink-0">
+                        Current
                       </span>
                     )}
                   </div>
-                  {pricing.monthlyEquivalent && (
-                    <p className="text-xs text-emerald-700 font-medium mt-1">
-                      Equivalent to {formatMoney(pricing.monthlyEquivalent, pricing.currency)}/mo
+                  {plan.description && (
+                    <p className="text-xs sm:text-[13px] text-ink-muted mt-1.5 leading-relaxed line-clamp-2">
+                      {plan.description}
                     </p>
                   )}
-                  {!isFree && billing?.trialDays ? (
-                    <p className="text-xs text-accent font-medium mt-1">
-                      Includes {billing.trialDays}-day free trial
-                    </p>
-                  ) : null}
                 </div>
 
+                {/* Band 2: Price Block (consistent min-height so dividers align across cards) */}
+                <div className="mt-4 pb-5 border-b border-border-ui md:min-h-[96px] flex flex-col justify-between">
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <span className="text-4xl font-extrabold tracking-tight text-ink whitespace-nowrap">
+                      {headlineAmount}
+                    </span>
+                    {!isFree ? (
+                      <span className="text-sm text-ink-muted font-medium whitespace-nowrap">
+                        / month
+                      </span>
+                    ) : (
+                      <span className="text-sm text-ink-muted font-medium whitespace-nowrap">
+                        forever
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-2 space-y-1">
+                    {!isFree && billingCycle === 'yearly' ? (
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="text-ink-muted">
+                          Billed {formatMoney(pricing.amount, pricing.currency)}/yr
+                        </span>
+                        {pricing.savingsPercent > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold whitespace-nowrap">
+                            Save {pricing.savingsPercent}%
+                          </span>
+                        )}
+                      </div>
+                    ) : !isFree && pricing.yearlyPrice > 0 && pricing.savingsPercent > 0 ? (
+                      <p className="text-xs text-ink-muted">
+                        Or {formatMoney(pricing.yearlyPrice, pricing.currency)}/yr (save{' '}
+                        {pricing.savingsPercent}%)
+                      </p>
+                    ) : (
+                      <p className="text-xs text-ink-muted">No credit card required</p>
+                    )}
+
+                    {!isFree && billing?.trialDays ? (
+                      <p className="text-xs text-accent font-semibold">
+                        Includes {billing.trialDays}-day free trial
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Band 3: Structured Quota Highlights (derived directly from plan.limits) */}
+                <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-2.5 p-3 rounded-control bg-canvas border border-border-ui/80">
+                  {quotaHighlights.map((item) => {
+                    const Icon = QUOTA_ICONS[item.key];
+                    return (
+                      <div key={item.key} className="flex items-start gap-2 min-w-0">
+                        <Icon
+                          className={`w-3.5 h-3.5 mt-0.5 flex-shrink-0 ${
+                            item.emphasized ? 'text-accent' : 'text-ink-muted'
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[11px] text-ink-muted leading-tight truncate">
+                            {item.label}
+                          </p>
+                          <p
+                            className={`text-xs font-bold leading-snug truncate ${
+                              item.emphasized ? 'text-ink' : 'text-ink-subtle'
+                            }`}
+                          >
+                            {item.value}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Band 4: Feature Bullets */}
                 <ul className="mt-5 space-y-2.5 text-sm text-ink flex-1">
                   {(plan.features || []).map((feat, idx) => (
                     <li key={idx} className="flex items-start gap-2.5">
@@ -485,11 +586,13 @@ export const PricingPage: React.FC = () => {
                   ))}
                 </ul>
 
-                <div className="mt-6">
+                {/* Band 5: Uniform CTA Footer (keeps all card buttons aligned on the same baseline) */}
+                <div className="mt-6 pt-4 border-t border-border-ui/60">
                   {isCurrentPlan ? (
                     <Button
                       variant="secondary"
                       fullWidth
+                      className="whitespace-nowrap"
                       onClick={() => navigate('/profile')}
                     >
                       Manage in Account
@@ -498,26 +601,34 @@ export const PricingPage: React.FC = () => {
                     <Button
                       variant="secondary"
                       fullWidth
+                      className="whitespace-nowrap"
                       onClick={() => handleSelectPlan(plan)}
                     >
-                      {isAuthenticated ? 'Included in account' : 'Start Free'}
+                      {isAuthenticated ? 'Included in your account' : 'Get Started Free'}
                     </Button>
                   ) : (
                     <Button
                       variant={isHighlighted ? 'primary' : 'secondary'}
                       fullWidth
+                      className="whitespace-nowrap"
                       disabled={!billingEnabled || Boolean(checkingOutSlug)}
                       loading={isLoadingThis}
+                      rightIcon={!isLoadingThis ? <ArrowRight className="w-4 h-4" /> : undefined}
                       onClick={() => handleSelectPlan(plan)}
                     >
-                      <span>
-                        {isAuthenticated
-                          ? `Upgrade with ${selectedProvider === 'razorpay' ? 'Razorpay' : 'Stripe'}`
-                          : 'Sign in to Upgrade'}
-                      </span>
-                      {!isLoadingThis && <ArrowRight className="w-4 h-4 ml-1.5" />}
+                      {isAuthenticated ? `Upgrade to ${plan.name}` : 'Sign in to Upgrade'}
                     </Button>
                   )}
+
+                  <p className="mt-2.5 min-h-[18px] text-center text-[11px] text-ink-muted truncate">
+                    {isCurrentPlan
+                      ? 'Active on your account'
+                      : isFree
+                        ? 'Free forever · No credit card needed'
+                        : billingEnabled
+                          ? paymentMethodNote
+                          : 'Checkout currently paused'}
+                  </p>
                 </div>
               </div>
             );
@@ -525,7 +636,118 @@ export const PricingPage: React.FC = () => {
         </div>
       )}
 
-      {/* Security footer */}
+      {/* Full Feature Comparison Table */}
+      {!configLoading && plans.length >= 2 && (
+        <section className="mt-16" aria-labelledby="compare-plans-heading">
+          <div className="text-center max-w-xl mx-auto mb-8">
+            <h2 id="compare-plans-heading" className="text-2xl font-bold tracking-tight text-ink">
+              Compare every feature
+            </h2>
+            <p className="text-sm text-ink-muted mt-1.5">
+              See exact monthly quotas and capabilities included in each tier.
+            </p>
+          </div>
+
+          <div className="bg-surface border border-border-ui rounded-card overflow-hidden shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[540px]">
+                <thead>
+                  <tr className="border-b border-border-ui bg-canvas/70">
+                    <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider text-ink-muted w-[46%]">
+                      Feature
+                    </th>
+                    {plans.map((plan) => {
+                      const highlighted = isPlanHighlighted(plan, plans);
+                      return (
+                        <th
+                          key={plan.id}
+                          className={`py-3.5 px-4 text-center text-sm font-bold ${
+                            highlighted ? 'text-accent bg-accent-soft/45' : 'text-ink'
+                          }`}
+                        >
+                          <span>{plan.name}</span>
+                          {highlighted && (
+                            <span className="ml-1.5 inline-block px-2 py-0.5 rounded-full bg-accent text-white text-[10px] font-semibold align-middle">
+                              {getPlanBadgeText(plan)}
+                            </span>
+                          )}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {comparisonSections.map((section) => (
+                    <React.Fragment key={section.title}>
+                      <tr className="border-t border-border-ui bg-canvas/40">
+                        <td
+                          colSpan={plans.length + 1}
+                          className="py-2.5 px-5 text-[11px] font-bold uppercase tracking-wider text-ink-muted"
+                        >
+                          {section.title}
+                        </td>
+                      </tr>
+                      {section.rows.map((row) => (
+                        <tr
+                          key={row.label}
+                          className="border-t border-border-ui/70 hover:bg-canvas/30 transition-colors"
+                        >
+                          <td className="py-3.5 px-5">
+                            <p className="text-sm font-medium text-ink">{row.label}</p>
+                            {row.hint && (
+                              <p className="text-xs text-ink-muted mt-0.5">{row.hint}</p>
+                            )}
+                          </td>
+                          {plans.map((plan) => {
+                            const val = row.values[plan.slug];
+                            const isFeaturedCol = isPlanHighlighted(plan, plans);
+                            return (
+                              <td
+                                key={plan.id}
+                                className={`py-3.5 px-4 text-center text-sm ${
+                                  isFeaturedCol ? 'bg-accent-soft/20' : ''
+                                }`}
+                              >
+                                {typeof val === 'boolean' ? (
+                                  val ? (
+                                    <Check
+                                      className={`w-4 h-4 mx-auto ${
+                                        isFeaturedCol ? 'text-accent' : 'text-emerald-600'
+                                      }`}
+                                      aria-label="Included"
+                                    />
+                                  ) : (
+                                    <Minus
+                                      className="w-4 h-4 mx-auto text-border-ui-strong"
+                                      aria-label="Not included"
+                                    />
+                                  )
+                                ) : (
+                                  <span
+                                    className={`font-semibold ${
+                                      val === 'Unlimited' || isFeaturedCol
+                                        ? 'text-ink'
+                                        : 'text-ink-subtle'
+                                    }`}
+                                  >
+                                    {val}
+                                  </span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Security & Guarantee Footer */}
       {billingEnabled && (
         <div className="mt-10 flex flex-wrap items-center justify-center gap-6 text-xs text-ink-muted">
           <span className="inline-flex items-center gap-1.5">
