@@ -18,6 +18,87 @@ const EXPECTED_ROUTES = [
     canonical: `${SITE_URL}/`,
     image: `${SITE_URL}/og-home.png`,
     titleContains: 'ResumeBuildr',
+    inSitemap: true,
+  },
+  {
+    route: '/resume-templates',
+    file: 'resume-templates/index.html',
+    canonical: `${SITE_URL}/resume-templates`,
+    image: `${SITE_URL}/og-home.png`,
+    titleContains: 'ATS-Friendly Resume Templates',
+    inSitemap: true,
+  },
+  {
+    route: '/resume-templates/professional',
+    file: 'resume-templates/professional/index.html',
+    canonical: `${SITE_URL}/resume-templates/professional`,
+    image: `${SITE_URL}/og-home.png`,
+    titleContains: 'Professional ATS Resume Template',
+    inSitemap: true,
+  },
+  {
+    route: '/resume-templates/modern',
+    file: 'resume-templates/modern/index.html',
+    canonical: `${SITE_URL}/resume-templates/modern`,
+    image: `${SITE_URL}/og-home.png`,
+    titleContains: 'Modern ATS-Friendly Resume Template',
+    inSitemap: true,
+  },
+  {
+    route: '/resume-templates/classic',
+    file: 'resume-templates/classic/index.html',
+    canonical: `${SITE_URL}/resume-templates/classic`,
+    image: `${SITE_URL}/og-home.png`,
+    titleContains: 'Classic ATS Resume Template',
+    inSitemap: true,
+  },
+  {
+    route: '/resume-templates/minimal',
+    file: 'resume-templates/minimal/index.html',
+    canonical: `${SITE_URL}/resume-templates/minimal`,
+    image: `${SITE_URL}/og-home.png`,
+    titleContains: 'Minimal ATS Resume Template',
+    inSitemap: true,
+  },
+  {
+    route: '/resume-templates/academic',
+    file: 'resume-templates/academic/index.html',
+    canonical: `${SITE_URL}/resume-templates/academic`,
+    image: `${SITE_URL}/og-home.png`,
+    titleContains: 'Academic',
+    inSitemap: true,
+  },
+  {
+    route: '/resume-templates/technical',
+    file: 'resume-templates/technical/index.html',
+    canonical: `${SITE_URL}/resume-templates/technical`,
+    image: `${SITE_URL}/og-home.png`,
+    titleContains: 'Technical',
+    inSitemap: true,
+  },
+  {
+    route: '/ats-resume-checker',
+    file: 'ats-resume-checker/index.html',
+    canonical: `${SITE_URL}/ats-resume-checker`,
+    image: `${SITE_URL}/og-home.png`,
+    titleContains: 'Free ATS Resume Checker',
+    inSitemap: true,
+  },
+  {
+    route: '/ai-resume-builder',
+    file: 'ai-resume-builder/index.html',
+    canonical: `${SITE_URL}/ai-resume-builder`,
+    image: `${SITE_URL}/og-home.png`,
+    titleContains: 'AI Resume Builder',
+    inSitemap: true,
+  },
+  {
+    route: '/ats-resume-guide',
+    file: 'ats-resume-guide/index.html',
+    canonical: `${SITE_URL}/ats-resume-guide`,
+    image: `${SITE_URL}/og-home.png`,
+    titleContains: 'Complete ATS Resume Guide',
+    inSitemap: true,
   },
   {
     route: '/pricing',
@@ -25,20 +106,7 @@ const EXPECTED_ROUTES = [
     canonical: `${SITE_URL}/pricing`,
     image: `${SITE_URL}/og-pricing.png`,
     titleContains: 'Pricing &amp; Plans',
-  },
-  {
-    route: '/signup',
-    file: 'signup/index.html',
-    canonical: `${SITE_URL}/signup`,
-    image: `${SITE_URL}/og-auth.png`,
-    titleContains: 'Sign Up',
-  },
-  {
-    route: '/login',
-    file: 'login/index.html',
-    canonical: `${SITE_URL}/login`,
-    image: `${SITE_URL}/og-auth.png`,
-    titleContains: 'Login',
+    inSitemap: true,
   },
   {
     route: '/terms',
@@ -46,6 +114,7 @@ const EXPECTED_ROUTES = [
     canonical: `${SITE_URL}/terms`,
     image: `${SITE_URL}/og-auth.png`,
     titleContains: 'Terms of Service',
+    inSitemap: true,
   },
   {
     route: '/privacy-policy',
@@ -53,6 +122,23 @@ const EXPECTED_ROUTES = [
     canonical: `${SITE_URL}/privacy-policy`,
     image: `${SITE_URL}/og-auth.png`,
     titleContains: 'Privacy Policy',
+    inSitemap: true,
+  },
+  {
+    route: '/signup',
+    file: 'signup/index.html',
+    canonical: `${SITE_URL}/signup`,
+    image: `${SITE_URL}/og-auth.png`,
+    titleContains: 'Sign Up',
+    inSitemap: false,
+  },
+  {
+    route: '/login',
+    file: 'login/index.html',
+    canonical: `${SITE_URL}/login`,
+    image: `${SITE_URL}/og-auth.png`,
+    titleContains: 'Login',
+    inSitemap: false,
   },
 ];
 
@@ -66,7 +152,7 @@ const REQUIRED_ICON_HREFS = [
 
 function extractMeta(html, attrName, attrValue) {
   const re = new RegExp(
-    `<meta\\s+${attrName}="${attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\s+content="([^"]+)"\\s*\\/?>`,
+    `<meta\\s+${attrName}="${attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\s+content="([^"]+)"(?:\\s+data-rh="true")?\\s*\\/?>`,
     'i',
   );
   const match = html.match(re);
@@ -74,21 +160,24 @@ function extractMeta(html, attrName, attrValue) {
 }
 
 for (const spec of EXPECTED_ROUTES) {
-  test(`dist/${spec.file} (${spec.route}) has valid per-route OG/Twitter tags, icons, and JSON-LD`, () => {
+  test(`dist/${spec.file} (${spec.route}) has valid Helmet data-rh tags, OG/Twitter, icons, and JSON-LD`, () => {
     const filePath = path.join(DIST_DIR, spec.file);
     assert.ok(fs.existsSync(filePath), `dist/${spec.file} must exist after build`);
 
     const html = fs.readFileSync(filePath, 'utf8');
 
-    const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
-    assert.ok(titleMatch, `${spec.file} missing <title>`);
+    const titleMatch = html.match(/<title\s+data-rh="true">([\s\S]*?)<\/title>/i);
+    assert.ok(titleMatch, `${spec.file} missing <title data-rh="true">`);
     assert.ok(
       titleMatch[1].includes(spec.titleContains),
       `${spec.file} <title> "${titleMatch[1]}" must include "${spec.titleContains}"`,
     );
 
-    const canonicalMatch = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"\s*\/?>/i);
-    assert.equal(canonicalMatch?.[1], spec.canonical, `${spec.file} canonical URL`);
+    const canonicalMatch = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"\s+data-rh="true"\s*\/?>/i);
+    assert.equal(canonicalMatch?.[1], spec.canonical, `${spec.file} canonical URL must have data-rh="true"`);
+
+    const descMatch = html.match(/<meta\s+name="description"\s+content="([^"]+)"\s+data-rh="true"\s*\/?>/i);
+    assert.ok(descMatch?.[1], `${spec.file} description must have data-rh="true"`);
 
     assert.equal(extractMeta(html, 'property', 'og:url'), spec.canonical, `${spec.file} og:url`);
     assert.equal(extractMeta(html, 'property', 'og:title'), titleMatch[1], `${spec.file} og:title`);
@@ -129,8 +218,8 @@ for (const spec of EXPECTED_ROUTES) {
       assert.ok(fs.existsSync(path.join(PUBLIC_DIR, rel)), `public/${rel} must exist`);
     }
 
-    const ldMatch = html.match(/<script\s+type="application\/ld\+json">([\s\S]*?)<\/script>/i);
-    assert.ok(ldMatch, `${spec.file} missing JSON-LD script`);
+    const ldMatch = html.match(/<script\s+type="application\/ld\+json"\s+data-rh="true">([\s\S]*?)<\/script>/i);
+    assert.ok(ldMatch, `${spec.file} missing JSON-LD script with data-rh="true"`);
     const parsedLd = JSON.parse(ldMatch[1]);
     assert.equal(parsedLd['@context'], 'https://schema.org', `${spec.file} JSON-LD @context`);
 
@@ -142,7 +231,7 @@ for (const spec of EXPECTED_ROUTES) {
   });
 }
 
-test('wrangler.jsonc configures drop-trailing-slash so /pricing serves 200 without redirect', () => {
+test('wrangler.jsonc configures drop-trailing-slash so non-root routes serve 200 without redirect', () => {
   const raw = fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8');
   const config = JSON.parse(raw);
   assert.equal(
@@ -152,19 +241,45 @@ test('wrangler.jsonc configures drop-trailing-slash so /pricing serves 200 witho
   );
 });
 
-test('public/sitemap.xml includes /pricing and all public routes', () => {
-  const xml = fs.readFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), 'utf8');
-  for (const spec of EXPECTED_ROUTES) {
-    assert.ok(
-      xml.includes(`<loc>${spec.canonical}</loc>`),
-      `sitemap.xml must include <loc>${spec.canonical}</loc>`,
-    );
+test('sitemap.xml includes all indexable public routes and excludes utility auth pages', () => {
+  for (const xmlPath of [path.join(PUBLIC_DIR, 'sitemap.xml'), path.join(DIST_DIR, 'sitemap.xml')]) {
+    const xml = fs.readFileSync(xmlPath, 'utf8');
+    for (const spec of EXPECTED_ROUTES) {
+      if (spec.inSitemap) {
+        assert.ok(
+          xml.includes(`<loc>${spec.canonical}</loc>`),
+          `${path.relative(ROOT, xmlPath)} must include <loc>${spec.canonical}</loc>`,
+        );
+      } else {
+        assert.ok(
+          !xml.includes(`<loc>${spec.canonical}</loc>`),
+          `${path.relative(ROOT, xmlPath)} must exclude auth route <loc>${spec.canonical}</loc>`,
+        );
+      }
+    }
   }
 });
 
-test('public/_headers defines cache rules for new OG cards and brand icons', () => {
+test('public/robots.txt disallows private app routes and points to sitemap', () => {
+  const robots = fs.readFileSync(path.join(PUBLIC_DIR, 'robots.txt'), 'utf8');
+  for (const disallowed of ['/dashboard', '/editor', '/templates', '/admin', '/auth']) {
+    assert.ok(robots.includes(`Disallow: ${disallowed}`), `robots.txt must disallow ${disallowed}`);
+  }
+  assert.ok(
+    robots.includes(`Sitemap: ${SITE_URL}/sitemap.xml`),
+    'robots.txt must reference production sitemap.xml',
+  );
+});
+
+test('public/_headers defines cache rules and noindex headers for staging and private routes', () => {
   const headers = fs.readFileSync(path.join(PUBLIC_DIR, '_headers'), 'utf8');
-  for (const asset of [
+  for (const rule of [
+    'https://dev.resumebuildr.org/*',
+    'https://*.workers.dev/*',
+    '/public/*',
+    '/admin/*',
+    '/templates',
+    'X-Robots-Tag: noindex, nofollow',
     '/og-home.png',
     '/og-pricing.png',
     '/og-auth.png',
@@ -172,6 +287,6 @@ test('public/_headers defines cache rules for new OG cards and brand icons', () 
     '/apple-touch-icon.png',
     '/icon-512-maskable.png',
   ]) {
-    assert.ok(headers.includes(asset), `_headers must include cache rule for ${asset}`);
+    assert.ok(headers.includes(rule), `_headers must include rule for ${rule}`);
   }
 });

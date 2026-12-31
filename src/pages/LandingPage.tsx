@@ -29,12 +29,17 @@ import {
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { usePublicConfig } from "../hooks/useTemplates";
-import { OG_IMAGES, SEO, SITE_URL } from "../components/common/SEO";
+import { OG_IMAGES, SEO } from "../components/common/SEO";
 import { BrandMark } from "../components/UI/BrandMark";
 import {
   LiveResumeThumbnail,
   getTemplateBackdropColor,
 } from "../components/Templates/LiveResumeThumbnail";
+import {
+  HOME_FAQS,
+  PUBLIC_TEMPLATES,
+  buildHomeGraphSchema,
+} from "../seo/catalog";
 
 type HeroTemplateSlug = "professional" | "modern" | "classic" | "professional-sample-1";
 type AiTabKey = "parse" | "enhance" | "ats";
@@ -52,7 +57,7 @@ const METRICS = [
   { value: "PDF · DOCX · JSON", label: "Multi-format AI import" },
   { value: "6+ Layouts", label: "Live-rendered ATS templates" },
   { value: "5/5 Checks", label: "Transparent ATS guardrails" },
-  { value: "$0 Forever", label: "Watermark-free A4 PDFs" },
+  { value: "Free to Start", label: "Watermark-free A4 PDFs" },
 ];
 
 const AI_PIPELINE_TABS: Array<{
@@ -172,7 +177,7 @@ const COMPARISON_ROWS: Array<{
     paywalled: "Paywalled",
   },
   {
-    feature: "Unlimited watermark-free A4 PDF export",
+    feature: "Watermark-free A4 PDF export (no forced paywall)",
     ours: true,
     word: true,
     paywalled: "$15–$29/mo",
@@ -191,60 +196,12 @@ const COMPARISON_ROWS: Array<{
   },
 ];
 
-const FAQ_ITEMS: Array<{
-  id: string;
-  category: Exclude<FaqCategory, "all">;
-  question: string;
-  answer: string;
-}> = [
-  {
-    id: "ai-import",
-    category: "ai",
-    question: "How does the AI resume import and enhancement work?",
-    answer:
-      "Upload any PDF, DOCX, TXT, or JSON resume (or paste raw text). ResumeBuildr automatically runs AI-powered extraction by default (with layout-aware deterministic fallback) to accurately structure roles, dates, skills, and bullet points, then shows a Match Score Ring so you can review and remap everything before saving.",
-  },
-  {
-    id: "retyping",
-    category: "ai",
-    question: "Can I import my existing resume without retyping everything?",
-    answer:
-      "Yes. Your contact details, work experience, achievements, projects, skills, education, and certifications are automatically mapped into editable outline sections so you can refine and switch templates immediately.",
-  },
-  {
-    id: "ats-readability",
-    category: "ats",
-    question: "Will Applicant Tracking Systems (ATS) read these templates accurately?",
-    answer:
-      "Yes. Every built-in template uses clean semantic structure, text-selectable PDF output, standard ATS-safe typefaces (Inter, Arial, Helvetica, Calibri, Georgia, Times New Roman), and single-column hierarchy verified against modern ATS parsers like Workday, Greenhouse, and Lever.",
-  },
-  {
-    id: "pdf-watermark",
-    category: "ats",
-    question: "Does PDF export match my live preview without watermarks?",
-    answer:
-      "Yes. Our server-side Chromium PDF engine renders the exact A4 pagination, margins, and typography shown in your live preview—completely free and with zero watermarks.",
-  },
-  {
-    id: "free-forever",
-    category: "pricing",
-    question: "Is ResumeBuildr really free with no credit card required?",
-    answer:
-      "Yes. You can create resumes, import existing files, run ATS checks, save version snapshots, publish recruiter share links, and download watermark-free A4 PDFs without hitting a surprise checkout wall.",
-  },
-  {
-    id: "privacy-delete",
-    category: "pricing",
-    question: "Is my resume data private, and can I export or delete it anytime?",
-    answer:
-      "Your resumes are private by default unless you explicitly create a public share link (which you can revoke with one click). You can export full JSON backups anytime or permanently delete your account and all associated data directly from Account settings.",
-  },
-];
+const FAQ_ITEMS = HOME_FAQS;
 
 export const LandingPage: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const { data: publicConfig } = usePublicConfig();
-  const billingEnabled = Boolean(publicConfig?.billing?.enabled);
+  const billingEnabled = publicConfig?.billing?.enabled !== false;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [heroTemplate, setHeroTemplate] = useState<HeroTemplateSlug>("professional");
   const [activeAiTab, setActiveAiTab] = useState<AiTabKey>("parse");
@@ -285,14 +242,7 @@ export const LandingPage: React.FC = () => {
       ? FAQ_ITEMS
       : FAQ_ITEMS.filter((item) => item.category === faqCategory);
 
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@type": "WebPage",
-    name: "ResumeBuildr - AI-First ATS Resume Builder",
-    url: `${SITE_URL}/`,
-    description:
-      "Build an AI-structured, ATS-proof resume in minutes. Import PDF/DOCX with AI enhancement, edit directly on an A4 canvas, verify transparent ATS checks, and export watermark-free PDFs.",
-  };
+  const structuredData = buildHomeGraphSchema();
 
   return (
     <div className="min-h-[100dvh] bg-canvas text-ink flex flex-col">
@@ -303,8 +253,9 @@ export const LandingPage: React.FC = () => {
         Skip to content
       </a>
       <SEO
-        title="AI-First ATS Resume Builder"
-        description="Build an AI-structured, ATS-proof resume in minutes. Import PDF or DOCX with AI parsing, edit directly on the canvas, run transparent ATS checks, and export exact A4 PDFs."
+        title="ResumeBuildr - AI-First ATS Resume Builder"
+        useCompanyTitle={false}
+        description="Build an AI-structured, ATS-proof resume in minutes. Import PDF or DOCX with AI parsing, edit directly on a live A4 canvas, run transparent ATS checks, and export watermark-free PDFs."
         path="/"
         image={OG_IMAGES.home}
         imageAlt="ResumeBuildr - AI-First ATS Resume Builder"
@@ -318,22 +269,19 @@ export const LandingPage: React.FC = () => {
             <BrandMark size="md" />
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-6 text-[14px] font-semibold text-ink-muted">
-            <a href="#ai-engine" className="hover:text-ink transition-colors">
-              AI Engine
-            </a>
-            <a href="#workflow" className="hover:text-ink transition-colors">
-              How it works
-            </a>
-            <a href="#templates" className="hover:text-ink transition-colors">
+          <nav aria-label="Primary" className="hidden lg:flex items-center gap-6 text-[14px] font-semibold text-ink-muted">
+            <Link to="/resume-templates" className="hover:text-ink transition-colors">
               Templates
-            </a>
-            <a href="#features" className="hover:text-ink transition-colors">
-              Features
-            </a>
-            <a href="#compare" className="hover:text-ink transition-colors">
-              Compare
-            </a>
+            </Link>
+            <Link to="/ats-resume-checker" className="hover:text-ink transition-colors">
+              ATS Checker
+            </Link>
+            <Link to="/ai-resume-builder" className="hover:text-ink transition-colors">
+              AI Builder
+            </Link>
+            <Link to="/ats-resume-guide" className="hover:text-ink transition-colors">
+              ATS Guide
+            </Link>
             {billingEnabled && (
               <Link to="/pricing" className="hover:text-ink transition-colors">
                 Pricing
@@ -393,21 +341,19 @@ export const LandingPage: React.FC = () => {
           >
             <div className="flex flex-col space-y-1">
               {[
-                { href: "#ai-engine", label: "AI Engine" },
-                { href: "#workflow", label: "How it works" },
-                { href: "#templates", label: "Templates" },
-                { href: "#features", label: "Features" },
-                { href: "#compare", label: "Compare" },
-                { href: "#faq", label: "FAQ" },
+                { to: "/resume-templates", label: "ATS Resume Templates" },
+                { to: "/ats-resume-checker", label: "Free ATS Checker" },
+                { to: "/ai-resume-builder", label: "AI Resume Builder" },
+                { to: "/ats-resume-guide", label: "ATS Resume Guide" },
               ].map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
+                <Link
+                  key={link.to}
+                  to={link.to}
                   onClick={() => setMobileMenuOpen(false)}
                   className="px-3 py-2.5 rounded-control text-[15px] font-semibold text-ink hover:bg-canvas"
                 >
                   {link.label}
-                </a>
+                </Link>
               ))}
               {billingEnabled && (
                 <Link
@@ -418,6 +364,13 @@ export const LandingPage: React.FC = () => {
                   Pricing
                 </Link>
               )}
+              <a
+                href="#faq"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-control text-[15px] font-semibold text-ink hover:bg-canvas"
+              >
+                FAQ
+              </a>
             </div>
             <div className="md:hidden grid grid-cols-2 gap-2.5 pt-2 border-t border-border-ui">
               {isAuthenticated ? (
@@ -918,7 +871,7 @@ export const LandingPage: React.FC = () => {
                   <div className="pt-2.5 sm:pt-3.5 px-1 flex items-center justify-between gap-1.5">
                     <div className="min-w-0">
                       <Link
-                        to={isAuthenticated ? "/templates" : "/signup"}
+                        to={`/resume-templates/${tpl.slug}`}
                         className="text-[14px] sm:text-[16px] font-bold text-ink after:absolute after:inset-0 focus-visible:outline-none block truncate"
                       >
                         {tpl.name}
@@ -934,10 +887,10 @@ export const LandingPage: React.FC = () => {
 
           <div className="mt-8 flex justify-center">
             <Link
-              to={isAuthenticated ? "/templates" : "/signup"}
+              to={isAuthenticated ? "/templates" : "/resume-templates"}
               className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-accent hover:underline"
             >
-              <span>Compare all templates with your resume</span>
+              <span>Browse all ATS-verified resume templates</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -1319,45 +1272,92 @@ export const LandingPage: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="mt-auto bg-surface border-t border-border-ui py-10">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex flex-col sm:flex-row items-center gap-3">
-            <BrandMark size="sm" />
-            <span className="hidden sm:inline text-border-ui-strong">·</span>
-            <span className="text-[13px] text-ink-muted">
-              ATS-friendly resume builder
-            </span>
+      <footer className="mt-auto bg-surface border-t border-border-ui py-12">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 pb-10 border-b border-border-ui">
+            <div className="col-span-2 md:col-span-1 space-y-3">
+              <BrandMark size="sm" />
+              <p className="text-[13px] text-ink-muted leading-relaxed max-w-xs">
+                AI-first ATS resume builder with live A4 preview, transparent ATS diagnostics, and
+                watermark-free PDF export.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="text-[12px] font-bold uppercase tracking-wider text-ink">Product</h2>
+              <ul className="space-y-2 text-[13px] text-ink-muted">
+                <li>
+                  <Link to="/ai-resume-builder" className="hover:text-ink transition-colors">
+                    AI Resume Builder
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/ats-resume-checker" className="hover:text-ink transition-colors">
+                    Free ATS Resume Checker
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/resume-templates" className="hover:text-ink transition-colors">
+                    ATS Resume Templates
+                  </Link>
+                </li>
+                {billingEnabled && (
+                  <li>
+                    <Link to="/pricing" className="hover:text-ink transition-colors">
+                      Pricing &amp; Plans
+                    </Link>
+                  </li>
+                )}
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="text-[12px] font-bold uppercase tracking-wider text-ink">Templates</h2>
+              <ul className="space-y-2 text-[13px] text-ink-muted">
+                {PUBLIC_TEMPLATES.map((tpl) => (
+                  <li key={tpl.slug}>
+                    <Link
+                      to={`/resume-templates/${tpl.slug}`}
+                      className="hover:text-ink transition-colors"
+                    >
+                      {tpl.name} Template
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="text-[12px] font-bold uppercase tracking-wider text-ink">Resources</h2>
+              <ul className="space-y-2 text-[13px] text-ink-muted">
+                <li>
+                  <Link to="/ats-resume-guide" className="hover:text-ink transition-colors">
+                    Complete ATS Resume Guide
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/terms" className="hover:text-ink transition-colors">
+                    Terms of service
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/privacy-policy" className="hover:text-ink transition-colors">
+                    Privacy policy
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/login" className="hover:text-ink transition-colors">
+                    Sign in
+                  </Link>
+                </li>
+              </ul>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-6 text-[13px] font-medium text-ink-muted">
-            <a href="#ai-engine" className="hover:text-ink transition-colors">
-              AI Engine
-            </a>
-            <a href="#templates" className="hover:text-ink transition-colors">
-              Templates
-            </a>
-            {billingEnabled && (
-              <Link to="/pricing" className="hover:text-ink transition-colors">
-                Pricing
-              </Link>
-            )}
-            <a href="#faq" className="hover:text-ink transition-colors">
-              FAQ
-            </a>
-            <Link to="/terms" className="hover:text-ink transition-colors">
-              Terms of service
-            </Link>
-            <Link to="/privacy-policy" className="hover:text-ink transition-colors">
-              Privacy policy
-            </Link>
-            <Link to="/login" className="hover:text-ink transition-colors">
-              Sign in
-            </Link>
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[13px] text-ink-muted">
+            <p>© {new Date().getFullYear()} ResumeBuildr</p>
+            <p>Built for Workday, Greenhouse, Lever &amp; modern ATS parsers.</p>
           </div>
-
-          <p className="text-[13px] text-ink-muted">
-            © {new Date().getFullYear()} ResumeBuildr
-          </p>
         </div>
       </footer>
     </div>

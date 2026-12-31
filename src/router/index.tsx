@@ -11,12 +11,6 @@ import {
   SignupPage,
   ForgotPasswordPage,
   EmailConfirmPage,
-  DashboardPage,
-  TemplatesPage,
-  ProfilePage,
-  EditorPage,
-  SharePage,
-  VersionsPage,
   TermsPage,
   PrivacyPolicyPage,
   OAuthCallbackPage,
@@ -28,6 +22,26 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { ResumeProvider } from "../contexts/ResumeContext";
 import { RouteErrorFallback } from "../components/common/ErrorBoundary";
+
+// Lazy-loaded authenticated workspace pages (keeps public SEO landing pages fast for Core Web Vitals)
+const DashboardPage = lazy(() =>
+  import("../pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
+);
+const TemplatesPage = lazy(() =>
+  import("../pages/TemplatesPage").then((m) => ({ default: m.TemplatesPage }))
+);
+const ProfilePage = lazy(() =>
+  import("../pages/ProfilePage").then((m) => ({ default: m.ProfilePage }))
+);
+const EditorPage = lazy(() =>
+  import("../pages/EditorPage").then((m) => ({ default: m.EditorPage }))
+);
+const SharePage = lazy(() =>
+  import("../pages/SharePage").then((m) => ({ default: m.SharePage }))
+);
+const VersionsPage = lazy(() =>
+  import("../pages/VersionsPage").then((m) => ({ default: m.VersionsPage }))
+);
 
 // Lazy-loaded Admin CMS chunks (never bundled into regular user pages)
 const AdminLayout = lazy(() => import("../components/Admin/AdminLayout"));
@@ -43,6 +57,13 @@ const AdminSettingsPage = lazy(() => import("../pages/admin/AdminSettingsPage"))
 const AdminPlansPage = lazy(() => import("../pages/admin/AdminPlansPage"));
 const AdminBillingPage = lazy(() => import("../pages/admin/AdminBillingPage"));
 const PublicResumePage = lazy(() => import("../pages/PublicResumePage"));
+
+// Lazy-loaded public SEO pages (keeps main landing & editor bundle lean)
+const PublicTemplatesPage = lazy(() => import("../pages/PublicTemplatesPage"));
+const TemplateDetailPage = lazy(() => import("../pages/TemplateDetailPage"));
+const AtsCheckerPage = lazy(() => import("../pages/AtsCheckerPage"));
+const AiResumeBuilderPage = lazy(() => import("../pages/AiResumeBuilderPage"));
+const AtsResumeGuidePage = lazy(() => import("../pages/AtsResumeGuidePage"));
 
 const AdminSuspenseFallback = () => (
   <div className="min-h-screen flex items-center justify-center bg-canvas">
@@ -88,7 +109,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({
     return <Navigate to="/login" replace />;
   }
 
-  return <>{children}</>;
+  return <Suspense fallback={<AdminSuspenseFallback />}>{children}</Suspense>;
 };
 
 // Public Route Component (redirect to dashboard if authenticated)
@@ -141,6 +162,46 @@ export const router = createBrowserRouter([
   {
     path: "/pricing",
     element: <PricingPage />,
+  },
+  {
+    path: "/resume-templates",
+    element: (
+      <Suspense fallback={<AdminSuspenseFallback />}>
+        <PublicTemplatesPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: "/resume-templates/:slug",
+    element: (
+      <Suspense fallback={<AdminSuspenseFallback />}>
+        <TemplateDetailPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: "/ats-resume-checker",
+    element: (
+      <Suspense fallback={<AdminSuspenseFallback />}>
+        <AtsCheckerPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: "/ai-resume-builder",
+    element: (
+      <Suspense fallback={<AdminSuspenseFallback />}>
+        <AiResumeBuilderPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: "/ats-resume-guide",
+    element: (
+      <Suspense fallback={<AdminSuspenseFallback />}>
+        <AtsResumeGuidePage />
+      </Suspense>
+    ),
   },
   {
     path: "/login",
