@@ -15,6 +15,8 @@ import { OG_IMAGES, SEO } from "../components/common/SEO";
 import { usePublicConfig } from "../hooks/useTemplates";
 import { useToast } from "../contexts/ToastContext";
 
+const RESEND_COOLDOWN_SECONDS = 60;
+
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
   const toast = useToast();
@@ -32,6 +34,7 @@ export const SignupPage: React.FC = () => {
   } = useAuth();
 
   const [resendingEmail, setResendingEmail] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   useEffect(() => {
     clearError();
@@ -40,6 +43,14 @@ export const SignupPage: React.FC = () => {
       clearPendingVerification();
     };
   }, [clearError, clearPendingVerification]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   const handleOAuthClick = async (provider: "google" | "github") => {
     try {
@@ -50,10 +61,11 @@ export const SignupPage: React.FC = () => {
   };
 
   const handleResendVerification = async () => {
-    if (!pendingVerificationEmail || resendingEmail) return;
+    if (!pendingVerificationEmail || resendingEmail || resendCooldown > 0) return;
     setResendingEmail(true);
     try {
       await resendVerificationEmail(pendingVerificationEmail);
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
       toast.success(`Verification email resent to ${pendingVerificationEmail}.`);
     } catch (err) {
       toast.fromError(err, { fallbackMessage: "Could not resend verification email." });
@@ -91,6 +103,7 @@ export const SignupPage: React.FC = () => {
 
   const handleChangeEmail = () => {
     clearPendingVerification();
+    setResendCooldown(0);
     setFormData((prev) => ({ ...prev, email: "", password: "", confirmPassword: "" }));
     setValidationErrors({});
     clearError();
@@ -175,9 +188,10 @@ export const SignupPage: React.FC = () => {
               variant="primary"
               size="sm"
               loading={resendingEmail}
+              disabled={resendCooldown > 0}
               onClick={() => void handleResendVerification()}
             >
-              Resend email
+              {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend email"}
             </Button>
             <Button type="button" variant="secondary" size="sm" onClick={handleDismissBanner}>
               Go to sign in

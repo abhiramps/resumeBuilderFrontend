@@ -12,7 +12,7 @@ import { Input } from '../components/UI/Input';
 import { InlineAlert } from '../components/UI/InlineAlert';
 import { presentError } from '../utils/errorMessages';
 import { SEO } from '../components/common/SEO';
-import { Check } from 'lucide-react';
+import { Check, KeyRound } from 'lucide-react';
 
 function extractUrlAuthError(search: string, hash: string): string | null {
   const searchParams = new URLSearchParams(search);
@@ -37,6 +37,13 @@ export const ResetPasswordPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [hasRecoverySession, setHasRecoverySession] = useState(false);
+  const [pendingTokenHash, setPendingTokenHash] = useState<string | null>(() => {
+    const params = new URLSearchParams(location.search);
+    const hash = params.get('token_hash')?.trim();
+    const type = params.get('type');
+    return hash && type === 'recovery' ? hash : null;
+  });
+  const [isVerifyingToken, setIsVerifyingToken] = useState(false);
   const [invalidReason, setInvalidReason] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -55,6 +62,15 @@ export const ResetPasswordPage: React.FC = () => {
     if (urlErr) {
       setInvalidReason(urlErr);
       setHasRecoverySession(false);
+      setPendingTokenHash(null);
+      setIsCheckingSession(false);
+      return;
+    }
+
+    // Scanner-safe token_hash mode: wait for explicit user click instead of
+    // auto-consuming the one-time recovery token on GET.
+    const searchParams = new URLSearchParams(location.search);
+    if (searchParams.get('token_hash')?.trim() && searchParams.get('type') === 'recovery') {
       setIsCheckingSession(false);
       return;
     }
@@ -116,6 +132,33 @@ export const ResetPasswordPage: React.FC = () => {
     };
   }, [location.hash, location.search]);
 
+  const handleVerifyRecoveryToken = async () => {
+    if (!pendingTokenHash || isVerifyingToken) return;
+    setIsVerifyingToken(true);
+    setError(null);
+    try {
+      const { data, error: verifyError } = await supabase.auth.verifyOtp({
+        token_hash: pendingTokenHash,
+        type: 'recovery',
+      });
+      if (verifyError || !data.session) {
+        throw verifyError || new Error('Recovery session could not be established.');
+      }
+      window.history.replaceState({}, '', '/reset-password');
+      setPendingTokenHash(null);
+      setHasRecoverySession(true);
+    } catch (err: unknown) {
+      console.error('Recovery token verification error:', err);
+      setPendingTokenHash(null);
+      setHasRecoverySession(false);
+      setInvalidReason(
+        'This password reset link is invalid or has expired. Please request a new one.'
+      );
+    } finally {
+      setIsVerifyingToken(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -163,6 +206,32 @@ export const ResetPasswordPage: React.FC = () => {
         <div className="py-10 flex flex-col items-center gap-3">
           <div className="animate-spin rounded-full h-9 w-9 border-2 border-accent border-t-transparent" />
           <p className="text-[14px] text-ink-muted">Checking reset link…</p>
+        </div>
+      ) : pendingTokenHash && !hasRecoverySession && !invalidReason ? (
+        <div className="space-y-5">
+          <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center">
+            <KeyRound className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-[22px] font-bold text-ink">Reset your password</h1>
+            <p className="text-[14px] text-ink-muted mt-1.5 leading-relaxed">
+              Click the button below to verify your reset link and choose a new password.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="primary"
+            fullWidth
+            loading={isVerifyingToken}
+            onClick={() => void handleVerifyRecoveryToken()}
+          >
+            {isVerifyingToken ? 'Verifying link…' : 'Continue to set new password'}
+          </Button>
+          <p className="text-[13px] text-ink-muted text-center">
+            <Link to="/login" className="font-semibold text-accent hover:underline">
+              Back to sign in
+            </Link>
+          </p>
         </div>
       ) : !hasRecoverySession && !success ? (
         <div className="space-y-4">
