@@ -17,7 +17,9 @@ export const CanvasEditHintPill: React.FC<CanvasEditHintPillProps> = ({
   return (
     <div
       data-tutorial="canvas-edit-status"
-      className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[11.5px] sm:text-[12px] font-medium whitespace-nowrap transition-all duration-200 select-none min-w-0 ${
+      className={`${
+        isEditingField ? 'inline-flex' : 'hidden min-[360px]:inline-flex'
+      } items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[11.5px] sm:text-[12px] font-medium whitespace-nowrap transition-all duration-200 select-none min-w-0 ${
         isEditingField
           ? 'bg-accent-soft text-accent border border-accent/30 shadow-[0_1px_4px_rgba(87,66,206,0.12)]'
           : 'bg-surface/90 text-ink-muted border border-border-ui'
@@ -27,7 +29,7 @@ export const CanvasEditHintPill: React.FC<CanvasEditHintPillProps> = ({
       {isEditingField ? (
         <>
           <span className="canvas-live-caret canvas-live-caret-active" aria-hidden="true" />
-          <span className="truncate max-w-[110px] sm:max-w-[220px]">
+          <span className="truncate max-w-[76px] min-[360px]:max-w-[110px] sm:max-w-[220px]">
             {activeFieldLabel ? `Editing ${activeFieldLabel}` : 'Editing'}
           </span>
           <span className="hidden sm:inline text-[11px] text-accent/70 font-normal">

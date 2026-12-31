@@ -25,15 +25,28 @@ export const SystemBanner: React.FC = () => {
   const maintenanceMode = settings.maintenance_mode === true;
   const banner = settings.announcement_banner as AnnouncementBannerConfig | undefined;
 
-  if (maintenanceMode && !isAdmin && !window.location.pathname.startsWith('/login')) {
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+  const isAdminAuthBypassPath =
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/auth/callback') ||
+    pathname.startsWith('/auth/confirm');
+
+  if (maintenanceMode && !isAdmin && !isAdminAuthBypassPath) {
     return (
-      <div className="fixed inset-0 z-[9999] bg-slate-900/95 text-white flex items-center justify-center p-6">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="maintenance-mode-title"
+        className="fixed inset-0 z-[9999] bg-ink/95 text-white flex items-center justify-center p-6"
+      >
         <div className="max-w-md text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+          <div className="w-14 h-14 mx-auto rounded-hero bg-warning-soft/15 text-warning-soft flex items-center justify-center">
             <Wrench className="w-7 h-7" />
           </div>
-          <h1 className="text-2xl font-bold">Scheduled Maintenance</h1>
-          <p className="text-sm text-slate-300">
+          <h1 id="maintenance-mode-title" className="text-2xl font-bold">
+            Scheduled Maintenance
+          </h1>
+          <p className="text-sm text-white/75 leading-relaxed">
             ResumeBuildr is currently undergoing scheduled maintenance. Please check back shortly —
             all your resumes are safe.
           </p>
@@ -44,7 +57,7 @@ export const SystemBanner: React.FC = () => {
 
   if (maintenanceMode && isAdmin) {
     return (
-      <div className="bg-amber-600 text-white text-xs font-medium px-4 py-1.5 text-center flex items-center justify-center gap-2">
+      <div className="bg-warning text-white text-xs font-medium px-4 py-1.5 text-center flex items-center justify-center gap-2">
         <Wrench className="w-3.5 h-3.5" />
         <span>Maintenance Mode is currently ACTIVE (bypassed because you are an admin).</span>
       </div>
@@ -57,10 +70,10 @@ export const SystemBanner: React.FC = () => {
 
   const palette =
     banner.type === 'warning'
-      ? 'bg-amber-50 text-amber-900 border-amber-200'
+      ? 'bg-warning-soft text-warning border-warning/25'
       : banner.type === 'success'
-      ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-      : 'bg-blue-50 text-blue-900 border-blue-200';
+      ? 'bg-success-soft text-success border-success/25'
+      : 'bg-accent-soft text-accent border-accent/20';
 
   const Icon =
     banner.type === 'warning'
@@ -77,8 +90,9 @@ export const SystemBanner: React.FC = () => {
           <span className="font-medium">{banner.text}</span>
         </div>
         <button
+          type="button"
           onClick={() => setDismissed(true)}
-          className="p-1 rounded hover:bg-black/5 flex-shrink-0"
+          className="w-7 h-7 rounded-control flex items-center justify-center hover:bg-ink/5 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           aria-label="Dismiss announcement"
         >
           <X className="w-3.5 h-3.5" />

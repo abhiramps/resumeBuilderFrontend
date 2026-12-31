@@ -261,9 +261,23 @@ export const InlineEditableText: React.FC<InlineEditableTextProps> = ({
       if (selection && selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
         range.deleteContents();
-        range.insertNode(document.createTextNode(sanitized));
-        range.collapse(false);
+        const textNode = document.createTextNode(sanitized);
+        range.insertNode(textNode);
+        range.setStartAfter(textNode);
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
       }
+    }
+  };
+
+  // Safari leaves a stray <br> node after deleting all text inside contentEditable,
+  // which breaks :empty::before placeholders. Clear it whenever text is empty.
+  const handleInput = () => {
+    const el = elRef.current;
+    if (!el) return;
+    if ((el.textContent ?? '').trim() === '' && el.innerHTML !== '') {
+      el.innerHTML = '';
     }
   };
 
@@ -277,6 +291,7 @@ export const InlineEditableText: React.FC<InlineEditableTextProps> = ({
 
   const Tag = as as any;
   const linkProps = as === 'a' ? { href, target, rel } : {};
+  const isInlineEmpty = (as === 'span' || as === 'a') && !renderedText;
 
   return (
     <Tag
@@ -284,12 +299,16 @@ export const InlineEditableText: React.FC<InlineEditableTextProps> = ({
       contentEditable
       suppressContentEditableWarning
       spellCheck={true}
+      role="textbox"
+      aria-multiline={multiline || undefined}
+      aria-label={fieldLabel || placeholder}
       data-canvas-editable="true"
       data-placeholder={placeholder}
-      style={style}
+      style={isInlineEmpty ? { minWidth: '1ch', display: 'inline-block', ...style } : style}
       className={`canvas-editable ${className}`.trim()}
       onFocus={handleFocus}
       onBlur={handleBlur}
+      onInput={handleInput}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
       onClick={handleClick}

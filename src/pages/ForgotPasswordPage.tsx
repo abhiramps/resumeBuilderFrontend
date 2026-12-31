@@ -7,7 +7,9 @@ import { Link } from 'react-router-dom';
 import { AuthSplitLayout } from '../components/Layout/AuthSplitLayout';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
+import { InlineAlert } from '../components/UI/InlineAlert';
 import { authService } from '../services/auth.service';
+import { presentError } from '../utils/errorMessages';
 import { SEO } from '../components/common/SEO';
 import { Check } from 'lucide-react';
 
@@ -15,6 +17,7 @@ export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [resentMessage, setResentMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -36,19 +39,30 @@ export const ForgotPasswordPage: React.FC = () => {
     return true;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validate()) return;
+  const sendResetLink = async (isResend = false) => {
     setIsLoading(true);
     setError(null);
+    setResentMessage(null);
     try {
-      await authService.resetPassword(email);
+      await authService.resetPassword(email.trim());
       setIsSuccess(true);
-    } catch (err: any) {
-      setError(err.message || 'Failed to send reset email. Please try again.');
+      if (isResend) {
+        setResentMessage(`A fresh reset link was sent to ${email.trim()}.`);
+      }
+    } catch (err: unknown) {
+      setError(
+        presentError(err, { fallbackMessage: 'Failed to send reset email. Please try again.' })
+          .message
+      );
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validate()) return;
+    await sendResetLink(false);
   };
 
   return (
@@ -67,6 +81,43 @@ export const ForgotPasswordPage: React.FC = () => {
               Follow the instructions in your inbox to set a new password.
             </p>
           </div>
+
+          {error && (
+            <InlineAlert variant="error" message={error} onDismiss={() => setError(null)} />
+          )}
+          {resentMessage && (
+            <InlineAlert
+              variant="success"
+              message={resentMessage}
+              onDismiss={() => setResentMessage(null)}
+            />
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={isLoading}
+              onClick={() => void sendResetLink(true)}
+            >
+              Resend link
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isLoading}
+              onClick={() => {
+                setIsSuccess(false);
+                setError(null);
+                setResentMessage(null);
+              }}
+            >
+              Use another email
+            </Button>
+          </div>
+
           <Link
             to="/login"
             className="inline-block text-[14px] font-semibold text-accent hover:underline"
@@ -84,18 +135,14 @@ export const ForgotPasswordPage: React.FC = () => {
           </div>
 
           {error && (
-            <div
-              role="alert"
-              className="rounded-control bg-danger-soft border border-danger/25 px-4 py-3 text-[13px] font-medium text-danger"
-            >
-              {error}
-            </div>
+            <InlineAlert variant="error" message={error} onDismiss={() => setError(null)} />
           )}
 
           <Input
             id="email"
             label="Email address"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={handleChange}
             placeholder="you@example.com"

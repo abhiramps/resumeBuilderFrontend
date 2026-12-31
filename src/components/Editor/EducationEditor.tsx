@@ -122,7 +122,7 @@ const CourseworkManager: React.FC<CourseworkManagerProps> = ({
         onUpdate(updated);
     };
 
-    const handleKeyPress = (e: React.KeyboardEvent) => {
+    const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === "Enter") {
             e.preventDefault();
             addCourse();
@@ -142,10 +142,10 @@ const CourseworkManager: React.FC<CourseworkManagerProps> = ({
                 <Input
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
-                    onKeyPress={handleKeyPress}
+                    onKeyDown={handleKeyDown}
                     placeholder="Enter course name and press Enter..."
                     disabled={coursework.length >= maxCourses}
-                    containerClassName="flex-1"
+                    containerClassName="flex-1 min-w-0"
                     className="text-sm"
                 />
                 <Button
@@ -164,13 +164,13 @@ const CourseworkManager: React.FC<CourseworkManagerProps> = ({
                     {coursework.map((course, index) => (
                         <span
                             key={index}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control text-xs font-medium bg-accent-soft text-accent"
+                            className="inline-flex items-center gap-1 pl-2.5 pr-1 py-0.5 rounded-control text-xs font-medium bg-accent-soft text-accent"
                         >
                             {course}
                             <button
                                 type="button"
                                 onClick={() => removeCourse(index)}
-                                className="text-accent/70 hover:text-danger transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+                                className="min-w-[26px] min-h-[26px] inline-flex items-center justify-center text-accent/70 hover:text-danger transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
                                 aria-label={`Remove ${course}`}
                             >
                                 ×
@@ -412,7 +412,7 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                         <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1.5">Study Period</h5>
 
                         <div className="grid grid-cols-1 gap-3">
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                                 <Select
                                     label="Start Month"
                                     options={MONTH_OPTIONS}
@@ -431,7 +431,7 @@ const EducationEntry: React.FC<EducationEntryProps> = ({
                                 />
                             </div>
 
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                                 <Select
                                     label="End Month"
                                     options={MONTH_OPTIONS}
@@ -622,7 +622,7 @@ const NewEducationComposer: React.FC<NewEducationComposerProps> = ({
                     Study Period
                 </h5>
                 <div className="grid grid-cols-1 gap-3">
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                         <Select
                             label="Start Month"
                             options={MONTH_OPTIONS}
@@ -640,7 +640,7 @@ const NewEducationComposer: React.FC<NewEducationComposerProps> = ({
                             className="text-sm"
                         />
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                         <Select
                             label="End Month"
                             options={MONTH_OPTIONS}

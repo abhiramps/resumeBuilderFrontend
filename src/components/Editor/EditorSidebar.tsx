@@ -265,7 +265,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
@@ -593,10 +593,11 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
     >
       <div
         ref={scrollContainerRef}
-        className={`flex-1 overflow-y-auto px-5 py-5 custom-scrollbar ${
-          isViewingSection ? 'pb-6' : 'pb-24 lg:pb-8'
+        className={`flex-1 overflow-y-auto px-4 sm:px-5 py-4 sm:py-5 custom-scrollbar ${
+          isViewingSection ? 'pb-6' : 'pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-8'
         }`}
       >
+        <div className="max-w-2xl mx-auto w-full lg:max-w-none">
         {activeSectionId === null ? (
           /* Resume Outline Home (matches Web-Sections & Mobile-Sections) */
           <div className="space-y-3" data-tutorial="resume-outline">
@@ -681,15 +682,17 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
         ) : (
           renderFocusedSection()
         )}
+        </div>
       </div>
 
       {/* Pinned Section Detail Footer: Previous / Next (or Back to sections / Done at boundaries) */}
       {isViewingSection && (
-        <div className="flex-shrink-0 border-t border-border-ui bg-surface px-5 pt-3 pb-[76px] lg:pb-3.5">
-          <div className="grid grid-cols-2 gap-3">
+        <div className="flex-shrink-0 border-t border-border-ui bg-surface px-3 sm:px-5 pt-3 pb-[calc(76px+env(safe-area-inset-bottom))] lg:pb-3.5">
+          <div className="max-w-2xl mx-auto w-full lg:max-w-none grid grid-cols-2 gap-2 sm:gap-3">
             <Button
               variant="secondary"
               fullWidth
+              className="!px-2.5 sm:!px-4"
               onClick={handlePreviousAction}
               title={
                 prevOutlineItem
@@ -702,15 +705,23 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                   : 'Back to sections'
               }
             >
-              <ArrowLeft className="w-4 h-4 mr-1.5 flex-shrink-0" />
+              <ArrowLeft className="w-4 h-4 mr-1 sm:mr-1.5 flex-shrink-0" />
               <span className="truncate">
-                {prevOutlineItem ? 'Previous' : 'Back to sections'}
+                {prevOutlineItem ? (
+                  'Previous'
+                ) : (
+                  <>
+                    <span className="min-[360px]:hidden">Sections</span>
+                    <span className="hidden min-[360px]:inline">Back to sections</span>
+                  </>
+                )}
               </span>
             </Button>
 
             <Button
               variant="primary"
               fullWidth
+              className="!px-2.5 sm:!px-4"
               onClick={handleNextAction}
               title={
                 nextOutlineItem
@@ -724,12 +735,19 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
               }
             >
               <span className="truncate">
-                {nextOutlineItem ? 'Next section' : 'Done'}
+                {nextOutlineItem ? (
+                  <>
+                    <span className="min-[360px]:hidden">Next</span>
+                    <span className="hidden min-[360px]:inline">Next section</span>
+                  </>
+                ) : (
+                  'Done'
+                )}
               </span>
               {nextOutlineItem ? (
-                <ArrowRight className="w-4 h-4 ml-1.5 flex-shrink-0" />
+                <ArrowRight className="w-4 h-4 ml-1 sm:ml-1.5 flex-shrink-0" />
               ) : (
-                <Check className="w-4 h-4 ml-1.5 flex-shrink-0" />
+                <Check className="w-4 h-4 ml-1 sm:ml-1.5 flex-shrink-0" />
               )}
             </Button>
           </div>
@@ -740,7 +758,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
       {removedUndoState && (
         <div
           role="status"
-          className="mx-4 mb-4 px-4 py-3 rounded-control bg-ink text-white flex items-center justify-between gap-3 shadow-lg"
+          className="mx-4 mb-[calc(80px+env(safe-area-inset-bottom))] lg:mb-4 px-4 py-3 rounded-control bg-ink text-white flex items-center justify-between gap-3 shadow-lg"
         >
           <span className="text-[13px] truncate">
             Removed &ldquo;{removedUndoState.section.title}&rdquo;

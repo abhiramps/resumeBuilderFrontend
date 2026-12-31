@@ -44,7 +44,7 @@ export const ToastViewport: React.FC<ToastViewportProps> = ({ onNavigate }) => {
   return (
     <div
       aria-label="Notifications"
-      className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-[400px] z-[80] flex flex-col gap-2.5 pointer-events-none"
+      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-4 right-4 left-4 sm:left-auto sm:w-[400px] z-[10010] flex flex-col gap-2.5 pointer-events-none"
     >
       {toasts.map((item) => {
         const { border, iconBg, iconColor, Icon } = VARIANT_STYLES[item.variant];
@@ -99,7 +99,7 @@ export const ToastViewport: React.FC<ToastViewportProps> = ({ onNavigate }) => {
               type="button"
               onClick={() => dismiss(item.id)}
               aria-label="Dismiss notification"
-              className="p-1 rounded-control text-ink-subtle hover:text-ink hover:bg-canvas transition-colors flex-shrink-0"
+              className="w-8 h-8 -mr-1 -mt-1 rounded-control flex items-center justify-center text-ink-subtle hover:text-ink hover:bg-canvas transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <X className="w-4 h-4" />
             </button>

@@ -16,6 +16,9 @@ export type { ButtonProps, ButtonVariant, ButtonSize } from './Button';
 export { Select } from './Select';
 export type { SelectProps, SelectOption } from './Select';
 
+export { NativeSelect } from './NativeSelect';
+export type { NativeSelectProps, NativeSelectSize, NativeSelectVariant } from './NativeSelect';
+
 export { RangeSlider } from './RangeSlider';
 export type { RangeSliderProps } from './RangeSlider';
 

@@ -102,6 +102,7 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     const resumeCacheRef = useRef<Map<string, CachedResumeEntry>>(new Map());
     const inFlightLoadsRef = useRef<Map<string, Promise<ResumeResponse>>>(new Map());
     const latestLoadRequestRef = useRef<number>(0);
+    const latestSaveRequestRef = useRef<number>(0);
 
     // Mirror currentResume in a ref so callbacks that need its id don't have to
     // depend on it — keeps their identity stable for downstream memoization.
@@ -239,12 +240,17 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             ...data,
         };
         pendingPayloadRef.current = mergedPayload;
+        const saveToken = ++latestSaveRequestRef.current;
         setIsSaving(true);
         setSaveStatus('saving');
         setError(null);
         setLastError(null);
         try {
             const updated = await resumeService.updateResume(current.id, mergedPayload);
+            // Ignore stale response if a newer save was dispatched while this PUT was in flight
+            if (latestSaveRequestRef.current !== saveToken) {
+                return;
+            }
             cacheResume(updated);
             clearLocalDraft(current.id);
             setResumes((prev) =>
@@ -257,6 +263,9 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
                 setLastSavedAt(updated.updatedAt || new Date().toISOString());
             }
         } catch (err: unknown) {
+            if (latestSaveRequestRef.current !== saveToken) {
+                return;
+            }
             const apiErr = normalizeError(err, 'Failed to save resume');
             saveLocalDraft(current.id, pendingPayloadRef.current || mergedPayload);
             setSaveStatus('error');
@@ -265,7 +274,9 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             console.error('Save failed:', apiErr);
             throw apiErr;
         } finally {
-            setIsSaving(false);
+            if (latestSaveRequestRef.current === saveToken) {
+                setIsSaving(false);
+            }
         }
     }, [cacheResume, setCurrentResumeSync]);
 

@@ -242,7 +242,12 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
       const currentText = localSummary;
-      const newText = currentText.substring(0, start) + keyword + currentText.substring(end);
+      const before = currentText.substring(0, start);
+      const after = currentText.substring(end);
+      const needsLeadingSpace = before.length > 0 && !/\s$/.test(before);
+      const needsTrailingSpace = after.length > 0 && !/^[\s.,;:!?)]/.test(after);
+      const insertion = `${needsLeadingSpace ? ' ' : ''}${keyword}${needsTrailingSpace ? ' ' : ''}`;
+      const newText = before + insertion + after;
 
       // Update local state immediately
       setLocalSummary(newText);
@@ -292,6 +297,7 @@ export const SummaryEditor: React.FC<SummaryEditorProps> = ({
         <div className="space-y-4">
           <Textarea
             data-summary-editor
+            aria-label="Professional summary"
             value={localSummary}
             onChange={handleSummaryChange}
             placeholder="Write a compelling 3-5 sentence summary highlighting your experience, key skills, and career objectives..."

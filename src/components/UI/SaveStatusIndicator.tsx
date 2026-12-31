@@ -62,7 +62,7 @@ export const SaveStatusIndicator: React.FC<SaveStatusIndicatorProps> = ({
 
     return (
       <div
-        className="inline-flex items-center gap-2 text-danger"
+        className="flex items-center gap-1.5 text-danger min-w-0 max-w-full overflow-hidden"
         role="alert"
         title={fullDetail}
       >
@@ -70,15 +70,15 @@ export const SaveStatusIndicator: React.FC<SaveStatusIndicatorProps> = ({
           <button
             type="button"
             onClick={onShowDetails}
-            className="inline-flex items-center gap-1 text-[12px] font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger rounded text-left"
+            className="inline-flex items-center gap-1 text-[12px] font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger rounded text-left min-w-0 overflow-hidden"
           >
             <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-            <span className="truncate max-w-[190px] sm:max-w-[260px]">{shortReason}</span>
+            <span className="truncate">{shortReason}</span>
           </button>
         ) : (
-          <span className="inline-flex items-center gap-1 text-[12px] font-semibold">
+          <span className="inline-flex items-center gap-1 text-[12px] font-semibold min-w-0 overflow-hidden">
             <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-            <span className="truncate max-w-[190px] sm:max-w-[260px]">{shortReason}</span>
+            <span className="truncate">{shortReason}</span>
           </span>
         )}
         {onRetry && !isValidationError && (
@@ -97,16 +97,16 @@ export const SaveStatusIndicator: React.FC<SaveStatusIndicatorProps> = ({
 
   if (resolvedStatus === "unsaved") {
     return (
-      <div className="inline-flex items-center gap-2 text-warning" role="status">
-        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold">
-          <span className="w-1.5 h-1.5 bg-warning rounded-full" />
-          <span>Unsaved changes</span>
+      <div className="flex items-center gap-1.5 text-warning min-w-0 max-w-full overflow-hidden" role="status">
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold min-w-0 overflow-hidden">
+          <span className="w-1.5 h-1.5 bg-warning rounded-full flex-shrink-0" />
+          <span className="truncate">Unsaved changes</span>
         </span>
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="text-[12px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded px-1"
+            className="text-[12px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded px-1 flex-shrink-0"
           >
             Save
           </button>

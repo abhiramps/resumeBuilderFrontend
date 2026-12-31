@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Resume, TemplateType } from "../../types/resume.types";
 import { useNavigate } from "react-router-dom";
@@ -11,6 +11,7 @@ import {
 import { useTemplates, usePublicConfig } from "../../hooks/useTemplates";
 import { useAuth } from "../../contexts/AuthContext";
 import { useResumePagination } from "../../hooks/useResumePagination";
+import { useModalA11y } from "../../utils/modalA11y";
 import { Button } from "./Button";
 
 interface TemplateSelectorProps {
@@ -51,21 +52,15 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
 
   const isControlled = controlledIsOpen !== undefined;
   const isOpen = isControlled ? controlledIsOpen : internalIsOpen;
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  const closeModal = () => {
+  const closeModal = useCallback(() => {
     setSelectedTemplate(null);
     if (isControlled) onClose?.();
     else setInternalIsOpen(false);
-  };
+  }, [isControlled, onClose]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeModal();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen]);
+  useModalA11y(isOpen, dialogRef, { onClose: closeModal });
 
   const previewBaseResume = useMemo(
     () => resume || getSamplePreviewResume(),
@@ -130,14 +125,16 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
             />
 
             <div
-              className="relative z-10 bg-surface border border-border-ui rounded-card shadow-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+              ref={dialogRef}
+              tabIndex={-1}
+              className="relative z-10 bg-surface border border-border-ui rounded-card shadow-2xl max-w-5xl w-full max-h-[90dvh] flex flex-col overflow-hidden focus:outline-none"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-border-ui flex-shrink-0">
-                <div>
-                  <h2 className="text-[22px] font-bold text-ink">Templates</h2>
-                  <p className="text-[14px] text-ink-muted mt-0.5">
+              <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border-ui flex-shrink-0">
+                <div className="min-w-0">
+                  <h2 className="text-[20px] sm:text-[22px] font-bold text-ink">Templates</h2>
+                  <p className="text-[13px] sm:text-[14px] text-ink-muted mt-0.5">
                     Compare layouts with your content. Cancel keeps your current resume unchanged.
                   </p>
                 </div>
@@ -145,7 +142,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                   type="button"
                   onClick={closeModal}
                   aria-label="Close templates"
-                  className="w-10 h-10 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors"
+                  className="w-10 h-10 -mr-1.5 flex-shrink-0 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -178,7 +175,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                         className={`text-left bg-surface rounded-card p-2.5 sm:p-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                           locked
                             ? billingEnabled
-                              ? "border border-amber-200 hover:border-amber-400 opacity-90"
+                              ? "border border-warning/35 hover:border-warning/60 opacity-90"
                               : "border border-border-ui opacity-70 cursor-not-allowed"
                             : isSelected || (!selectedTemplate && isCurrent)
                             ? "border-2 border-accent-border shadow-[0_6px_24px_rgba(87,66,206,0.10)]"
@@ -192,12 +189,12 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                           className="w-full h-[180px] sm:h-[235px]"
                         />
 
-                        <div className="flex items-center justify-between gap-2 pt-3 pb-0.5 px-1">
-                          <span className="text-[15px] font-bold text-ink truncate">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2 pt-2.5 sm:pt-3 pb-0.5 px-1">
+                          <span className="text-[14px] sm:text-[15px] font-bold text-ink truncate">
                             {template.name}
                           </span>
                           {locked ? (
-                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-amber-700">
+                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-warning flex-shrink-0">
                               {billingEnabled ? (
                                 <>
                                   <Crown className="w-3.5 h-3.5" />
@@ -211,16 +208,16 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                               )}
                             </span>
                           ) : isCurrent ? (
-                            <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent">
+                            <span className="inline-flex items-center gap-1 text-[12.5px] sm:text-[13px] font-semibold text-accent flex-shrink-0">
                               <Check className="w-3.5 h-3.5" />
                               Current
                             </span>
                           ) : isSelected ? (
-                            <span className="text-[13px] font-semibold text-accent">
+                            <span className="text-[12.5px] sm:text-[13px] font-semibold text-accent flex-shrink-0">
                               Selected
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent">
+                            <span className="inline-flex items-center gap-1 text-[12.5px] sm:text-[13px] font-semibold text-accent flex-shrink-0">
                               Select
                               <ArrowRight className="w-3.5 h-3.5" />
                             </span>
@@ -233,7 +230,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
               </div>
 
               {/* Footer with live page count before applying */}
-              <div className="px-6 py-4 bg-surface border-t border-border-ui flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 flex-shrink-0">
+              <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-surface border-t border-border-ui flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 flex-shrink-0">
                 <div className="text-[13px] text-ink-muted">
                   {selectedInfo ? (
                     <>

@@ -1,4 +1,5 @@
-import React, { forwardRef, useId } from "react";
+import React, { forwardRef, useId, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 
 /**
  * Input component props interface
@@ -15,6 +16,8 @@ export interface InputProps
   leftIcon?: React.ReactNode;
   /** Icon to display on the right side of the input */
   rightIcon?: React.ReactNode;
+  /** Show a password visibility toggle button (when type="password") */
+  passwordToggle?: boolean;
   /** Whether the input is required */
   required?: boolean;
   /** Custom class name for the input */
@@ -24,18 +27,7 @@ export interface InputProps
 }
 
 /**
- * Reusable Input component with label, error states, and icon support
- *
- * @example
- * ```tsx
- * <Input
- *   label="Full Name"
- *   value={name}
- *   onChange={(e) => setName(e.target.value)}
- *   error="Name is required"
- *   required
- * />
- * ```
+ * Reusable Input component with label, error states, icon support, and iOS-safe sizing
  */
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   (
@@ -45,10 +37,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       helperText,
       leftIcon,
       rightIcon,
+      passwordToggle = false,
       required,
       className = "",
       containerClassName = "",
       id,
+      type,
       ...props
     },
     ref
@@ -56,8 +50,17 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const generatedId = useId();
     const inputId = id || `input-${generatedId}`;
     const hasError = !!error;
+    const [showPassword, setShowPassword] = useState(false);
+
+    const canTogglePassword = passwordToggle && type === "password";
+    const resolvedType = canTogglePassword
+      ? showPassword
+        ? "text"
+        : "password"
+      : type;
+
     const normalizedProps =
-      "value" in props && props.type !== "file"
+      "value" in props && resolvedType !== "file"
         ? { ...props, value: props.value ?? "" }
         : props;
 
@@ -83,12 +86,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           <input
             ref={ref}
             id={inputId}
+            type={resolvedType}
             className={`
-              block w-full px-3.5 py-2.5 min-h-[44px] text-[14px] border rounded-control placeholder-[#8A95AA]
+              block w-full px-3.5 py-2.5 min-h-[44px] text-[16px] sm:text-[14px] border rounded-control placeholder-[#8A95AA]
               focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent
               transition-colors duration-150
               ${leftIcon ? "pl-10" : ""}
-              ${rightIcon ? "pr-10" : ""}
+              ${rightIcon || canTogglePassword ? "pr-11" : ""}
               ${hasError
                 ? "border-danger focus:ring-danger/20 focus:border-danger"
                 : "border-border-ui-strong hover:border-[#B2BBD0]"
@@ -110,10 +114,26 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {...normalizedProps}
           />
 
-          {rightIcon && (
-            <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none">
-              <div className="text-ink-muted">{rightIcon}</div>
-            </div>
+          {canTogglePassword ? (
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="absolute inset-y-0 right-1 my-auto w-9 h-9 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
+          ) : (
+            rightIcon && (
+              <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none">
+                <div className="text-ink-muted">{rightIcon}</div>
+              </div>
+            )
           )}
         </div>
 

@@ -18,7 +18,6 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { useToast } from '../contexts/ToastContext';
 import { usePublicConfig } from '../hooks/useTemplates';
 import { useUserSubscription, BILLING_QUERY_KEYS } from '../hooks/useBilling';
 import { presentError } from '../utils/errorMessages';
@@ -56,9 +55,8 @@ const QUOTA_ICONS = {
 
 export const PricingPage: React.FC = () => {
   const navigate = useNavigate();
-  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user, isAuthenticated, refreshAuth } = useAuth();
+  const { user, isAuthenticated, isInitializing, refreshAuth } = useAuth();
   const {
     data: publicConfig,
     isLoading: configLoading,
@@ -123,11 +121,13 @@ export const PricingPage: React.FC = () => {
     }
 
     if (status === 'success' && sessionId && !isAuthenticated) {
+      if (isInitializing) return;
+      const returnPath = `/pricing?${searchParams.toString()}`;
       setBanner({
         type: 'info',
         title: 'Sign in to finish activation',
         message: 'Sign in to your account so we can confirm and display your upgraded subscription.',
-        action: { label: 'Sign In', to: '/login' },
+        action: { label: 'Sign In', to: `/login?redirect=${encodeURIComponent(returnPath)}` },
       });
       return;
     }
@@ -151,13 +151,14 @@ export const PricingPage: React.FC = () => {
             });
           }
         })
-        .catch((err: any) => {
+        .catch((err: unknown) => {
           if (active) {
             setBanner({
               type: 'error',
-              message:
-                err?.message ||
-                'Payment received, but confirmation is still syncing. Refresh your Account page shortly.',
+              message: presentError(err, {
+                fallbackMessage:
+                  'Payment received, but confirmation is still syncing. Refresh your Account page shortly.',
+              }).message,
             });
           }
         })
@@ -175,7 +176,7 @@ export const PricingPage: React.FC = () => {
         active = false;
       };
     }
-  }, [searchParams, setSearchParams, isAuthenticated, refreshAuth]);
+  }, [searchParams, setSearchParams, isAuthenticated, isInitializing, refreshAuth]);
 
   const plans = useMemo(() => {
     return (publicConfig?.plans || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
@@ -202,7 +203,7 @@ export const PricingPage: React.FC = () => {
     }
 
     if (!isAuthenticated) {
-      navigate('/login');
+      navigate('/login?redirect=%2Fpricing');
       return;
     }
 
@@ -263,12 +264,13 @@ export const PricingPage: React.FC = () => {
               type: 'success',
               message: `Welcome to ${result.planName}! Your subscription is now active.`,
             });
-          } catch (verifyErr: any) {
+          } catch (verifyErr: unknown) {
             setBanner({
               type: 'error',
-              message:
-                verifyErr?.message ||
-                'Payment succeeded, but verification is pending. Please refresh in a moment.',
+              message: presentError(verifyErr, {
+                fallbackMessage:
+                  'Payment succeeded, but verification is pending. Please refresh in a moment.',
+              }).message,
             });
           } finally {
             setCheckingOutSlug(null);
@@ -288,7 +290,6 @@ export const PricingPage: React.FC = () => {
           title: 'Payment failed',
           message: msg,
         });
-        toast.error(msg, { title: 'Payment failed' });
         setCheckingOutSlug(null);
       });
 
@@ -306,9 +307,6 @@ export const PricingPage: React.FC = () => {
             ? { label: presented.action.label, to: presented.action.to }
             : undefined,
       });
-      toast.fromError(err, {
-        fallbackMessage: 'Unable to initiate checkout. Please try again.',
-      });
       setCheckingOutSlug(null);
     }
   };
@@ -316,7 +314,7 @@ export const PricingPage: React.FC = () => {
   const gridClass =
     plans.length <= 2
       ? 'max-w-3xl mx-auto grid-cols-1 md:grid-cols-2'
-      : 'max-w-6xl mx-auto grid-cols-1 md:grid-cols-2 lg:grid-cols-3';
+      : 'max-w-6xl mx-auto grid-cols-1 md:grid-cols-3';
 
   const paymentMethodNote =
     selectedProvider === 'razorpay'
@@ -420,7 +418,7 @@ export const PricingPage: React.FC = () => {
 
           {/* Secondary Control: Compact Currency / Region Selector */}
           {bothAvailable && (
-            <div className="inline-flex items-center gap-2 text-xs text-ink-muted">
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 text-xs text-ink-muted">
               <span className="font-medium">Currency:</span>
               <div
                 role="radiogroup"
@@ -432,13 +430,13 @@ export const PricingPage: React.FC = () => {
                   role="radio"
                   aria-checked={selectedCurrency === 'INR'}
                   onClick={() => handleCurrencyChange('INR')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1 min-h-[36px] px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                     selectedCurrency === 'INR'
                       ? 'bg-surface text-ink shadow-sm ring-1 ring-border-ui'
                       : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  <IndianRupee className="w-3 h-3" />
+                  <IndianRupee className="w-3.5 h-3.5" />
                   INR · India
                 </button>
                 <button
@@ -446,13 +444,13 @@ export const PricingPage: React.FC = () => {
                   role="radio"
                   aria-checked={selectedCurrency === 'USD'}
                   onClick={() => handleCurrencyChange('USD')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1 min-h-[36px] px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                     selectedCurrency === 'USD'
                       ? 'bg-surface text-ink shadow-sm ring-1 ring-border-ui'
                       : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  <Globe className="w-3 h-3" />
+                  <Globe className="w-3.5 h-3.5" />
                   USD · Global
                 </button>
               </div>
@@ -710,11 +708,14 @@ export const PricingPage: React.FC = () => {
           </div>
 
           <div className="bg-surface border border-border-ui rounded-card overflow-hidden shadow-sm">
+            <p className="sm:hidden px-4 py-2 text-[11px] font-medium text-ink-muted bg-canvas/60 border-b border-border-ui">
+              Swipe horizontally to compare plans →
+            </p>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[540px]">
                 <thead>
                   <tr className="border-b border-border-ui bg-canvas/70">
-                    <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider text-ink-muted w-[46%]">
+                    <th className="sticky left-0 z-10 bg-canvas py-3.5 px-4 sm:px-5 text-xs font-bold uppercase tracking-wider text-ink-muted w-[44%] border-r border-border-ui/60 sm:border-r-0">
                       Feature
                     </th>
                     {plans.map((plan) => {
@@ -753,7 +754,7 @@ export const PricingPage: React.FC = () => {
                           key={row.label}
                           className="border-t border-border-ui/70 hover:bg-canvas/30 transition-colors"
                         >
-                          <td className="py-3.5 px-5">
+                          <td className="sticky left-0 z-10 bg-surface py-3.5 px-4 sm:px-5 border-r border-border-ui/60 sm:border-r-0">
                             <p className="text-sm font-medium text-ink">{row.label}</p>
                             {row.hint && (
                               <p className="text-xs text-ink-muted mt-0.5">{row.hint}</p>
@@ -771,17 +772,23 @@ export const PricingPage: React.FC = () => {
                               >
                                 {typeof val === 'boolean' ? (
                                   val ? (
-                                    <Check
-                                      className={`w-4 h-4 mx-auto ${
-                                        isFeaturedCol ? 'text-accent' : 'text-emerald-600'
-                                      }`}
-                                      aria-label="Included"
-                                    />
+                                    <>
+                                      <Check
+                                        className={`w-4 h-4 mx-auto ${
+                                          isFeaturedCol ? 'text-accent' : 'text-success'
+                                        }`}
+                                        aria-hidden="true"
+                                      />
+                                      <span className="sr-only">Included</span>
+                                    </>
                                   ) : (
-                                    <Minus
-                                      className="w-4 h-4 mx-auto text-border-ui-strong"
-                                      aria-label="Not included"
-                                    />
+                                    <>
+                                      <Minus
+                                        className="w-4 h-4 mx-auto text-border-ui-strong"
+                                        aria-hidden="true"
+                                      />
+                                      <span className="sr-only">Not included</span>
+                                    </>
                                   )
                                 ) : (
                                   <span
@@ -812,7 +819,7 @@ export const PricingPage: React.FC = () => {
       {billingEnabled && (
         <div className="mt-10 flex flex-wrap items-center justify-center gap-6 text-xs text-ink-muted">
           <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <ShieldCheck className="w-4 h-4 text-success" />
             Encrypted payments processed by{' '}
             {bothAvailable
               ? 'Stripe & Razorpay'
@@ -834,24 +841,33 @@ export const PricingPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col">
-      <header className="h-16 bg-surface border-b border-border-ui px-4 sm:px-6 lg:px-8 flex items-center justify-between max-w-[1280px] w-full mx-auto">
-        <Link to="/" aria-label="ResumeBuildr Home">
-          <BrandMark size="md" />
-        </Link>
-        <div className="flex items-center gap-2.5">
+    <div className="min-h-[100dvh] bg-canvas text-ink flex flex-col">
+      <header className="sticky top-0 z-30 h-16 bg-surface border-b border-border-ui">
+        <div className="max-w-[1280px] mx-auto h-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
           <Link
-            to="/login"
-            className="px-4 py-2 rounded-control text-sm font-semibold text-ink hover:bg-canvas"
+            to="/"
+            aria-label="ResumeBuildr Home"
+            className="min-w-0 flex-shrink rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
           >
-            Sign in
+            <BrandMark
+              size="md"
+              className="gap-2 sm:gap-2.5 [&>span:first-child]:w-8 [&>span:first-child]:h-8 sm:[&>span:first-child]:w-9 sm:[&>span:first-child]:h-9 [&>span:last-child]:text-[15px] sm:[&>span:last-child]:text-[18px]"
+            />
           </Link>
-          <Link
-            to="/signup"
-            className="px-4 py-2 rounded-control text-sm font-semibold bg-accent text-white hover:opacity-95"
-          >
-            Get started
-          </Link>
+          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
+            <Link
+              to="/login?redirect=%2Fpricing"
+              className="inline-flex items-center justify-center px-2.5 sm:px-4 min-h-[40px] rounded-control text-[13px] sm:text-sm font-semibold text-ink hover:bg-canvas whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              Sign in
+            </Link>
+            <Link
+              to="/signup"
+              className="inline-flex items-center justify-center px-3 sm:px-4 min-h-[40px] rounded-control text-[13px] sm:text-sm font-semibold bg-accent text-white hover:bg-accent-hover whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+            >
+              Get started
+            </Link>
+          </div>
         </div>
       </header>
       <main className="flex-1 px-4 sm:px-6 lg:px-8 pb-16">{content}</main>

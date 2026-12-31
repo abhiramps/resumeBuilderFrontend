@@ -20,8 +20,8 @@ export const formatExportFileName = (fullName?: string, extension?: string): str
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  return `${name}_Resume_${date}:${time}${extension ? `.${extension}` : ''}`;
+  const time = `${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+  return `${name}_Resume_${date}_${time}${extension ? `.${extension}` : ''}`;
 };
 
 /**
@@ -156,9 +156,13 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
       document.body.appendChild(link);
       link.click();
 
-      // Cleanup
+      // Defer revoking Blob URL so Safari/WebKit finishes reading the download stream
       document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      window.setTimeout(() => {
+        window.URL.revokeObjectURL(url);
+      }, 10_000);
+
+      toast.success('PDF downloaded.', 'Export complete');
 
     } catch (error) {
       console.error('PDF Export failed:', error);

@@ -63,10 +63,10 @@ const ErrorFallbackCard: React.FC<{
 );
 
 export class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
+  { children: React.ReactNode; fallback?: React.ReactNode; resetKey?: unknown },
   ErrorBoundaryState
 > {
-  constructor(props: { children: React.ReactNode }) {
+  constructor(props: { children: React.ReactNode; fallback?: React.ReactNode; resetKey?: unknown }) {
     super(props);
     this.state = { hasError: false, error: null };
   }
@@ -75,12 +75,21 @@ export class ErrorBoundary extends React.Component<
     return { hasError: true, error };
   }
 
+  componentDidUpdate(prevProps: { resetKey?: unknown }): void {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null });
+    }
+  }
+
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     console.error('Uncaught application error:', error, info.componentStack);
   }
 
   render() {
     if (this.state.hasError) {
+      if (this.props.fallback !== undefined) {
+        return this.props.fallback;
+      }
       const chunkErr = isChunkLoadError(this.state.error);
       return (
         <ErrorFallbackCard

@@ -354,13 +354,14 @@ export const QuickStartTutorial: React.FC<QuickStartTutorialProps> = ({
       };
     }
 
-    // Mobile layout: place cleanly opposite the highlighted target (above bottom bar or below header)
-    if (vw < 768) {
+    // Mobile & Tablet layout (< 1024px matches EditorPage lg breakpoint): place cleanly opposite the highlighted target
+    if (vw < 1024) {
+      const clampedHeight = Math.min(height, vh - margin * 2);
       const targetMidY = highlightRect.top + highlightRect.height / 2;
       const placeNearTop = targetMidY > vh * 0.55;
       const top = placeNearTop
-        ? Math.max(margin, Math.min(highlightRect.top - height - gap, 84))
-        : Math.min(vh - height - margin, Math.max(highlightRect.bottom + gap, 84));
+        ? Math.max(margin, Math.min(highlightRect.top - clampedHeight - gap, 84))
+        : Math.min(vh - clampedHeight - margin, Math.max(highlightRect.bottom + gap, 84));
       return {
         top: `${Math.max(margin, top)}px`,
         left: '50%',
@@ -467,7 +468,7 @@ export const QuickStartTutorial: React.FC<QuickStartTutorialProps> = ({
       {/* Tour Card */}
       <div
         ref={cardRef}
-        className="fixed z-[110] bg-surface border border-border-ui rounded-card shadow-[0_20px_50px_rgba(24,33,57,0.22)] p-5 sm:p-6 transition-all duration-300 ease-out"
+        className="fixed z-[110] bg-surface border border-border-ui rounded-card shadow-[0_20px_50px_rgba(24,33,57,0.22)] p-4 sm:p-6 max-h-[calc(100dvh-32px)] overflow-y-auto transition-all duration-300 ease-out"
         style={computeCardStyle()}
         onClick={(e) => e.stopPropagation()}
       >
@@ -520,21 +521,25 @@ export const QuickStartTutorial: React.FC<QuickStartTutorialProps> = ({
         )}
 
         {/* Interactive Step Dots */}
-        <div className="flex items-center gap-1.5 mb-5">
+        <div className="flex items-center flex-wrap mb-4">
           {TUTORIAL_STEPS.map((s, idx) => (
             <button
               key={s.id}
               type="button"
               onClick={() => setCurrentStep(idx)}
               aria-label={`Go to step ${idx + 1}: ${s.title}`}
-              className={`h-2 rounded-full transition-all duration-200 ${
-                idx === currentStep
-                  ? 'w-6 bg-accent'
-                  : idx < currentStep
-                  ? 'w-2 bg-accent/45 hover:bg-accent/70'
-                  : 'w-2 bg-border-ui-strong hover:bg-ink-muted'
-              }`}
-            />
+              className="min-h-[32px] px-1 inline-flex items-center justify-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+            >
+              <span
+                className={`h-2 rounded-full transition-all duration-200 ${
+                  idx === currentStep
+                    ? 'w-6 bg-accent'
+                    : idx < currentStep
+                    ? 'w-2 bg-accent/45 group-hover:bg-accent/70'
+                    : 'w-2 bg-border-ui-strong group-hover:bg-ink-muted'
+                }`}
+              />
+            </button>
           ))}
         </div>
 
@@ -569,12 +574,12 @@ export const QuickStartTutorial: React.FC<QuickStartTutorialProps> = ({
         </div>
 
         {/* Don't show automatically again */}
-        <label className="mt-3.5 pt-3 border-t border-border-ui flex items-center gap-2 text-[12px] text-ink-muted cursor-pointer select-none">
+        <label className="mt-3 pt-2.5 border-t border-border-ui min-h-[36px] flex items-center gap-2.5 text-[12px] text-ink-muted cursor-pointer select-none">
           <input
             type="checkbox"
             checked={dontShowAgain}
             onChange={(e) => setDontShowAgain(e.target.checked)}
-            className="w-3.5 h-3.5 rounded border-border-ui-strong text-accent focus:ring-accent"
+            className="w-4 h-4 rounded border-border-ui-strong text-accent focus:ring-accent flex-shrink-0"
           />
           <span>Don&apos;t show automatically for new resumes</span>
         </label>

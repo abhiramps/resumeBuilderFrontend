@@ -111,7 +111,11 @@ export const CanvasMobileActionBar: React.FC<CanvasMobileActionBarProps> = ({
         <div
           data-canvas-ui="true"
           className="lg:hidden fixed right-4 z-[45] print:hidden transition-[bottom] duration-150"
-          style={{ bottom: `${bottomOffset + 12}px` }}
+          style={{
+            bottom: keyboardOpen
+              ? `${bottomOffset + 12}px`
+              : 'calc(76px + env(safe-area-inset-bottom))',
+          }}
         >
           <button
             type="button"
@@ -276,13 +280,17 @@ export const CanvasMobileActionBar: React.FC<CanvasMobileActionBarProps> = ({
       <div
         data-canvas-ui="true"
         onClick={(e) => e.stopPropagation()}
-        style={{ bottom: `${bottomOffset}px` }}
+        style={{
+          bottom: keyboardOpen
+            ? `${bottomOffset}px`
+            : 'calc(64px + env(safe-area-inset-bottom))',
+        }}
         className={`lg:hidden fixed inset-x-0 z-[45] bg-surface border-t border-border-ui shadow-[0_-8px_24px_rgba(24,33,57,0.12)] print:hidden transition-[bottom] duration-150 ${
           keyboardOpen ? 'border-b border-border-ui' : ''
         }`}
       >
         {/* Compact Context Breadcrumb + 1-Tap Zoom Toggle + Done Row */}
-        <div className="flex items-center justify-between gap-2 px-3.5 pt-2 pb-1">
+        <div className="flex items-center justify-between gap-2 px-3.5 pt-1.5 pb-1">
           <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.04em] text-accent min-w-0">
             <span className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0" />
             <span className="truncate">{contextTitle}</span>
@@ -294,7 +302,7 @@ export const CanvasMobileActionBar: React.FC<CanvasMobileActionBarProps> = ({
                 type="button"
                 onMouseDown={preventFocusLoss}
                 onClick={onToggleReadableZoom}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11.5px] font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-[7px] text-[12px] font-semibold transition-colors ${
                   isReadableZoom
                     ? 'bg-accent-soft text-accent'
                     : 'bg-canvas text-ink-subtle hover:text-ink'
@@ -303,12 +311,12 @@ export const CanvasMobileActionBar: React.FC<CanvasMobileActionBarProps> = ({
               >
                 {isReadableZoom ? (
                   <>
-                    <Maximize2 className="w-3 h-3" />
+                    <Maximize2 className="w-3.5 h-3.5" />
                     <span>Fit</span>
                   </>
                 ) : (
                   <>
-                    <ZoomIn className="w-3 h-3" />
+                    <ZoomIn className="w-3.5 h-3.5" />
                     <span>85%</span>
                   </>
                 )}
@@ -319,7 +327,7 @@ export const CanvasMobileActionBar: React.FC<CanvasMobileActionBarProps> = ({
               type="button"
               onClick={() => editCtx.setSelectedTarget(null)}
               aria-label="Close editing bar"
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[12px] font-semibold text-ink-muted hover:text-ink hover:bg-canvas"
+              className="inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-[7px] text-[12px] font-semibold text-ink-muted hover:text-ink hover:bg-canvas"
             >
               <span>Done</span>
               <X className="w-3.5 h-3.5" />

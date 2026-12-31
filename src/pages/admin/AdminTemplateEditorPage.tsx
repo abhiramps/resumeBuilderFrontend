@@ -10,7 +10,10 @@ import { TEMPLATE_QUERY_KEYS } from '../../hooks/useTemplates';
 import { TemplateBlueprint } from '../../types/template.types';
 import { Resume } from '../../types/resume.types';
 import { ResumePreview } from '../../components/Preview/ResumePreview';
+import { ErrorBoundary } from '../../components/common/ErrorBoundary';
 import { InlineAlert } from '../../components/UI/InlineAlert';
+import { NativeSelect } from '../../components/UI/NativeSelect';
+import { Button } from '../../components/UI/Button';
 import { AppApiError, normalizeError } from '../../utils/apiError';
 import { presentError } from '../../utils/errorMessages';
 
@@ -405,14 +408,17 @@ export const AdminTemplateEditorPage: React.FC = () => {
           </div>
         </div>
 
-        <button
-          onClick={handleSubmit}
-          disabled={saveMutation.isPending || !name.trim() || !slug.trim() || !description.trim()}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg shadow-sm transition-colors"
+        <Button
+          type="submit"
+          form="template-editor-form"
+          variant="primary"
+          size="sm"
+          loading={saveMutation.isPending}
+          disabled={!name.trim() || !slug.trim() || !description.trim()}
+          leftIcon={<Save className="w-4 h-4" />}
         >
-          <Save className="w-4 h-4" />
-          {saveMutation.isPending ? 'Saving...' : isEditing ? 'Save Changes' : 'Publish Template'}
-        </button>
+          {isEditing ? 'Save Changes' : 'Publish Template'}
+        </Button>
       </div>
 
       {isEditing && templateQuery.isError && (
@@ -450,8 +456,9 @@ export const AdminTemplateEditorPage: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left Controls Panel */}
         <form
+          id="template-editor-form"
           onSubmit={handleSubmit}
-          className="xl:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+          className="xl:col-span-5 bg-surface rounded-card border border-border-ui shadow-xs overflow-hidden"
         >
           {/* Tabs */}
           <div className="flex border-b border-slate-200 bg-slate-50">
@@ -466,7 +473,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-3 text-xs font-semibold border-b-2 transition-colors ${
+                  className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-3 text-xs font-semibold whitespace-nowrap border-b-2 transition-colors ${
                     activeTab === tab.id
                       ? 'border-blue-600 text-blue-600 bg-white'
                       : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -479,7 +486,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
             })}
           </div>
 
-          <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+          <div className="p-4 sm:p-5 space-y-4 xl:max-h-[75vh] xl:overflow-y-auto">
             {activeTab === 'meta' && (
               <>
                 <div>
@@ -497,7 +504,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                       }
                     }}
                     placeholder="e.g. Executive Two Column"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm"
                   />
                 </div>
 
@@ -515,7 +522,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                       setSlug(slugify(e.target.value));
                     }}
                     placeholder="executive-two-column"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono disabled:bg-slate-100 disabled:text-slate-500"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm font-mono disabled:bg-slate-100 disabled:text-slate-500"
                   />
                 </div>
 
@@ -529,46 +536,38 @@ export const AdminTemplateEditorPage: React.FC = () => {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Concise description shown in Template Selector..."
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Category
-                    </label>
-                    <select
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                    >
-                      <option value="professional">Professional</option>
-                      <option value="modern">Modern</option>
-                      <option value="minimal">Minimal</option>
-                      <option value="academic">Academic</option>
-                      <option value="creative">Creative</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Required Tier
-                    </label>
-                    <select
-                      value={requiredTier}
-                      onChange={(e) => setRequiredTier(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                    >
-                      <option value="free">Free</option>
-                      <option value="pro">Pro</option>
-                      <option value="enterprise">Enterprise</option>
-                    </select>
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <NativeSelect
+                    label="Category"
+                    selectSize="sm"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                  >
+                    <option value="professional">Professional</option>
+                    <option value="modern">Modern</option>
+                    <option value="minimal">Minimal</option>
+                    <option value="academic">Academic</option>
+                    <option value="creative">Creative</option>
+                  </NativeSelect>
+                  <NativeSelect
+                    label="Required Tier"
+                    selectSize="sm"
+                    value={requiredTier}
+                    onChange={(e) => setRequiredTier(e.target.value)}
+                  >
+                    <option value="free">Free</option>
+                    <option value="pro">Pro</option>
+                    <option value="enterprise">Enterprise</option>
+                  </NativeSelect>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label className="block text-xs font-semibold text-ink mb-1">
                       ATS Score
                     </label>
                     <input
@@ -577,11 +576,11 @@ export const AdminTemplateEditorPage: React.FC = () => {
                       max={100}
                       value={atsScore}
                       onChange={(e) => setAtsScore(Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                      className="w-full min-h-[38px] px-3 py-1.5 border border-border-ui rounded-control text-[16px] sm:text-sm bg-surface text-ink"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label className="block text-xs font-semibold text-ink mb-1">
                       Sort Order
                     </label>
                     <input
@@ -589,22 +588,18 @@ export const AdminTemplateEditorPage: React.FC = () => {
                       min={0}
                       value={sortOrder}
                       onChange={(e) => setSortOrder(Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                      className="w-full min-h-[38px] px-3 py-1.5 border border-border-ui rounded-control text-[16px] sm:text-sm bg-surface text-ink"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Engine
-                    </label>
-                    <select
-                      value={engineType}
-                      onChange={(e) => setEngineType(e.target.value as 'schema' | 'builtin')}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-                    >
-                      <option value="schema">Schema (Dynamic)</option>
-                      <option value="builtin">Built-in</option>
-                    </select>
-                  </div>
+                  <NativeSelect
+                    label="Engine"
+                    selectSize="sm"
+                    value={engineType}
+                    onChange={(e) => setEngineType(e.target.value as 'schema' | 'builtin')}
+                  >
+                    <option value="schema">Schema (Dynamic)</option>
+                    <option value="builtin">Built-in</option>
+                  </NativeSelect>
                 </div>
 
                 <div>
@@ -616,7 +611,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                     value={bestFor}
                     onChange={(e) => setBestFor(e.target.value)}
                     placeholder="e.g. Senior engineers, product managers"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm"
                   />
                 </div>
 
@@ -629,7 +624,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                     value={featuresText}
                     onChange={(e) => setFeaturesText(e.target.value)}
                     placeholder="Two-column, Accent header, Skill pills"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm"
                   />
                 </div>
 
@@ -642,11 +637,11 @@ export const AdminTemplateEditorPage: React.FC = () => {
                     value={previewUrl}
                     onChange={(e) => setPreviewUrl(e.target.value)}
                     placeholder="https://..."
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm"
                   />
                 </div>
 
-                <div className="flex items-center gap-6 pt-2">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 pt-2">
                   <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
@@ -672,7 +667,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
             {activeTab === 'design' && (
               <>
                 {engineType === 'builtin' && (
-                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-3">
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <span>
                       This template currently uses the legacy <strong>Built-in</strong> React
                       component. Switch to <strong>Schema</strong> engine for visual design changes
@@ -681,7 +676,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setEngineType('schema')}
-                      className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded text-[11px] flex-shrink-0"
+                      className="self-start sm:self-auto px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded text-[11px] flex-shrink-0"
                     >
                       Switch to Schema
                     </button>
@@ -693,28 +688,24 @@ export const AdminTemplateEditorPage: React.FC = () => {
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     Layout
                   </h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Column Structure
-                      </label>
-                      <select
-                        value={blueprint.layout.type}
-                        onChange={(e) =>
-                          updateBlueprint((p) => ({
-                            ...p,
-                            layout: { ...p.layout, type: e.target.value as any },
-                          }))
-                        }
-                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm"
-                      >
-                        <option value="single-column">Single Column</option>
-                        <option value="two-column-left">Two Column (Left Sidebar)</option>
-                        <option value="two-column-right">Two Column (Right Sidebar)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <NativeSelect
+                      label="Column Structure"
+                      selectSize="sm"
+                      value={blueprint.layout.type}
+                      onChange={(e) =>
+                        updateBlueprint((p) => ({
+                          ...p,
+                          layout: { ...p.layout, type: e.target.value as any },
+                        }))
+                      }
+                    >
+                      <option value="single-column">Single Column</option>
+                      <option value="two-column-left">Two Column (Left Sidebar)</option>
+                      <option value="two-column-right">Two Column (Right Sidebar)</option>
+                    </NativeSelect>
+                    <div className="flex flex-col justify-between">
+                      <label className="block text-[13px] font-semibold text-ink mb-1">
                         Section Spacing ({blueprint.layout.sectionSpacing}px)
                       </label>
                       <input
@@ -728,93 +719,79 @@ export const AdminTemplateEditorPage: React.FC = () => {
                             layout: { ...p.layout, sectionSpacing: Number(e.target.value) },
                           }))
                         }
-                        className="w-full"
+                        className="rb-range w-full my-auto"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Header */}
-                <div className="space-y-3 pb-4 border-b border-slate-100">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <div className="space-y-3 pb-4 border-b border-border-ui/60">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                     Header
                   </h3>
                   <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Style</label>
-                      <select
-                        value={blueprint.header.style}
-                        onChange={(e) =>
-                          updateBlueprint((p) => ({
-                            ...p,
-                            header: { ...p.header, style: e.target.value as any },
-                          }))
-                        }
-                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm"
-                      >
-                        <option value="classic">Classic</option>
-                        <option value="modern-banner">Modern Banner</option>
-                        <option value="minimal">Minimal</option>
-                        <option value="split">Split (Left/Right)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Alignment
-                      </label>
-                      <select
-                        value={blueprint.header.alignment}
-                        onChange={(e) =>
-                          updateBlueprint((p) => ({
-                            ...p,
-                            header: { ...p.header, alignment: e.target.value as any },
-                          }))
-                        }
-                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm"
-                      >
-                        <option value="left">Left</option>
-                        <option value="center">Center</option>
-                        <option value="right">Right</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Name Casing
-                      </label>
-                      <select
-                        value={blueprint.header.nameTransform}
-                        onChange={(e) =>
-                          updateBlueprint((p) => ({
-                            ...p,
-                            header: { ...p.header, nameTransform: e.target.value as any },
-                          }))
-                        }
-                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm"
-                      >
-                        <option value="uppercase">UPPERCASE</option>
-                        <option value="capitalize">Title Case</option>
-                        <option value="none">Normal</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Contact Separator
-                      </label>
-                      <select
-                        value={blueprint.header.contactSeparator}
-                        onChange={(e) =>
-                          updateBlueprint((p) => ({
-                            ...p,
-                            header: { ...p.header, contactSeparator: e.target.value as any },
-                          }))
-                        }
-                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm"
-                      >
-                        <option value="pipe">Pipe (|)</option>
-                        <option value="dot">Dot (•)</option>
-                        <option value="gap">Whitespace Gap</option>
-                      </select>
-                    </div>
+                    <NativeSelect
+                      label="Style"
+                      selectSize="sm"
+                      value={blueprint.header.style}
+                      onChange={(e) =>
+                        updateBlueprint((p) => ({
+                          ...p,
+                          header: { ...p.header, style: e.target.value as any },
+                        }))
+                      }
+                    >
+                      <option value="classic">Classic</option>
+                      <option value="modern-banner">Modern Banner</option>
+                      <option value="minimal">Minimal</option>
+                      <option value="split">Split (Left/Right)</option>
+                    </NativeSelect>
+                    <NativeSelect
+                      label="Alignment"
+                      selectSize="sm"
+                      value={blueprint.header.alignment}
+                      onChange={(e) =>
+                        updateBlueprint((p) => ({
+                          ...p,
+                          header: { ...p.header, alignment: e.target.value as any },
+                        }))
+                      }
+                    >
+                      <option value="left">Left</option>
+                      <option value="center">Center</option>
+                      <option value="right">Right</option>
+                    </NativeSelect>
+                    <NativeSelect
+                      label="Name Casing"
+                      selectSize="sm"
+                      value={blueprint.header.nameTransform}
+                      onChange={(e) =>
+                        updateBlueprint((p) => ({
+                          ...p,
+                          header: { ...p.header, nameTransform: e.target.value as any },
+                        }))
+                      }
+                    >
+                      <option value="uppercase">UPPERCASE</option>
+                      <option value="capitalize">Title Case</option>
+                      <option value="none">Normal</option>
+                    </NativeSelect>
+                    <NativeSelect
+                      label="Contact Separator"
+                      selectSize="sm"
+                      value={blueprint.header.contactSeparator}
+                      onChange={(e) =>
+                        updateBlueprint((p) => ({
+                          ...p,
+                          header: { ...p.header, contactSeparator: e.target.value as any },
+                        }))
+                      }
+                    >
+                      <option value="pipe">Pipe (|)</option>
+                      <option value="dot">Dot (•)</option>
+                      <option value="gap">Whitespace Gap</option>
+                    </NativeSelect>
                   </div>
                   <div className="flex flex-wrap items-center gap-4">
                     <label className="inline-flex items-center gap-2 text-xs text-slate-700">
@@ -850,31 +827,27 @@ export const AdminTemplateEditorPage: React.FC = () => {
                 </div>
 
                 {/* Typography */}
-                <div className="space-y-3 pb-4 border-b border-slate-100">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <div className="space-y-3 pb-4 border-b border-border-ui/60">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                     Typography (ATS-Safe)
                   </h3>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Font Family
-                    </label>
-                    <select
-                      value={blueprint.typography.fontFamily}
-                      onChange={(e) =>
-                        updateBlueprint((p) => ({
-                          ...p,
-                          typography: { ...p.typography, fontFamily: e.target.value },
-                        }))
-                      }
-                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm"
-                    >
-                      {ATS_SAFE_FONT_OPTIONS.map((f) => (
-                        <option key={f.value} value={f.value}>
-                          {f.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <NativeSelect
+                    label="Font Family"
+                    selectSize="sm"
+                    value={blueprint.typography.fontFamily}
+                    onChange={(e) =>
+                      updateBlueprint((p) => ({
+                        ...p,
+                        typography: { ...p.typography, fontFamily: e.target.value },
+                      }))
+                    }
+                  >
+                    {ATS_SAFE_FONT_OPTIONS.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </NativeSelect>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
                       <label className="block text-xs text-slate-600 mb-1">Name (pt)</label>
@@ -889,7 +862,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                             typography: { ...p.typography, nameSize: Number(e.target.value) },
                           }))
                         }
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-sm"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-[16px] sm:text-sm"
                       />
                     </div>
                     <div>
@@ -908,7 +881,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                             },
                           }))
                         }
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-sm"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-[16px] sm:text-sm"
                       />
                     </div>
                     <div>
@@ -925,7 +898,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                             typography: { ...p.typography, bodySize: Number(e.target.value) },
                           }))
                         }
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-sm"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-[16px] sm:text-sm"
                       />
                     </div>
                   </div>
@@ -936,7 +909,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     Colors
                   </h3>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {(
                       [
                         ['primary', 'Primary'],
@@ -972,89 +945,73 @@ export const AdminTemplateEditorPage: React.FC = () => {
 
                 {/* Sections */}
                 <div className="space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                     Sections
                   </h3>
                   <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Header Decoration
-                      </label>
-                      <select
-                        value={blueprint.sections.headerDecoration}
-                        onChange={(e) =>
-                          updateBlueprint((p) => ({
-                            ...p,
-                            sections: { ...p.sections, headerDecoration: e.target.value as any },
-                          }))
-                        }
-                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm"
-                      >
-                        <option value="border-bottom">Bottom Border</option>
-                        <option value="left-accent">Left Accent Bar</option>
-                        <option value="background-pill">Background Pill</option>
-                        <option value="none">None</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Skills Display
-                      </label>
-                      <select
-                        value={blueprint.sections.skillsDisplay}
-                        onChange={(e) =>
-                          updateBlueprint((p) => ({
-                            ...p,
-                            sections: { ...p.sections, skillsDisplay: e.target.value as any },
-                          }))
-                        }
-                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm"
-                      >
-                        <option value="categorized">Categorized List</option>
-                        <option value="grid">2-Column Grid</option>
-                        <option value="pills">Tag Pills</option>
-                        <option value="inline">Inline Comma List</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Bullet Style
-                      </label>
-                      <select
-                        value={blueprint.sections.bulletStyle}
-                        onChange={(e) =>
-                          updateBlueprint((p) => ({
-                            ...p,
-                            sections: { ...p.sections, bulletStyle: e.target.value as any },
-                          }))
-                        }
-                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm"
-                      >
-                        <option value="disc">Disc (•)</option>
-                        <option value="hyphen">Hyphen (-)</option>
-                        <option value="square">Square (▪)</option>
-                        <option value="none">None</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Section Heading Case
-                      </label>
-                      <select
-                        value={blueprint.sections.headerTransform}
-                        onChange={(e) =>
-                          updateBlueprint((p) => ({
-                            ...p,
-                            sections: { ...p.sections, headerTransform: e.target.value as any },
-                          }))
-                        }
-                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm"
-                      >
-                        <option value="uppercase">UPPERCASE</option>
-                        <option value="capitalize">Title Case</option>
-                        <option value="none">Normal</option>
-                      </select>
-                    </div>
+                    <NativeSelect
+                      label="Header Decoration"
+                      selectSize="sm"
+                      value={blueprint.sections.headerDecoration}
+                      onChange={(e) =>
+                        updateBlueprint((p) => ({
+                          ...p,
+                          sections: { ...p.sections, headerDecoration: e.target.value as any },
+                        }))
+                      }
+                    >
+                      <option value="border-bottom">Bottom Border</option>
+                      <option value="left-accent">Left Accent Bar</option>
+                      <option value="background-pill">Background Pill</option>
+                      <option value="none">None</option>
+                    </NativeSelect>
+                    <NativeSelect
+                      label="Skills Display"
+                      selectSize="sm"
+                      value={blueprint.sections.skillsDisplay}
+                      onChange={(e) =>
+                        updateBlueprint((p) => ({
+                          ...p,
+                          sections: { ...p.sections, skillsDisplay: e.target.value as any },
+                        }))
+                      }
+                    >
+                      <option value="categorized">Categorized List</option>
+                      <option value="grid">2-Column Grid</option>
+                      <option value="pills">Tag Pills</option>
+                      <option value="inline">Inline Comma List</option>
+                    </NativeSelect>
+                    <NativeSelect
+                      label="Bullet Style"
+                      selectSize="sm"
+                      value={blueprint.sections.bulletStyle}
+                      onChange={(e) =>
+                        updateBlueprint((p) => ({
+                          ...p,
+                          sections: { ...p.sections, bulletStyle: e.target.value as any },
+                        }))
+                      }
+                    >
+                      <option value="disc">Disc (•)</option>
+                      <option value="hyphen">Hyphen (-)</option>
+                      <option value="square">Square (▪)</option>
+                      <option value="none">None</option>
+                    </NativeSelect>
+                    <NativeSelect
+                      label="Section Heading Case"
+                      selectSize="sm"
+                      value={blueprint.sections.headerTransform}
+                      onChange={(e) =>
+                        updateBlueprint((p) => ({
+                          ...p,
+                          sections: { ...p.sections, headerTransform: e.target.value as any },
+                        }))
+                      }
+                    >
+                      <option value="uppercase">UPPERCASE</option>
+                      <option value="capitalize">Title Case</option>
+                      <option value="none">Normal</option>
+                    </NativeSelect>
                   </div>
                 </div>
               </>
@@ -1062,35 +1019,45 @@ export const AdminTemplateEditorPage: React.FC = () => {
 
             {activeTab === 'json' && (
               <div className="space-y-2">
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-ink-muted">
                   Edit the declarative TemplateBlueprint JSON directly. Changes update the live
                   preview immediately.
                 </p>
                 <textarea
                   rows={22}
+                  spellCheck={false}
                   value={jsonDraft}
                   onChange={(e) => handleJsonChange(e.target.value)}
-                  className="w-full font-mono text-xs p-3 border border-slate-200 rounded-lg bg-slate-900 text-emerald-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full font-mono text-[16px] sm:text-xs p-3 border border-border-ui rounded-control bg-ink text-emerald-300 focus:outline-none focus:ring-2 focus:ring-accent/25"
                 />
-                {jsonError && <p className="text-xs text-rose-600">{jsonError}</p>}
+                {jsonError && <p className="text-xs text-danger">{jsonError}</p>}
               </div>
             )}
           </div>
         </form>
 
         {/* Right Live Preview Panel */}
-        <div className="xl:col-span-7 bg-slate-200/70 rounded-xl border border-slate-200 p-4 sm:p-6 overflow-x-auto">
-          <div className="flex items-center justify-between mb-3">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+        <div className="xl:col-span-7 bg-canvas rounded-card border border-border-ui p-4 sm:p-6 overflow-x-auto">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-subtle">
               <Eye className="w-3.5 h-3.5" />
               Live Preview (Schema Engine)
             </span>
-            <span className="text-[11px] text-slate-500">
-              Matches Editor & Puppeteer PDF output
+            <span className="text-[11px] text-ink-muted">
+              Matches Editor &amp; Puppeteer PDF output
             </span>
           </div>
-          <div className="bg-white shadow-lg rounded overflow-hidden mx-auto">
-            <ResumePreview resume={liveResume} blueprintOverride={blueprint} />
+          <div className="bg-white shadow-lg rounded overflow-hidden mx-auto min-w-[680px]">
+            <ErrorBoundary
+              resetKey={jsonDraft}
+              fallback={
+                <div className="p-8 text-center text-sm text-danger">
+                  Preview failed to render for this Blueprint JSON. Fix the JSON structure to restore live preview.
+                </div>
+              }
+            >
+              <ResumePreview resume={liveResume} blueprintOverride={blueprint} />
+            </ErrorBoundary>
           </div>
         </div>
       </div>

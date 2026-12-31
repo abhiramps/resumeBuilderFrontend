@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
+  Eye,
   FileText,
   Globe,
   IndianRupee,
@@ -28,6 +29,8 @@ import type { BillingCycle } from '../../services/billing.service';
 import type { AppApiError } from '../../utils/apiError';
 import { presentError } from '../../utils/errorMessages';
 import { InlineAlert } from '../UI/InlineAlert';
+import { NativeSelect } from '../UI/NativeSelect';
+import { acquireBodyScrollLock } from '../../utils/modalA11y';
 import {
   buildQuotaHighlights,
   calculateYearlySavingsPercent,
@@ -41,7 +44,7 @@ import {
   SupportedCurrency,
 } from '../../utils/planFormatting';
 
-type EditorTab = 'basics' | 'pricing' | 'limits' | 'gateways';
+type EditorTab = 'basics' | 'pricing' | 'limits' | 'gateways' | 'preview';
 
 export interface GatewaySyncRequest {
   planId: string;
@@ -171,15 +174,19 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
     plan.providerIds?.razorpayYearly,
   ]);
 
-  // Close on Escape
+  // Close on Escape + lock body scroll cleanly
   useEffect(() => {
+    const release = acquireBodyScrollLock();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSaving) {
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      release();
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [isSaving, onClose]);
 
   const usdPricing = draft.regionalPricing?.USD ?? { monthly: draft.priceMonthly, yearly: draft.priceYearly };
@@ -340,7 +347,13 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
       ? formatMoney(previewPrice.monthlyEquivalent, previewPrice.currency)
       : formatMoney(previewPrice.amount, previewPrice.currency);
 
-  const tabs: Array<{ id: EditorTab; label: string; icon: React.ComponentType<{ className?: string }>; badge?: string }> = [
+  const tabs: Array<{
+    id: EditorTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: string;
+    mobileOnly?: boolean;
+  }> = [
     { id: 'basics', label: 'Basics', icon: FileText },
     { id: 'pricing', label: 'Pricing', icon: IndianRupee },
     {
@@ -355,11 +368,119 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
       icon: CreditCard,
       badge: isFreePlan ? undefined : `${linkedGatewayCount}/4`,
     },
+    { id: 'preview', label: 'Preview', icon: Eye, mobileOnly: true },
   ];
+
+  const livePreviewContent = (
+    <>
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          Live /pricing Preview
+        </p>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setPreviewCurrency(previewCurrency === 'USD' ? 'INR' : 'USD')}
+            className="px-2 py-1 rounded bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            {previewCurrency === 'INR' ? '₹ INR' : '$ USD'}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setPreviewCycle(previewCycle === 'monthly' ? 'yearly' : 'monthly')
+            }
+            className="px-2 py-1 rounded bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 capitalize"
+          >
+            {previewCycle}
+          </button>
+        </div>
+      </div>
+
+      {/* Simulated Plan Card */}
+      <div
+        className={`relative bg-surface rounded-card p-5 flex flex-col ${
+          isFeaturedDraft
+            ? 'border-2 border-accent shadow-[0_10px_28px_rgba(87,66,206,0.12)]'
+            : 'border border-border-ui'
+        }`}
+      >
+        {isFeaturedDraft && (
+          <span className="self-start mb-2 px-2.5 py-0.5 rounded-full bg-accent text-white text-[10px] font-semibold">
+            {draftBadgeText}
+          </span>
+        )}
+
+        <h4 className="text-lg font-bold text-ink">{draft.name || 'Untitled Plan'}</h4>
+        <p className="text-xs text-ink-muted mt-0.5 line-clamp-2">
+          {draft.description || 'Add a concise plan description...'}
+        </p>
+
+        <div className="mt-4 pb-4 border-b border-border-ui">
+          <div className="flex items-baseline gap-1">
+            <span className="text-3xl font-extrabold text-ink">{previewHeadline}</span>
+            <span className="text-xs text-ink-muted">
+              {isFreePlan ? 'forever' : '/ month'}
+            </span>
+          </div>
+          {!isFreePlan && previewCycle === 'yearly' && (
+            <p className="text-[11px] text-emerald-700 font-medium mt-1">
+              Billed {formatMoney(previewPrice.amount, previewPrice.currency)}/yr
+              {previewPrice.savingsPercent > 0
+                ? ` · Save ${previewPrice.savingsPercent}%`
+                : ''}
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 p-2.5 rounded-control bg-canvas border border-border-ui/80">
+          {previewQuotas.map((q) => {
+            const Icon = PREVIEW_QUOTA_ICONS[q.key];
+            return (
+              <div key={q.key} className="flex items-start gap-1.5">
+                <Icon className="w-3 h-3 mt-0.5 text-accent flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[10px] text-ink-muted leading-tight">{q.label}</p>
+                  <p className="text-[11px] font-bold text-ink truncate">{q.value}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <ul className="mt-4 space-y-1.5 text-xs text-ink">
+          {(draft.features || []).filter((f) => f.trim()).length === 0 ? (
+            <li className="text-ink-muted italic">No feature bullets yet.</li>
+          ) : (
+            (draft.features || [])
+              .filter((f) => f.trim())
+              .map((feat, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 text-accent flex-shrink-0 mt-0.5" />
+                  <span>{feat}</span>
+                </li>
+              ))
+          )}
+        </ul>
+
+        <div className="mt-5">
+          <div
+            className={`w-full py-2 rounded-control text-center text-xs font-semibold ${
+              isFeaturedDraft
+                ? 'bg-accent text-white'
+                : 'bg-canvas border border-border-ui text-ink'
+            }`}
+          >
+            {isFreePlan ? 'Get Started Free' : `Upgrade to ${draft.name || 'Plan'}`}
+          </div>
+        </div>
+      </div>
+    </>
+  );
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/55 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-slate-900/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="plan-editor-title"
@@ -371,13 +492,13 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
     >
       <form
         onSubmit={handleSubmit}
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden"
+        className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-5xl w-full max-h-[92dvh] flex flex-col overflow-hidden"
       >
         {/* Sticky Header */}
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 bg-white">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-white flex-shrink-0">
           <div className="min-w-0">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h3 id="plan-editor-title" className="text-lg font-bold text-slate-900 truncate">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 id="plan-editor-title" className="text-base sm:text-lg font-bold text-slate-900 truncate">
                 {isCreating ? 'Create Subscription Plan' : `Configure Plan: ${draft.name || plan.name}`}
               </h3>
               {draft.slug && (
@@ -396,7 +517,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Changes to pricing, quotas, and bullets preview live on the right before saving.
+              Changes to pricing, quotas, and bullets preview live before saving.
             </p>
           </div>
           <button
@@ -404,14 +525,14 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
             onClick={onClose}
             disabled={isSaving}
             aria-label="Close modal"
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="p-2 flex-shrink-0 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="px-6 pt-3 border-b border-slate-200 bg-slate-50/70 flex items-center gap-1 overflow-x-auto">
+        <div className="px-4 sm:px-6 pt-3 border-b border-slate-200 bg-slate-50/70 flex items-center gap-1 overflow-x-auto no-scrollbar flex-shrink-0">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -420,7 +541,9 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors whitespace-nowrap -mb-px ${
+                className={`${
+                  tab.mobileOnly ? 'inline-flex lg:hidden' : 'inline-flex'
+                } items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors whitespace-nowrap -mb-px ${
                   active
                     ? 'border-accent text-accent bg-white rounded-t-lg'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
@@ -430,7 +553,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                 {tab.label}
                 {tab.badge && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[11px] font-semibold ${
+                    className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold ${
                       active ? 'bg-accent-soft text-accent' : 'bg-slate-200/80 text-slate-600'
                     }`}
                   >
@@ -445,7 +568,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
         {/* Two-Column Body */}
         <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
           {/* Left Column: Active Tab Form */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-5 text-sm">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-sm">
             {submitError && (() => {
               const presented = presentError(submitError, {
                 fallbackMessage: 'Failed to save plan. Please check your entries and try again.',
@@ -489,7 +612,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                             : {}),
                         }));
                       }}
-                      className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                      className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg text-[16px] sm:text-sm focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                     />
                   </div>
 
@@ -511,7 +634,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                             slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''),
                           }));
                         }}
-                        className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg font-mono text-xs disabled:bg-slate-100 disabled:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                        className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg font-mono text-[16px] sm:text-xs disabled:bg-slate-100 disabled:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                       />
                       {!isCreating && (
                         <Lock
@@ -537,7 +660,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                     placeholder="e.g. Unlimited resumes, all Pro templates, and 50 monthly AI checks."
                     value={draft.description || ''}
                     onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg text-[16px] sm:text-sm focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                   />
                 </div>
 
@@ -554,34 +677,29 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                       onChange={(e) =>
                         setDraft({ ...draft, sortOrder: Math.max(0, Number(e.target.value) || 0) })
                       }
-                      className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                      className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg text-[16px] sm:text-sm focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                     />
                     <p className="text-[11px] text-slate-500 mt-1">
                       Lower numbers appear first on /pricing (e.g. Free = 1, Pro = 2).
                     </p>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Primary Base Currency
-                    </label>
-                    <select
-                      value={draft.currency}
-                      onChange={(e) => {
-                        const nextCur = e.target.value.toUpperCase();
-                        const reg = draft.regionalPricing?.[nextCur];
-                        setDraft({
-                          ...draft,
-                          currency: nextCur,
-                          ...(reg ? { priceMonthly: reg.monthly, priceYearly: reg.yearly } : {}),
-                        });
-                      }}
-                      className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
-                    >
-                      <option value="USD">USD ($) — Global default</option>
-                      <option value="INR">INR (₹) — India default</option>
-                    </select>
-                  </div>
+                  <NativeSelect
+                    label="Primary Base Currency"
+                    value={draft.currency}
+                    onChange={(e) => {
+                      const nextCur = e.target.value.toUpperCase();
+                      const reg = draft.regionalPricing?.[nextCur];
+                      setDraft({
+                        ...draft,
+                        currency: nextCur,
+                        ...(reg ? { priceMonthly: reg.monthly, priceYearly: reg.yearly } : {}),
+                      });
+                    }}
+                  >
+                    <option value="USD">USD ($) — Global default</option>
+                    <option value="INR">INR (₹) — India default</option>
+                  </NativeSelect>
                 </div>
 
                 {/* Visibility Toggle Card */}
@@ -655,7 +773,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                             : 'Most Popular'
                         }
                         onChange={(e) => updateLimit('badgeText', e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-xs font-medium focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                       />
                       <div className="flex flex-wrap gap-1.5">
                         {['Most Popular', 'Best Value', 'Recommended'].map((preset) => (
@@ -701,24 +819,24 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* USD / Stripe Card */}
                   <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0">
                           <Globe className="w-4 h-4" />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <h4 className="text-sm font-bold text-slate-900">Global · USD</h4>
                           <p className="text-[11px] text-slate-500">Charged via Stripe</p>
                         </div>
                       </div>
                       {usdSavings > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-semibold">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-semibold flex-shrink-0">
                           Yearly saves {usdSavings}%
                         </span>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Monthly (USD)
@@ -735,7 +853,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                             onChange={(e) =>
                               updateRegionalPrice('USD', 'monthly', Number(e.target.value))
                             }
-                            className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                            className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                           />
                         </div>
                       </div>
@@ -756,7 +874,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                             onChange={(e) =>
                               updateRegionalPrice('USD', 'yearly', Number(e.target.value))
                             }
-                            className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                            className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                           />
                         </div>
                       </div>
@@ -774,24 +892,24 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
 
                   {/* INR / Razorpay Card */}
                   <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center flex-shrink-0">
                           <IndianRupee className="w-4 h-4" />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <h4 className="text-sm font-bold text-slate-900">India · INR</h4>
                           <p className="text-[11px] text-slate-500">Charged via Razorpay</p>
                         </div>
                       </div>
                       {inrSavings > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-semibold">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-semibold flex-shrink-0">
                           Yearly saves {inrSavings}%
                         </span>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Monthly (INR)
@@ -808,7 +926,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                             onChange={(e) =>
                               updateRegionalPrice('INR', 'monthly', Number(e.target.value))
                             }
-                            className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                            className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                           />
                         </div>
                       </div>
@@ -829,7 +947,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                             onChange={(e) =>
                               updateRegionalPrice('INR', 'yearly', Number(e.target.value))
                             }
-                            className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                            className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                           />
                         </div>
                       </div>
@@ -937,7 +1055,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                                   Math.max(0, parseInt(e.target.value, 10) || 0)
                                 )
                               }
-                              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                             />
                           )}
                         </div>
@@ -1006,14 +1124,14 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                           value={bullet}
                           onChange={(e) => updateBullet(idx, e.target.value)}
                           placeholder="Feature highlight..."
-                          className="flex-1 px-3 py-1.5 border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                          className="flex-1 min-w-0 px-3 py-1.5 border border-slate-200 rounded-lg text-[16px] sm:text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                         />
                         <button
                           type="button"
                           onClick={() => moveBullet(idx, -1)}
                           disabled={idx === 0}
                           title="Move up"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30"
+                          className="p-1.5 flex-shrink-0 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
@@ -1022,7 +1140,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                           onClick={() => moveBullet(idx, 1)}
                           disabled={idx === (draft.features || []).length - 1}
                           title="Move down"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30"
+                          className="p-1.5 flex-shrink-0 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
                         </button>
@@ -1030,7 +1148,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                           type="button"
                           onClick={() => removeBullet(idx)}
                           title="Remove bullet"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                          className="p-1.5 flex-shrink-0 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1051,13 +1169,13 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                         }
                       }}
                       placeholder="Add a feature bullet and press Enter..."
-                      className="flex-1 px-3 py-2 border border-dashed border-slate-300 rounded-lg text-xs focus:outline-none focus:border-accent focus:border-solid"
+                      className="flex-1 min-w-0 px-3 py-2 border border-dashed border-slate-300 rounded-lg text-[16px] sm:text-xs focus:outline-none focus:border-accent focus:border-solid"
                     />
                     <button
                       type="button"
                       onClick={addBullet}
                       disabled={!newBullet.trim()}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-40"
+                      className="inline-flex items-center gap-1 flex-shrink-0 px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-40"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       Add
@@ -1210,14 +1328,14 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                                           },
                                         }))
                                       }
-                                      className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                                      className="flex-1 min-w-0 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-[16px] sm:text-xs font-mono focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                                     />
                                     {isLinked && (
                                       <button
                                         type="button"
                                         onClick={() => handleCopyId(row.field, currentVal)}
                                         title="Copy ID"
-                                        className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-800"
+                                        className="p-1.5 flex-shrink-0 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-800"
                                       >
                                         {copiedKey === row.field ? (
                                           <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -1229,7 +1347,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                                   </div>
 
                                   {!isCreating && draft.id && (
-                                    <div className="flex items-center gap-2 pt-0.5">
+                                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
                                       <button
                                         type="button"
                                         disabled={Boolean(syncingField) || !isLinked}
@@ -1287,117 +1405,20 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                 )}
               </div>
             )}
+            {/* ==================== TAB 5: MOBILE/TABLET PREVIEW ==================== */}
+            {activeTab === 'preview' && (
+              <div className="lg:hidden max-w-sm mx-auto">{livePreviewContent}</div>
+            )}
           </div>
 
           {/* Right Column: Live Customer Pricing Card Preview */}
           <aside className="hidden lg:flex lg:w-[340px] flex-shrink-0 border-l border-slate-200 bg-canvas p-5 flex-col overflow-y-auto">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Live /pricing Preview
-              </p>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setPreviewCurrency(previewCurrency === 'USD' ? 'INR' : 'USD')}
-                  className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  {previewCurrency === 'INR' ? '₹ INR' : '$ USD'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPreviewCycle(previewCycle === 'monthly' ? 'yearly' : 'monthly')
-                  }
-                  className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 capitalize"
-                >
-                  {previewCycle}
-                </button>
-              </div>
-            </div>
-
-            {/* Simulated Plan Card */}
-            <div
-              className={`relative bg-surface rounded-card p-5 flex flex-col ${
-                isFeaturedDraft
-                  ? 'border-2 border-accent shadow-[0_10px_28px_rgba(87,66,206,0.12)]'
-                  : 'border border-border-ui'
-              }`}
-            >
-              {isFeaturedDraft && (
-                <span className="self-start mb-2 px-2.5 py-0.5 rounded-full bg-accent text-white text-[10px] font-semibold">
-                  {draftBadgeText}
-                </span>
-              )}
-
-              <h4 className="text-lg font-bold text-ink">{draft.name || 'Untitled Plan'}</h4>
-              <p className="text-xs text-ink-muted mt-0.5 line-clamp-2">
-                {draft.description || 'Add a concise plan description...'}
-              </p>
-
-              <div className="mt-4 pb-4 border-b border-border-ui">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-3xl font-extrabold text-ink">{previewHeadline}</span>
-                  <span className="text-xs text-ink-muted">
-                    {isFreePlan ? 'forever' : '/ month'}
-                  </span>
-                </div>
-                {!isFreePlan && previewCycle === 'yearly' && (
-                  <p className="text-[11px] text-emerald-700 font-medium mt-1">
-                    Billed {formatMoney(previewPrice.amount, previewPrice.currency)}/yr
-                    {previewPrice.savingsPercent > 0
-                      ? ` · Save ${previewPrice.savingsPercent}%`
-                      : ''}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-2 p-2.5 rounded-control bg-canvas border border-border-ui/80">
-                {previewQuotas.map((q) => {
-                  const Icon = PREVIEW_QUOTA_ICONS[q.key];
-                  return (
-                    <div key={q.key} className="flex items-start gap-1.5">
-                      <Icon className="w-3 h-3 mt-0.5 text-accent flex-shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-[10px] text-ink-muted leading-tight">{q.label}</p>
-                        <p className="text-[11px] font-bold text-ink truncate">{q.value}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <ul className="mt-4 space-y-1.5 text-xs text-ink">
-                {(draft.features || []).filter((f) => f.trim()).length === 0 ? (
-                  <li className="text-ink-muted italic">No feature bullets yet.</li>
-                ) : (
-                  (draft.features || [])
-                    .filter((f) => f.trim())
-                    .map((feat, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <Check className="w-3.5 h-3.5 text-accent flex-shrink-0 mt-0.5" />
-                        <span>{feat}</span>
-                      </li>
-                    ))
-                )}
-              </ul>
-
-              <div className="mt-5">
-                <div
-                  className={`w-full py-2 rounded-control text-center text-xs font-semibold ${
-                    isFeaturedDraft
-                      ? 'bg-accent text-white'
-                      : 'bg-canvas border border-border-ui text-ink'
-                  }`}
-                >
-                  {isFreePlan ? 'Get Started Free' : `Upgrade to ${draft.name || 'Plan'}`}
-                </div>
-              </div>
-            </div>
+            {livePreviewContent}
           </aside>
         </div>
 
         {/* Sticky Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 flex-shrink-0">
           <p className="text-xs text-slate-500 hidden sm:block">
             Saving immediately updates <code className="font-mono">/config/public</code> and{' '}
             <code className="font-mono">/pricing</code>.
