@@ -46,7 +46,7 @@ const ROUTES = [
           url: `${SITE_URL}/`,
           image: OG_HOME,
           description:
-            "Free online ATS-friendly resume builder with real-time preview, developer-focused templates, version control, and unlimited watermark-free PDF export.",
+            "AI-first ATS-friendly resume builder with real-time A4 preview, ATS-optimized templates, version control, and watermark-free PDF export.",
           offers: {
             "@type": "Offer",
             price: "0",
@@ -57,7 +57,7 @@ const ROUTES = [
             "On-demand AI layout & section enhancement",
             "Direct inline canvas editing with live A4 pagination",
             "Transparent 5-point ATS diagnostics with Fix jumps",
-            "Unlimited watermark-free A4 PDF export",
+            "Watermark-free A4 PDF export",
             "Resume version history snapshots and rollback",
             "Shareable recruiter links with view analytics",
           ],
@@ -67,10 +67,10 @@ const ROUTES = [
           mainEntity: [
             {
               "@type": "Question",
-              name: "Is ResumeBuildr really 100% free?",
+              name: "Can I start using ResumeBuildr for free?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "Yes. You can create resumes, switch between templates, save version history, and export unlimited watermark-free PDFs completely free with no credit card required.",
+                text: "Yes. Start free with no credit card required to create resumes, use ATS-optimized templates, run instant ATS checks, and export watermark-free PDFs, with Plus and Pro upgrades available for higher AI and resume limits.",
               },
             },
             {
@@ -86,7 +86,7 @@ const ROUTES = [
               name: "Can I export my resume as a PDF without watermarks?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "Yes. ResumeBuildr generates clean, high-resolution, text-selectable PDF files ready for job applications, with zero watermarks or paywalls.",
+                text: "Yes. ResumeBuildr generates clean, high-resolution, text-selectable A4 PDF files ready for job applications with zero watermarks.",
               },
             },
             {
@@ -108,24 +108,25 @@ const ROUTES = [
             <a href="/">ResumeBuildr</a>
             <a href="#features">Features</a>
             <a href="#how-it-works">How It Works</a>
+            <a href="/pricing">Pricing</a>
             <a href="#faq">FAQ</a>
             <a href="/login">Sign In</a>
             <a href="/signup">Get Started Free</a>
           </nav>
         </header>
         <section>
-          <h1>Build Resumes That Get You Hired For Free</h1>
-          <p>Create professional, ATS-optimized resumes with ResumeBuildr. Completely free, forever. Real-time preview, multiple developer-focused templates, version control, and unlimited watermark-free PDF exports.</p>
+          <h1>Build ATS-Proof Resumes in Minutes</h1>
+          <p>Create professional, ATS-optimized resumes with ResumeBuildr. Start free with real-time A4 preview, ATS-friendly templates, version control, AI parsing and ATS checks, and watermark-free PDF exports.</p>
           <a href="/signup">Start Building</a>
         </section>
         <section id="features">
           <h2>Everything You Need</h2>
           <ul>
-            <li><strong>ATS-Optimized:</strong> Built specifically to pass Applicant Tracking Systems with 100% parseability.</li>
+            <li><strong>ATS-Optimized:</strong> Built specifically to pass Applicant Tracking Systems with clean parseable structure.</li>
             <li><strong>Real-Time Preview:</strong> See your changes instantly with live preview as you edit.</li>
-            <li><strong>Multiple Templates:</strong> Choose from professional templates designed for software engineers.</li>
+            <li><strong>Multiple Templates:</strong> Choose from professional templates designed for modern roles.</li>
             <li><strong>Highly Customizable:</strong> Control fonts, colors, margins, and spacing.</li>
-            <li><strong>PDF Export:</strong> Generate high-quality, print-ready PDFs with one click.</li>
+            <li><strong>PDF Export:</strong> Generate high-quality, print-ready watermark-free PDFs with one click.</li>
             <li><strong>Version Control:</strong> Track changes and revert to previous versions anytime.</li>
             <li><strong>Easy Sharing:</strong> Share your resume with recruiters via secure links.</li>
             <li><strong>Import/Export:</strong> Import existing resumes or export your data in JSON format.</li>
@@ -136,21 +137,22 @@ const ROUTES = [
           <ol>
             <li><strong>Pick an ATS-Friendly Template:</strong> Choose from clean, single-column and modern layouts engineered for software engineers, designers, QA engineers, and academics.</li>
             <li><strong>Edit with Real-Time Preview:</strong> Add your experience, projects, skills, and education while watching your formatted resume update live.</li>
-            <li><strong>Export Crisp PDFs or Share:</strong> Download unlimited, watermark-free, print-ready PDFs or generate a secure shareable link.</li>
+            <li><strong>Export Crisp PDFs or Share:</strong> Download watermark-free, print-ready A4 PDFs or generate a secure shareable link.</li>
           </ol>
         </section>
         <section id="faq">
           <h2>Frequently Asked Questions</h2>
-          <h3>Is ResumeBuildr really 100% free?</h3>
-          <p>Yes. You can create resumes, switch between templates, save version history, and export unlimited watermark-free PDFs completely free with no credit card required.</p>
+          <h3>Can I start using ResumeBuildr for free?</h3>
+          <p>Yes. Start free with no credit card required to create resumes, switch templates, run ATS checks, and export watermark-free PDFs, with Plus and Pro upgrades available whenever you need higher limits.</p>
           <h3>Are ResumeBuildr templates ATS-friendly?</h3>
           <p>Yes. Every template is structured with clean semantic hierarchy, standard fonts, and selectable text so Applicant Tracking Systems parse your experience accurately.</p>
           <h3>Can I export my resume as a PDF without watermarks?</h3>
-          <p>Yes. ResumeBuildr generates clean, high-resolution, text-selectable PDF files ready for job applications, with zero watermarks or paywalls.</p>
+          <p>Yes. ResumeBuildr generates clean, high-resolution, text-selectable A4 PDF files ready for job applications with zero watermarks.</p>
           <h3>Can I tailor multiple versions of my resume for different roles?</h3>
           <p>Yes. You can create multiple resumes, track changes with built-in version control, and import or export your resume data in JSON format at any time.</p>
         </section>
         <footer>
+          <a href="/pricing">Pricing</a>
           <a href="/privacy-policy">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>
         </footer>
@@ -198,7 +200,7 @@ const ROUTES = [
     bodyHtml: `
       <main>
         <h1>Create your account</h1>
-        <p>Sign up for a free ResumeBuildr account to build ATS-friendly resumes and export unlimited PDFs.</p>
+        <p>Sign up for a free ResumeBuildr account to build ATS-friendly resumes and export watermark-free A4 PDFs.</p>
         <a href="/login">Sign in to existing account</a>
       </main>
     `,

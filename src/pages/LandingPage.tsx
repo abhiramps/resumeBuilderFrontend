@@ -288,10 +288,10 @@ export const LandingPage: React.FC = () => {
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    name: "ResumeBuildr - AI-First Free ATS Resume Builder",
+    name: "ResumeBuildr - AI-First ATS Resume Builder",
     url: `${SITE_URL}/`,
     description:
-      "Build an AI-structured, ATS-proof resume in minutes for free. Import PDF/DOCX with AI enhancement, edit directly on an A4 canvas, verify transparent ATS checks, and export watermark-free PDFs.",
+      "Build an AI-structured, ATS-proof resume in minutes. Import PDF/DOCX with AI enhancement, edit directly on an A4 canvas, verify transparent ATS checks, and export watermark-free PDFs.",
   };
 
   return (

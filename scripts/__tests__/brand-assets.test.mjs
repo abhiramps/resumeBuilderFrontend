@@ -52,6 +52,7 @@ const EXPECTED_RASTER_ICONS = [
   ['apple-touch-icon.png', 180, 180],
   ['icon-192.png', 192, 192],
   ['icon-512.png', 512, 512],
+  ['icon-512-maskable.png', 512, 512],
 ];
 
 for (const [filename, expectedW, expectedH] of EXPECTED_RASTER_ICONS) {
@@ -105,9 +106,32 @@ test('public/manifest.webmanifest uses #5742CE and references existing icons', (
   assert.ok(Array.isArray(manifest.icons), 'manifest.icons must be an array');
 
   const srcs = manifest.icons.map((icon) => icon.src);
-  for (const requiredSrc of ['/logo.svg', '/icon-192.png', '/icon-512.png']) {
+  for (const requiredSrc of ['/logo.svg', '/icon-192.png', '/icon-512.png', '/icon-512-maskable.png']) {
     assert.ok(srcs.includes(requiredSrc), `manifest.icons must include ${requiredSrc}`);
   }
+
+  const icon512 = manifest.icons.find((i) => i.src === '/icon-512.png');
+  const icon512Maskable = manifest.icons.find((i) => i.src === '/icon-512-maskable.png');
+  assert.equal(icon512?.purpose, 'any', 'transparent /icon-512.png must use purpose "any" only');
+  assert.equal(
+    icon512Maskable?.purpose,
+    'maskable',
+    'opaque /icon-512-maskable.png must use purpose "maskable"',
+  );
+
+  // Verify maskable icon is opaque RGB (PNG colorType 2, no alpha channel)
+  const maskableBuf = fs.readFileSync(path.join(PUBLIC_DIR, 'icon-512-maskable.png'));
+  assert.equal(
+    maskableBuf.readUInt8(25),
+    2,
+    'icon-512-maskable.png must be opaque RGB (colorType 2) so launchers never show corner slivers',
+  );
+
+  assert.doesNotMatch(
+    manifest.description || '',
+    /unlimited\s+watermark-free\s+pdf/i,
+    'manifest description must align with freemium Free/Plus/Pro tiers',
+  );
 
   for (const icon of manifest.icons) {
     const rel = icon.src.replace(/^\//, '');

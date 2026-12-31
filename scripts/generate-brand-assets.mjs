@@ -163,6 +163,7 @@ function main() {
       { filename: 'apple-touch-icon.png', size: 180, opaqueBg: '#5742CE' },
       { filename: 'icon-192.png', size: 192, opaqueBg: null },
       { filename: 'icon-512.png', size: 512, opaqueBg: null },
+      { filename: 'icon-512-maskable.png', size: 512, opaqueBg: '#5742CE' },
     ];
 
     for (const target of targets) {

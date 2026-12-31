@@ -133,8 +133,24 @@ for (const spec of EXPECTED_ROUTES) {
     assert.ok(ldMatch, `${spec.file} missing JSON-LD script`);
     const parsedLd = JSON.parse(ldMatch[1]);
     assert.equal(parsedLd['@context'], 'https://schema.org', `${spec.file} JSON-LD @context`);
+
+    assert.doesNotMatch(
+      html,
+      /100%\s*free|completely free,\s*forever|zero watermarks or paywalls|unlimited watermark-free|export unlimited pdfs/i,
+      `${spec.file} must not contain contradictory "100% free" / "unlimited PDF" claims`,
+    );
   });
 }
+
+test('wrangler.jsonc configures drop-trailing-slash so /pricing serves 200 without redirect', () => {
+  const raw = fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8');
+  const config = JSON.parse(raw);
+  assert.equal(
+    config?.assets?.html_handling,
+    'drop-trailing-slash',
+    'wrangler.jsonc assets.html_handling must be "drop-trailing-slash"',
+  );
+});
 
 test('public/sitemap.xml includes /pricing and all public routes', () => {
   const xml = fs.readFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), 'utf8');
@@ -154,6 +170,7 @@ test('public/_headers defines cache rules for new OG cards and brand icons', () 
     '/og-auth.png',
     '/favicon.ico',
     '/apple-touch-icon.png',
+    '/icon-512-maskable.png',
   ]) {
     assert.ok(headers.includes(asset), `_headers must include cache rule for ${asset}`);
   }

@@ -74,10 +74,10 @@ export const SEO = ({
     ? useCompanyTitle
       ? `${title} | ${SITE_NAME}`
       : title
-    : `${SITE_NAME} - Free ATS Resume Builder & Online CV Maker`;
+    : `${SITE_NAME} - AI-First ATS Resume Builder`;
 
   const defaultDescription =
-    "Create professional, ATS-friendly resumes for free with ResumeBuildr. Real-time preview, developer-focused templates, version history, and unlimited PDF export.";
+    "Build an AI-structured, ATS-proof resume in minutes with ResumeBuildr. Real-time A4 preview, ATS-optimized templates, version history, and watermark-free PDF export.";
   const finalDescription = description || defaultDescription;
 
   const defaultKeywords = [
