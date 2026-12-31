@@ -12,25 +12,64 @@ import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 import { InlineAlert } from '../components/UI/InlineAlert';
 import { OG_IMAGES, SEO } from '../components/common/SEO';
+import { useToast } from '../contexts/ToastContext';
+
+const RESEND_COOLDOWN_SECONDS = 60;
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { login, loginWithOAuth, isLoading, error, clearError } = useAuth();
+  const {
+    login,
+    loginWithOAuth,
+    resendVerificationEmail,
+    isLoading,
+    error,
+    errorCode,
+    clearError,
+  } = useAuth();
   const urlErrorParam = searchParams.get('error');
   const urlReasonParam = searchParams.get('reason');
+  const urlVerifiedParam = searchParams.get('verified');
   const rawRedirect = searchParams.get('redirect');
   const safeRedirect =
     rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
       ? rawRedirect
       : '/dashboard';
 
+  const [resendingEmail, setResendingEmail] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [verificationResentTo, setVerificationResentTo] = useState<string | null>(null);
+
   useEffect(() => {
     clearError();
     return () => clearError();
   }, [clearError]);
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
+
   const urlBanner = (() => {
+    if (urlVerifiedParam === '1') {
+      return {
+        variant: 'success' as const,
+        title: 'Email verified',
+        message: 'Your email address has been confirmed. Sign in to continue.',
+      };
+    }
+    if (urlReasonParam === 'email_not_confirmed') {
+      return {
+        variant: 'warning' as const,
+        title: 'Email not verified',
+        message: 'Please verify your email address before signing in.',
+      };
+    }
     if (urlReasonParam === 'session_expired') {
       return {
         variant: 'warning' as const,
@@ -73,7 +112,24 @@ export const LoginPage: React.FC = () => {
     const next = new URLSearchParams(searchParams);
     next.delete('error');
     next.delete('reason');
+    next.delete('verified');
     setSearchParams(next, { replace: true });
+  };
+
+  const handleResendVerification = async () => {
+    const email = formData.email.trim();
+    if (!email || resendingEmail || resendCooldown > 0) return;
+    setResendingEmail(true);
+    try {
+      await resendVerificationEmail(email);
+      setVerificationResentTo(email);
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
+      toast.success(`Verification email sent to ${email}.`);
+    } catch (err) {
+      toast.fromError(err, { fallbackMessage: 'Could not resend verification email.' });
+    } finally {
+      setResendingEmail(false);
+    }
   };
 
   const handleOAuthClick = async (provider: 'google' | 'github') => {
@@ -102,6 +158,10 @@ export const LoginPage: React.FC = () => {
           delete next[field];
           return next;
         });
+      }
+      if (field === 'email') {
+        setResendCooldown(0);
+        setVerificationResentTo(null);
       }
       clearError();
     };
@@ -151,7 +211,34 @@ export const LoginPage: React.FC = () => {
       </div>
 
       <form className="mt-7 space-y-5" onSubmit={handleSubmit} noValidate>
-        {error ? (
+        {error && errorCode === 'EMAIL_NOT_CONFIRMED' ? (
+          <InlineAlert
+            variant="warning"
+            title="Email not verified"
+            message={
+              verificationResentTo
+                ? `We sent a new verification link to ${verificationResentTo}. Check your inbox to activate your account.`
+                : error
+            }
+            action={
+              formData.email.trim()
+                ? {
+                    label: resendingEmail
+                      ? 'Sending…'
+                      : resendCooldown > 0
+                        ? `Resend in ${resendCooldown}s`
+                        : 'Resend verification email',
+                    onClick: () => void handleResendVerification(),
+                    icon: 'retry',
+                  }
+                : undefined
+            }
+            onDismiss={() => {
+              setVerificationResentTo(null);
+              clearError();
+            }}
+          />
+        ) : error ? (
           <InlineAlert variant="error" message={error} onDismiss={clearError} />
         ) : urlBanner ? (
           <InlineAlert

@@ -217,8 +217,12 @@ export const authService = {
                 const apiErr = normalizeError(err);
                 console.error("Frontend: Failed to sync user with backend:", apiErr);
 
-                // Never let a suspended account enter the app with a raw Supabase fallback
-                if (apiErr.code === 'ACCOUNT_SUSPENDED' || apiErr.status === 403) {
+                // Never let a suspended or unconfirmed account enter the app with a raw Supabase fallback
+                if (
+                    apiErr.code === 'ACCOUNT_SUSPENDED' ||
+                    apiErr.code === 'EMAIL_NOT_CONFIRMED' ||
+                    apiErr.status === 403
+                ) {
                     clearAuthToken();
                     try {
                         await supabase.auth.signOut();

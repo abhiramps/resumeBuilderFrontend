@@ -293,6 +293,21 @@ export function presentError(err: unknown, options: PresentErrorOptions = {}): P
         severity: 'warning',
       });
 
+    case 'OTP_EXPIRED':
+      return base({
+        title: 'Verification link expired',
+        message:
+          'This verification link has expired or was already used. Request a new verification email below.',
+        severity: 'warning',
+      });
+
+    case 'INVALID_VERIFICATION_TOKEN':
+      return base({
+        title: 'Invalid verification link',
+        message: 'This verification link is invalid. Request a new verification email below.',
+        severity: 'error',
+      });
+
     case 'SIGNUPS_DISABLED':
       return base({
         title: 'Registrations paused',
