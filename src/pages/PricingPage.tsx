@@ -31,7 +31,7 @@ import { queryClient } from '../lib/queryClient';
 import { AppShell } from '../components/Layout/AppShell';
 import { BrandMark } from '../components/UI/BrandMark';
 import { Button } from '../components/UI/Button';
-import { SEO } from '../components/common/SEO';
+import { OG_IMAGES, SEO } from '../components/common/SEO';
 import type { PublicSubscriptionPlan } from '../types/template.types';
 import {
   buildComparisonSections,
@@ -325,7 +325,10 @@ export const PricingPage: React.FC = () => {
     <div className="max-w-6xl mx-auto py-4 sm:py-8">
       <SEO
         title="Pricing & Plans"
-        description="Transparent pricing for ATS-friendly resumes, AI ATS critique, AI resume imports, and Pro templates."
+        description="Compare Free, Plus, and Pro plans on ResumeBuildr. Unlock unlimited resumes, Pro ATS templates, AI resume imports, and deep AI ATS checks."
+        path="/pricing"
+        image={OG_IMAGES.pricing}
+        imageAlt="ResumeBuildr Pricing & Plans"
       />
 
       {/* Header */}

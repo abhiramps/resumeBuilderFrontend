@@ -11,7 +11,7 @@ import { AuthSplitLayout } from "../components/Layout/AuthSplitLayout";
 import { Button } from "../components/UI/Button";
 import { Input } from "../components/UI/Input";
 import { InlineAlert } from "../components/UI/InlineAlert";
-import { SEO } from "../components/common/SEO";
+import { OG_IMAGES, SEO } from "../components/common/SEO";
 import { usePublicConfig } from "../hooks/useTemplates";
 import { useToast } from "../contexts/ToastContext";
 
@@ -145,6 +145,9 @@ export const SignupPage: React.FC = () => {
       <SEO
         title="Create an account"
         description="Create your free ResumeBuildr account to build ATS-friendly resumes."
+        path="/signup"
+        image={OG_IMAGES.auth}
+        imageAlt="Create your ResumeBuildr account"
       />
 
       <div>
