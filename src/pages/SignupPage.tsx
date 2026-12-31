@@ -156,8 +156,8 @@ export const SignupPage: React.FC = () => {
   return (
     <AuthSplitLayout>
       <SEO
-        title="Create an account"
-        description="Create your free ResumeBuildr account to build ATS-friendly resumes."
+        title="Sign Up for Free"
+        description="Create your free ResumeBuildr account to build ATS-friendly resumes with real-time preview and watermark-free PDF export. No credit card required."
         path="/signup"
         image={OG_IMAGES.auth}
         imageAlt="Create your ResumeBuildr account"
