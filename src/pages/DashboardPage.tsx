@@ -905,7 +905,7 @@ export const DashboardPage: React.FC = () => {
                                 setActiveMenu(activeMenu === resume.id ? null : resume.id);
                               }}
                               aria-label={`More actions for ${resume.title}`}
-                              className="w-9 h-9 rounded-control flex items-center justify-center text-ink-subtle hover:bg-canvas transition-colors"
+                              className="w-10 h-10 rounded-control flex items-center justify-center text-ink-subtle hover:bg-canvas transition-colors"
                             >
                               <MoreHorizontal className="w-4 h-4" />
                             </button>
@@ -982,7 +982,7 @@ export const DashboardPage: React.FC = () => {
             Are you sure you want to permanently delete{' '}
             <span className="font-semibold text-ink">{resumeToDelete?.title}</span>? This cannot be undone.
           </p>
-          <div className="flex justify-end gap-2.5 pt-2">
+          <div className="flex flex-wrap justify-end gap-2.5 pt-2">
             <Button
               variant="secondary"
               onClick={() => {
@@ -1017,7 +1017,7 @@ export const DashboardPage: React.FC = () => {
                 Please verify <strong className="text-ink">{user.email}</strong> before exporting resumes.
               </p>
             </div>
-            <div className="flex justify-end gap-2.5 pt-1">
+            <div className="flex flex-wrap justify-end gap-2.5 pt-1">
               <Button variant="secondary" onClick={() => setShowVerificationModal(false)}>
                 Close
               </Button>
@@ -1086,52 +1086,70 @@ const ResumeActionMenu: React.FC<ResumeActionMenuProps> = ({
   onVersions,
   onDuplicate,
   onDelete,
-}) => (
-  <div
-    role="menu"
-    className="absolute right-0 top-full mt-1.5 w-48 bg-surface border border-border-ui rounded-card shadow-lg py-1.5 z-40"
-    onClick={(e) => e.stopPropagation()}
-  >
-    <button
-      type="button"
-      onClick={onDuplicate}
-      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+}) => {
+  const menuRef = React.useRef<HTMLDivElement>(null);
+  const [openUpward, setOpenUpward] = React.useState(false);
+
+  React.useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const bottomSafeClearance = window.innerWidth < 768 ? 96 : 16;
+    if (rect.bottom > window.innerHeight - bottomSafeClearance) {
+      setOpenUpward(true);
+    }
+  }, []);
+
+  return (
+    <div
+      ref={menuRef}
+      role="menu"
+      className={`absolute right-0 ${
+        openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+      } w-48 bg-surface border border-border-ui rounded-card shadow-lg py-1.5 z-40`}
+      onClick={(e) => e.stopPropagation()}
     >
-      <Copy className="w-4 h-4 text-ink-muted" />
-      <span>Duplicate</span>
-    </button>
-    <button
-      type="button"
-      onClick={onShare}
-      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
-    >
-      <Share2 className="w-4 h-4 text-ink-muted" />
-      <span>Share link</span>
-    </button>
-    <button
-      type="button"
-      onClick={onVersions}
-      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
-    >
-      <History className="w-4 h-4 text-ink-muted" />
-      <span>Version history</span>
-    </button>
-    <button
-      type="button"
-      onClick={onExport}
-      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
-    >
-      <Download className="w-4 h-4 text-ink-muted" />
-      <span>Export JSON</span>
-    </button>
-    <div className="my-1 border-t border-border-ui" />
-    <button
-      type="button"
-      onClick={onDelete}
-      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger-soft flex items-center gap-2.5"
-    >
-      <Trash2 className="w-4 h-4" />
-      <span>Delete</span>
-    </button>
-  </div>
-);
+      <button
+        type="button"
+        onClick={onDuplicate}
+        className="w-full px-3.5 py-2.5 min-h-[40px] text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+      >
+        <Copy className="w-4 h-4 text-ink-muted" />
+        <span>Duplicate</span>
+      </button>
+      <button
+        type="button"
+        onClick={onShare}
+        className="w-full px-3.5 py-2.5 min-h-[40px] text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+      >
+        <Share2 className="w-4 h-4 text-ink-muted" />
+        <span>Share link</span>
+      </button>
+      <button
+        type="button"
+        onClick={onVersions}
+        className="w-full px-3.5 py-2.5 min-h-[40px] text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+      >
+        <History className="w-4 h-4 text-ink-muted" />
+        <span>Version history</span>
+      </button>
+      <button
+        type="button"
+        onClick={onExport}
+        className="w-full px-3.5 py-2.5 min-h-[40px] text-left text-[13px] font-medium text-ink hover:bg-canvas flex items-center gap-2.5"
+      >
+        <Download className="w-4 h-4 text-ink-muted" />
+        <span>Export JSON</span>
+      </button>
+      <div className="my-1 border-t border-border-ui" />
+      <button
+        type="button"
+        onClick={onDelete}
+        className="w-full px-3.5 py-2.5 min-h-[40px] text-left text-[13px] font-medium text-danger hover:bg-danger-soft flex items-center gap-2.5"
+      >
+        <Trash2 className="w-4 h-4" />
+        <span>Delete</span>
+      </button>
+    </div>
+  );
+};

@@ -227,18 +227,23 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
     }`;
 
   return (
-    <div className="h-full overflow-y-auto px-5 py-5 custom-scrollbar pb-24 lg:pb-8 bg-surface">
-      <div className="space-y-6">
+    <div className="h-full overflow-y-auto px-4 sm:px-5 py-4 sm:py-5 custom-scrollbar pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-8 bg-surface">
+      <div className="max-w-2xl mx-auto w-full lg:max-w-none space-y-6">
         <h2 className="text-[24px] font-bold tracking-tight text-ink">Design</h2>
 
         {/* Current Template Row */}
         <div className="flex items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <p className="text-[13px] text-ink-muted">Current template</p>
-            <p className="text-[18px] font-bold text-ink mt-0.5">{currentTemplateName}</p>
+            <p className="text-[18px] font-bold text-ink mt-0.5 truncate">{currentTemplateName}</p>
           </div>
           {onOpenTemplates && (
-            <Button variant="soft" size="sm" onClick={onOpenTemplates} className="px-5">
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={onOpenTemplates}
+              className="px-4 sm:px-5 flex-shrink-0 whitespace-nowrap"
+            >
               Templates
             </Button>
           )}
@@ -294,7 +299,7 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
                   key={u}
                   type="button"
                   onClick={() => setUnit(u)}
-                  className={`px-2.5 py-0.5 rounded-[7px] text-[12px] font-semibold transition-colors ${
+                  className={`min-h-[32px] px-3 py-1 rounded-[7px] text-[12px] font-semibold transition-colors ${
                     unit === u
                       ? 'bg-surface text-accent shadow-xs'
                       : 'text-ink-muted hover:text-ink'

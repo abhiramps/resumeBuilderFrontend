@@ -104,7 +104,7 @@ export const SectionEntryCard: React.FC<SectionEntryCardProps> = ({
     <div
       ref={sortableId ? sortable.setNodeRef : undefined}
       style={sortableStyle}
-      className={`relative bg-surface border rounded-card p-4 space-y-3 transition-colors ${
+      className={`relative bg-surface border rounded-card p-3 sm:p-4 space-y-3 transition-colors ${
         sortable.isDragging
           ? 'border-accent ring-2 ring-accent/30 shadow-md'
           : isEditing
@@ -134,7 +134,7 @@ export const SectionEntryCard: React.FC<SectionEntryCardProps> = ({
             aria-expanded={isEditing}
             className="flex items-start gap-2.5 flex-1 min-w-0 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
           >
-            <div className="w-9 h-9 bg-accent-soft text-accent rounded-control flex items-center justify-center flex-shrink-0 mt-0.5">
+            <div className="hidden min-[360px]:flex w-9 h-9 bg-accent-soft text-accent rounded-control items-center justify-center flex-shrink-0 mt-0.5">
               {icon}
             </div>
             <div className="flex-1 min-w-0">

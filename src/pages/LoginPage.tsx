@@ -187,7 +187,7 @@ export const LoginPage: React.FC = () => {
         <div className="flex items-center justify-end">
           <Link
             to="/forgot-password"
-            className="text-[14px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+            className="inline-flex items-center min-h-[38px] text-[14px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
           >
             Forgot password?
           </Link>
@@ -243,10 +243,10 @@ export const LoginPage: React.FC = () => {
         </div>
       </form>
 
-      <p className="mt-8 text-[14px]">
+      <p className="mt-6 text-[14px]">
         <Link
           to="/signup"
-          className="font-semibold text-accent hover:underline"
+          className="inline-flex items-center min-h-[40px] font-semibold text-accent hover:underline"
         >
           New here? Create an account →
         </Link>

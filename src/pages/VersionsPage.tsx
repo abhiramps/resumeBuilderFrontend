@@ -51,7 +51,7 @@ export const VersionsPage: React.FC = () => {
     const el = previewWrapRef.current;
     if (!el) return;
     const update = () => {
-      const available = Math.max(220, el.clientWidth - 24);
+      const available = Math.max(180, el.clientWidth - 24);
       setPreviewWidth(Math.min(580, available));
     };
     update();
@@ -76,7 +76,7 @@ export const VersionsPage: React.FC = () => {
     }
   }, [selectedVersion, id]);
 
-  const previewScale = Math.min(0.73, Math.max(0.28, previewWidth / 794));
+  const previewScale = Math.min(0.73, Math.max(0.22, previewWidth / 794));
   const scaledW = Math.round(794 * previewScale);
   const scaledH = Math.round(1123 * previewScale);
 
@@ -132,20 +132,25 @@ export const VersionsPage: React.FC = () => {
       <SEO title="Version history" noindex />
 
       <header className="h-16 bg-surface border-b border-border-ui sticky top-0 z-20">
-        <div className="max-w-5xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-5xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => navigate(`/editor/${id}`)}
               aria-label="Back to editor"
-              className="w-10 h-10 -ml-1 rounded-control flex items-center justify-center text-ink hover:bg-canvas transition-colors"
+              className="w-10 h-10 -ml-1 flex-shrink-0 rounded-control flex items-center justify-center text-ink hover:bg-canvas transition-colors"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="text-[18px] font-bold text-ink truncate">Version history</h1>
+            <h1 className="text-[16px] sm:text-[18px] font-bold text-ink truncate">Version history</h1>
           </div>
 
-          <Button variant="primary" size="sm" onClick={() => setShowCreateModal(true)}>
+          <Button
+            variant="primary"
+            size="sm"
+            className="flex-shrink-0 whitespace-nowrap"
+            onClick={() => setShowCreateModal(true)}
+          >
             <Plus className="w-4 h-4 mr-1.5" />
             Save snapshot
           </Button>

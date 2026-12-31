@@ -92,7 +92,7 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({ onNaviga
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-ink/50 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-4 bg-ink/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="upgrade-prompt-title"
@@ -101,18 +101,18 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({ onNaviga
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="w-full max-w-md rounded-hero bg-surface border border-border-ui shadow-xl overflow-hidden focus:outline-none"
+        className="w-full max-w-md max-h-[90dvh] flex flex-col rounded-hero bg-surface border border-border-ui shadow-xl overflow-hidden focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 pt-6 pb-4 flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-11 h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center flex-shrink-0">
+        <div className="px-4 sm:px-6 pt-5 sm:pt-6 pb-3.5 sm:pb-4 flex items-start justify-between gap-3 flex-shrink-0">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-control bg-accent-soft text-accent flex items-center justify-center flex-shrink-0">
               <Icon className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="upgrade-prompt-title"
-                className="text-[18px] font-bold text-ink leading-snug"
+                className="text-[17px] sm:text-[18px] font-bold text-ink leading-snug"
               >
                 {title}
               </h2>
@@ -127,13 +127,13 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({ onNaviga
             type="button"
             onClick={closeUpgradePrompt}
             aria-label="Close upgrade dialog"
-            className="w-9 h-9 -mr-1 -mt-1 rounded-control flex items-center justify-center text-ink-subtle hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="w-9 h-9 -mr-1 -mt-1 flex-shrink-0 rounded-control flex items-center justify-center text-ink-subtle hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="px-6 pb-6 space-y-4">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 pb-5 sm:pb-6 space-y-4">
           {hasUsageBar && (
             <div className="rounded-card bg-canvas border border-border-ui p-3.5">
               <div className="flex items-center justify-between text-[12.5px] font-semibold mb-1.5">

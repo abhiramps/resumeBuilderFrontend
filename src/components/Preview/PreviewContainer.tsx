@@ -57,7 +57,7 @@ const CanvasBackdropDeselector: React.FC<{
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
       onClick={() => editCtx?.setSelectedTarget(null)}
-      className="preview-area touch-pan-x touch-pan-y flex-1 w-full overflow-auto custom-scrollbar pt-2 pb-44 lg:pb-10 print:bg-white print:p-0 print:overflow-visible print:pb-0"
+      className="preview-area touch-pan-x touch-pan-y flex-1 w-full overflow-auto custom-scrollbar pt-2 pb-[calc(12rem+env(safe-area-inset-bottom))] lg:pb-10 print:bg-white print:p-0 print:overflow-visible print:pb-0"
     >
       {children}
     </div>
@@ -384,7 +384,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
                     onClick={() => jumpToPage(currentPage - 1)}
                     disabled={currentPage <= 1}
                     aria-label="Previous page"
-                    className="w-7 h-7 rounded-control flex items-center justify-center hover:bg-surface disabled:opacity-35 transition-colors"
+                    className="w-8 h-8 rounded-control flex items-center justify-center hover:bg-surface disabled:opacity-35 transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -393,7 +393,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
                     onClick={() => jumpToPage(currentPage + 1)}
                     disabled={currentPage >= pageCount}
                     aria-label="Next page"
-                    className="w-7 h-7 rounded-control flex items-center justify-center hover:bg-surface disabled:opacity-35 transition-colors"
+                    className="w-8 h-8 rounded-control flex items-center justify-center hover:bg-surface disabled:opacity-35 transition-colors"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -411,13 +411,13 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
             <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
               <ToolbarCanvasStatus />
 
-              <div className="inline-flex items-center bg-surface border border-border-ui rounded-control px-0.5 sm:px-1 min-h-[36px] sm:min-h-[38px] flex-shrink-0">
+              <div className="inline-flex items-center bg-surface border border-border-ui rounded-control px-0.5 sm:px-1 min-h-[38px] flex-shrink-0">
                 <button
                   type="button"
                   onClick={zoomOut}
                   disabled={effectiveZoom <= ZOOM_LEVELS[0]}
                   aria-label="Zoom out"
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-[7px] flex items-center justify-center text-ink hover:bg-canvas disabled:opacity-35 transition-colors"
+                  className="w-8 h-8 rounded-[7px] flex items-center justify-center text-ink hover:bg-canvas disabled:opacity-35 transition-colors"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -425,7 +425,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
                 <button
                   type="button"
                   onClick={enableAutoFit}
-                  className="px-2 sm:px-2.5 h-7 sm:h-8 rounded-[7px] text-[12.5px] sm:text-[13px] font-semibold text-ink hover:bg-canvas transition-colors"
+                  className="px-2 sm:px-2.5 h-8 rounded-[7px] text-[12.5px] sm:text-[13px] font-semibold text-ink hover:bg-canvas transition-colors"
                   title="Fit paper to available width"
                 >
                   {isAutoFit ? "Fit" : `${effectiveZoom}%`}
@@ -436,7 +436,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
                   onClick={zoomIn}
                   disabled={effectiveZoom >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
                   aria-label="Zoom in"
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-[7px] flex items-center justify-center text-ink hover:bg-canvas disabled:opacity-35 transition-colors"
+                  className="w-8 h-8 rounded-[7px] flex items-center justify-center text-ink hover:bg-canvas disabled:opacity-35 transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -474,9 +474,9 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
                     dismissCanvasTip();
                   }}
                   aria-label="Dismiss tip"
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors flex-shrink-0"
+                  className="w-7 h-7 -mr-1 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors flex-shrink-0"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>

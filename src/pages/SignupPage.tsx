@@ -182,7 +182,7 @@ export const SignupPage: React.FC = () => {
             <button
               type="button"
               onClick={handleChangeEmail}
-              className="text-[13px] font-semibold text-accent hover:underline px-1"
+              className="inline-flex items-center min-h-[38px] text-[13px] font-semibold text-accent hover:underline px-1.5"
             >
               Use another email
             </button>
@@ -361,8 +361,11 @@ export const SignupPage: React.FC = () => {
       </form>
       )}
 
-      <p className="mt-7 text-[14px]">
-        <Link to="/login" className="font-semibold text-accent hover:underline">
+      <p className="mt-6 text-[14px]">
+        <Link
+          to="/login"
+          className="inline-flex items-center min-h-[40px] font-semibold text-accent hover:underline"
+        >
           Already have an account? Sign in →
         </Link>
       </p>

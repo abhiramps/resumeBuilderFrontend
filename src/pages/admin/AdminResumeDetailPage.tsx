@@ -153,17 +153,17 @@ export const AdminResumeDetailPage: React.FC = () => {
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <Link
             to="/admin/resumes"
             aria-label="Back to resumes"
-            className="w-9 h-9 rounded-control border border-border-ui bg-surface flex items-center justify-center text-ink-subtle hover:bg-canvas"
+            className="w-9 h-9 flex-shrink-0 rounded-control border border-border-ui bg-surface flex items-center justify-center text-ink-subtle hover:bg-canvas"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
-          <div>
-            <h1 className="text-xl font-bold text-ink">{r.title}</h1>
-            <p className="text-xs text-ink-muted">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-ink truncate">{r.title}</h1>
+            <p className="text-xs text-ink-muted truncate">
               Owner:{' '}
               <Link to={`/admin/users/${r.user.id}`} className="text-accent hover:underline">
                 {r.user.fullName || r.user.email}
@@ -173,7 +173,7 @@ export const AdminResumeDetailPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
           <button
             type="button"
             disabled={deleteOrRestoreMutation.isPending}
@@ -238,7 +238,7 @@ export const AdminResumeDetailPage: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <NativeSelect
               id="admin-resume-template"
               label="Template"
@@ -299,7 +299,7 @@ export const AdminResumeDetailPage: React.FC = () => {
                 setIsDirty(true);
                 setContentJson(e.target.value);
               }}
-              className="w-full font-mono text-xs p-3 border border-border-ui rounded-control bg-ink text-emerald-300 focus:outline-none focus:ring-2 focus:ring-accent/25"
+              className="w-full font-mono text-[16px] sm:text-xs p-3 border border-border-ui rounded-control bg-ink text-emerald-300 focus:outline-none focus:ring-2 focus:ring-accent/25"
             />
             {jsonError && <p className="text-xs text-danger mt-1">{jsonError}</p>}
           </div>
@@ -342,7 +342,7 @@ export const AdminResumeDetailPage: React.FC = () => {
             Rendered Resume Preview
           </div>
           {previewResume ? (
-            <div className="bg-white shadow-lg rounded overflow-hidden mx-auto">
+            <div className="bg-white shadow-lg rounded overflow-hidden mx-auto min-w-[680px]">
               <ResumePreview resume={previewResume} />
             </div>
           ) : (

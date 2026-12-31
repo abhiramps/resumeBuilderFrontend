@@ -131,10 +131,10 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-border-ui flex-shrink-0">
-                <div>
-                  <h2 className="text-[22px] font-bold text-ink">Templates</h2>
-                  <p className="text-[14px] text-ink-muted mt-0.5">
+              <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border-ui flex-shrink-0">
+                <div className="min-w-0">
+                  <h2 className="text-[20px] sm:text-[22px] font-bold text-ink">Templates</h2>
+                  <p className="text-[13px] sm:text-[14px] text-ink-muted mt-0.5">
                     Compare layouts with your content. Cancel keeps your current resume unchanged.
                   </p>
                 </div>
@@ -142,7 +142,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                   type="button"
                   onClick={closeModal}
                   aria-label="Close templates"
-                  className="w-10 h-10 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="w-10 h-10 -mr-1.5 flex-shrink-0 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -189,12 +189,12 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                           className="w-full h-[180px] sm:h-[235px]"
                         />
 
-                        <div className="flex items-center justify-between gap-2 pt-3 pb-0.5 px-1">
-                          <span className="text-[15px] font-bold text-ink truncate">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2 pt-2.5 sm:pt-3 pb-0.5 px-1">
+                          <span className="text-[14px] sm:text-[15px] font-bold text-ink truncate">
                             {template.name}
                           </span>
                           {locked ? (
-                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-warning">
+                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-warning flex-shrink-0">
                               {billingEnabled ? (
                                 <>
                                   <Crown className="w-3.5 h-3.5" />
@@ -208,16 +208,16 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                               )}
                             </span>
                           ) : isCurrent ? (
-                            <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent">
+                            <span className="inline-flex items-center gap-1 text-[12.5px] sm:text-[13px] font-semibold text-accent flex-shrink-0">
                               <Check className="w-3.5 h-3.5" />
                               Current
                             </span>
                           ) : isSelected ? (
-                            <span className="text-[13px] font-semibold text-accent">
+                            <span className="text-[12.5px] sm:text-[13px] font-semibold text-accent flex-shrink-0">
                               Selected
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent">
+                            <span className="inline-flex items-center gap-1 text-[12.5px] sm:text-[13px] font-semibold text-accent flex-shrink-0">
                               Select
                               <ArrowRight className="w-3.5 h-3.5" />
                             </span>
@@ -230,7 +230,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
               </div>
 
               {/* Footer with live page count before applying */}
-              <div className="px-6 py-4 bg-surface border-t border-border-ui flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 flex-shrink-0">
+              <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-surface border-t border-border-ui flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 flex-shrink-0">
                 <div className="text-[13px] text-ink-muted">
                   {selectedInfo ? (
                     <>

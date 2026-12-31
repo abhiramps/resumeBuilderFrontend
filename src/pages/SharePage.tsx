@@ -213,7 +213,7 @@ export const SharePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowRevokeConfirm(true)}
-                  className="text-[14px] font-semibold text-danger hover:underline"
+                  className="inline-flex items-center min-h-[40px] px-1 text-[14px] font-semibold text-danger hover:underline rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
                 >
                   Revoke public access…
                 </button>

@@ -123,12 +123,12 @@ export const PublicResumePage: React.FC = () => {
       <SEO title={data.title || 'Shared resume'} noindex />
 
       <header className="h-16 bg-surface border-b border-border-ui sticky top-0 z-20 print:hidden">
-        <div className="max-w-5xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-5xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Link
               to="/"
               aria-label="ResumeBuildr Home"
-              className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+              className="flex-shrink-0 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
             >
               <BrandMark size="sm" showText={false} />
             </Link>
@@ -136,9 +136,15 @@ export const PublicResumePage: React.FC = () => {
               {data.title || 'Shared resume'}
             </h1>
           </div>
-          <Button variant="primary" size="sm" onClick={() => window.print()}>
+          <Button
+            variant="primary"
+            size="sm"
+            className="flex-shrink-0 whitespace-nowrap"
+            onClick={() => window.print()}
+          >
             <Printer className="w-4 h-4 mr-1.5" />
-            <span>Print / Save PDF</span>
+            <span className="sm:hidden">Save PDF</span>
+            <span className="hidden sm:inline">Print / Save PDF</span>
           </Button>
         </div>
       </header>

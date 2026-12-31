@@ -473,7 +473,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-3 text-xs font-semibold border-b-2 transition-colors ${
+                  className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-3 text-xs font-semibold whitespace-nowrap border-b-2 transition-colors ${
                     activeTab === tab.id
                       ? 'border-blue-600 text-blue-600 bg-white'
                       : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -486,7 +486,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
             })}
           </div>
 
-          <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+          <div className="p-4 sm:p-5 space-y-4 xl:max-h-[75vh] xl:overflow-y-auto">
             {activeTab === 'meta' && (
               <>
                 <div>
@@ -504,7 +504,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                       }
                     }}
                     placeholder="e.g. Executive Two Column"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm"
                   />
                 </div>
 
@@ -522,7 +522,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                       setSlug(slugify(e.target.value));
                     }}
                     placeholder="executive-two-column"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono disabled:bg-slate-100 disabled:text-slate-500"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm font-mono disabled:bg-slate-100 disabled:text-slate-500"
                   />
                 </div>
 
@@ -536,11 +536,11 @@ export const AdminTemplateEditorPage: React.FC = () => {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Concise description shown in Template Selector..."
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <NativeSelect
                     label="Category"
                     selectSize="sm"
@@ -565,7 +565,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                   </NativeSelect>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-ink mb-1">
                       ATS Score
@@ -611,7 +611,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                     value={bestFor}
                     onChange={(e) => setBestFor(e.target.value)}
                     placeholder="e.g. Senior engineers, product managers"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm"
                   />
                 </div>
 
@@ -624,7 +624,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                     value={featuresText}
                     onChange={(e) => setFeaturesText(e.target.value)}
                     placeholder="Two-column, Accent header, Skill pills"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm"
                   />
                 </div>
 
@@ -637,11 +637,11 @@ export const AdminTemplateEditorPage: React.FC = () => {
                     value={previewUrl}
                     onChange={(e) => setPreviewUrl(e.target.value)}
                     placeholder="https://..."
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[16px] sm:text-sm"
                   />
                 </div>
 
-                <div className="flex items-center gap-6 pt-2">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 pt-2">
                   <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
@@ -667,7 +667,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
             {activeTab === 'design' && (
               <>
                 {engineType === 'builtin' && (
-                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-3">
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <span>
                       This template currently uses the legacy <strong>Built-in</strong> React
                       component. Switch to <strong>Schema</strong> engine for visual design changes
@@ -676,7 +676,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setEngineType('schema')}
-                      className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded text-[11px] flex-shrink-0"
+                      className="self-start sm:self-auto px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded text-[11px] flex-shrink-0"
                     >
                       Switch to Schema
                     </button>
@@ -688,7 +688,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     Layout
                   </h3>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <NativeSelect
                       label="Column Structure"
                       selectSize="sm"
@@ -862,7 +862,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                             typography: { ...p.typography, nameSize: Number(e.target.value) },
                           }))
                         }
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-sm"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-[16px] sm:text-sm"
                       />
                     </div>
                     <div>
@@ -881,7 +881,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                             },
                           }))
                         }
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-sm"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-[16px] sm:text-sm"
                       />
                     </div>
                     <div>
@@ -898,7 +898,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                             typography: { ...p.typography, bodySize: Number(e.target.value) },
                           }))
                         }
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-sm"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-[16px] sm:text-sm"
                       />
                     </div>
                   </div>
@@ -909,7 +909,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     Colors
                   </h3>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {(
                       [
                         ['primary', 'Primary'],
@@ -1028,7 +1028,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
                   spellCheck={false}
                   value={jsonDraft}
                   onChange={(e) => handleJsonChange(e.target.value)}
-                  className="w-full font-mono text-xs p-3 border border-border-ui rounded-control bg-ink text-emerald-300 focus:outline-none focus:ring-2 focus:ring-accent/25"
+                  className="w-full font-mono text-[16px] sm:text-xs p-3 border border-border-ui rounded-control bg-ink text-emerald-300 focus:outline-none focus:ring-2 focus:ring-accent/25"
                 />
                 {jsonError && <p className="text-xs text-danger">{jsonError}</p>}
               </div>
@@ -1038,7 +1038,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
 
         {/* Right Live Preview Panel */}
         <div className="xl:col-span-7 bg-canvas rounded-card border border-border-ui p-4 sm:p-6 overflow-x-auto">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-subtle">
               <Eye className="w-3.5 h-3.5" />
               Live Preview (Schema Engine)
@@ -1047,7 +1047,7 @@ export const AdminTemplateEditorPage: React.FC = () => {
               Matches Editor &amp; Puppeteer PDF output
             </span>
           </div>
-          <div className="bg-white shadow-lg rounded overflow-hidden mx-auto">
+          <div className="bg-white shadow-lg rounded overflow-hidden mx-auto min-w-[680px]">
             <ErrorBoundary
               resetKey={jsonDraft}
               fallback={

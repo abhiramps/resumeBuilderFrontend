@@ -160,9 +160,9 @@ export const AdminUserDetailPage: React.FC = () => {
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
-          <div>
-            <h1 className="text-xl font-bold text-ink">{u.fullName || u.email}</h1>
-            <p className="text-xs text-ink-muted">{u.email}</p>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-ink truncate">{u.fullName || u.email}</h1>
+            <p className="text-xs text-ink-muted truncate">{u.email}</p>
           </div>
         </div>
 

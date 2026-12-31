@@ -54,7 +54,7 @@ export const Modal: React.FC<ModalProps> = ({
       />
 
       {/* Modal */}
-      <div className="flex min-h-full items-center justify-center p-4">
+      <div className="flex min-h-full items-center justify-center p-3 sm:p-4">
         <div
           ref={dialogRef}
           tabIndex={-1}
@@ -62,8 +62,8 @@ export const Modal: React.FC<ModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-border-ui flex-shrink-0">
-            <h2 id={titleId} className="text-[18px] font-bold text-ink">
+          <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border-ui flex-shrink-0">
+            <h2 id={titleId} className="text-[17px] sm:text-[18px] font-bold text-ink min-w-0 break-words">
               {title}
             </h2>
             <button
@@ -72,7 +72,7 @@ export const Modal: React.FC<ModalProps> = ({
                 if (!disableClose) onClose();
               }}
               disabled={disableClose}
-              className="w-10 h-10 -mr-2 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-10 h-10 -mr-2 flex-shrink-0 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40 disabled:cursor-not-allowed"
               aria-label="Close modal"
             >
               <X className="w-5 h-5" />
@@ -80,7 +80,7 @@ export const Modal: React.FC<ModalProps> = ({
           </div>
 
           {/* Content */}
-          <div className="flex-1 overflow-y-auto p-6">{children}</div>
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</div>
         </div>
       </div>
     </div>,

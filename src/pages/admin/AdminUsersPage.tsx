@@ -121,7 +121,7 @@ export const AdminUsersPage: React.FC = () => {
       {/* Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <table className="min-w-[680px] w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-4 py-3">User</th>
@@ -140,7 +140,7 @@ export const AdminUsersPage: React.FC = () => {
                     <div className="font-medium text-slate-900">{u.fullName || '—'}</div>
                     <div className="text-xs text-slate-500">{u.email}</div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full capitalize ${
                         u.role === 'super_admin'
@@ -154,11 +154,11 @@ export const AdminUsersPage: React.FC = () => {
                       {u.role.replace('_', ' ')}
                     </span>
                   </td>
-                  <td className="px-4 py-3 capitalize text-slate-700">{u.subscriptionTier}</td>
-                  <td className="px-4 py-3 text-slate-700">
+                  <td className="px-4 py-3 capitalize text-slate-700 whitespace-nowrap">{u.subscriptionTier}</td>
+                  <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
                     {u._count?.resumes ?? u.resumeCount}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">
                     {u.isActive ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full bg-emerald-50 text-emerald-700">
                         <UserCheck className="w-3 h-3" /> Active
@@ -169,10 +169,10 @@ export const AdminUsersPage: React.FC = () => {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-500">
+                  <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
                     {new Date(u.createdAt).toLocaleDateString()}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
                     <Link
                       to={`/admin/users/${u.id}`}
                       className="text-xs font-semibold text-blue-600 hover:text-blue-800"

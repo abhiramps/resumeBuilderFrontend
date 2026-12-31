@@ -46,7 +46,7 @@ export const CanvasAddSectionPopover: React.FC<CanvasAddSectionPopoverProps> = (
       width={304}
       label="Add section"
     >
-      <div className="p-3 space-y-3 max-h-[380px] overflow-y-auto custom-scrollbar">
+      <div className="p-3 space-y-3 lg:max-h-[380px] overflow-y-auto custom-scrollbar">
         <div className="flex items-center justify-between">
           <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-ink-muted">
             Add section
@@ -55,9 +55,9 @@ export const CanvasAddSectionPopover: React.FC<CanvasAddSectionPopoverProps> = (
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="w-6 h-6 rounded-[6px] flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors"
+            className="w-8 h-8 rounded-[6px] flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 

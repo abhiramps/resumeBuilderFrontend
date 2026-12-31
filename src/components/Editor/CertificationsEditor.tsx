@@ -291,7 +291,7 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
 
                     <div className="space-y-2">
                         <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1">Issue Date</h5>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                             <Select label="Month" options={MONTH_OPTIONS} value={issueDate.month} onChange={(value) => handleDateUpdate("issueDate", value, issueDate.year)} placeholder="Month" className="text-sm" />
                             <Select label="Year" options={YEAR_OPTIONS} value={issueDate.year} onChange={(value) => handleDateUpdate("issueDate", issueDate.month, value)} placeholder="Year" className="text-sm" />
                         </div>
@@ -306,7 +306,7 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
                             </label>
                         </div>
                         {!doesNotExpire && (
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                                 <Select label="Month" options={MONTH_OPTIONS} value={expiryDate.month} onChange={(value) => handleDateUpdate("expiryDate", value, expiryDate.year)} placeholder="Month" className="text-sm" />
                                 <Select label="Year" options={YEAR_OPTIONS} value={expiryDate.year} onChange={(value) => handleDateUpdate("expiryDate", expiryDate.month, value)} placeholder="Year" className="text-sm" />
                             </div>
@@ -451,7 +451,7 @@ const NewCertificationComposer: React.FC<NewCertificationComposerProps> = ({
                 <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1">
                     Issue Date
                 </h5>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                     <Select
                         label="Month"
                         options={MONTH_OPTIONS}
@@ -495,7 +495,7 @@ const NewCertificationComposer: React.FC<NewCertificationComposerProps> = ({
                     </label>
                 </div>
                 {!doesNotExpire && (
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                         <Select
                             label="Month"
                             options={MONTH_OPTIONS}

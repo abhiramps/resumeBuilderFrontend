@@ -255,7 +255,7 @@ const SuggestionCard: React.FC<{
             type="button"
             onClick={onDismiss}
             aria-label={`Dismiss suggestion: ${s.title}`}
-            className="p-1 rounded-control text-ink-muted hover:text-ink hover:bg-canvas flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="w-8 h-8 -mr-1.5 -mt-1 flex items-center justify-center rounded-control text-ink-muted hover:text-ink hover:bg-canvas flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <X className="w-4 h-4" />
           </button>
@@ -287,7 +287,7 @@ const SuggestionCard: React.FC<{
                     value={fills[p] || ''}
                     onChange={(e) => setFills((prev) => ({ ...prev, [p]: e.target.value }))}
                     placeholder="Your value"
-                    className="flex-1 min-w-0 rounded-control border border-border-ui px-2.5 py-1.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent"
+                    className="flex-1 min-w-0 rounded-control border border-border-ui px-2.5 py-1.5 text-[16px] sm:text-[13px] focus:outline-none focus:ring-2 focus:ring-accent"
                   />
                 </label>
               ))}
@@ -507,7 +507,7 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
           <div className="rounded-card border border-border-ui bg-surface px-4 sm:px-5 py-5">
             {!result ? (
               <>
-                <div className="flex items-center gap-4 sm:gap-5">
+                <div className="flex flex-col min-[360px]:flex-row items-center gap-3.5 sm:gap-5 text-center min-[360px]:text-left">
                   <ScoreRing score={validation.score} mode="preliminary" />
                   <div className="min-w-0 flex-1">
                     <span className={`inline-block text-[11px] font-semibold rounded-full px-2 py-0.5 ${badge.cls}`}>
@@ -571,7 +571,7 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
               </>
             ) : (
               <>
-                <div className="flex items-center gap-4 sm:gap-5">
+                <div className="flex flex-col min-[360px]:flex-row items-center gap-3.5 sm:gap-5 text-center min-[360px]:text-left">
                   <ScoreRing score={overall} />
                   <div className="min-w-0 flex-1">
                     <span className={`inline-block text-[11px] font-semibold rounded-full px-2 py-0.5 ${badge.cls}`}>
@@ -587,7 +587,7 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
                 </div>
 
                 {/* Side-by-side verified pillars */}
-                <div className="mt-4 pt-3.5 border-t border-border-ui grid grid-cols-2 gap-2.5">
+                <div className="mt-4 pt-3.5 border-t border-border-ui grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setTab('checks')}
@@ -800,7 +800,7 @@ export const ATSScorePanel: React.FC<ATSScorePanelProps> = ({
               onChange={(e) => ai.setJobDescription(e.target.value.slice(0, MAX_JD_CHARS))}
               rows={7}
               placeholder="Paste the job posting here to see which keywords your resume is missing."
-              className="w-full rounded-control border border-border-ui px-3 py-2.5 text-[13px] text-ink focus:outline-none focus:ring-2 focus:ring-accent resize-y"
+              className="w-full rounded-control border border-border-ui px-3 py-2.5 text-[16px] sm:text-[13px] text-ink focus:outline-none focus:ring-2 focus:ring-accent resize-y"
             />
             <div className="flex items-center justify-between text-[11px] text-ink-muted">
               <span>

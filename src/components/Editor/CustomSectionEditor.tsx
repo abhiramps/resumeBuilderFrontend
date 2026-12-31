@@ -210,30 +210,30 @@ export const CustomSectionEditor: React.FC<CustomSectionEditorProps> = ({ sectio
                     ) : (
                         items.map((item, index) => (
                             <div key={index} className="flex items-start gap-2 group">
-                                <div className="flex flex-col gap-0.5 mt-1.5">
+                                <div className="flex flex-col gap-1 mt-1">
                                     <button
                                         type="button"
                                         onClick={() => handleMoveItem(index, 'up')}
                                         disabled={index === 0}
-                                        className="p-1 text-ink-muted hover:text-ink hover:bg-canvas rounded-control disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                                        className="w-8 h-8 flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas rounded-control disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                                         aria-label="Move item up"
                                         title="Move up"
                                     >
-                                        <ArrowUp className="w-3.5 h-3.5" />
+                                        <ArrowUp className="w-4 h-4" />
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => handleMoveItem(index, 'down')}
                                         disabled={index === items.length - 1}
-                                        className="p-1 text-ink-muted hover:text-ink hover:bg-canvas rounded-control disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                                        className="w-8 h-8 flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas rounded-control disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                                         aria-label="Move item down"
                                         title="Move down"
                                     >
-                                        <ArrowDown className="w-3.5 h-3.5" />
+                                        <ArrowDown className="w-4 h-4" />
                                     </button>
                                 </div>
 
-                                <div className="flex-1">
+                                <div className="flex-1 min-w-0">
                                     <Textarea
                                         value={item}
                                         onChange={(e) => handleItemChange(index, e.target.value)}
@@ -245,7 +245,7 @@ export const CustomSectionEditor: React.FC<CustomSectionEditorProps> = ({ sectio
                                 <button
                                     type="button"
                                     onClick={() => handleDeleteItem(index)}
-                                    className="mt-1.5 p-1.5 text-ink-muted hover:text-danger hover:bg-danger-soft rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
+                                    className="mt-1 w-9 h-9 flex items-center justify-center text-ink-muted hover:text-danger hover:bg-danger-soft rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger flex-shrink-0"
                                     title="Delete item"
                                     aria-label="Delete item"
                                 >

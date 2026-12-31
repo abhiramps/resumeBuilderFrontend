@@ -57,7 +57,7 @@ export const TemplatesPage: React.FC = () => {
       const style = window.getComputedStyle(el);
       const padX =
         (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
-      const available = Math.max(200, el.clientWidth - padX);
+      const available = Math.max(180, el.clientWidth - padX);
       setPreviewContainerWidth(Math.min(560, available));
     };
     updateWidth();
@@ -66,7 +66,7 @@ export const TemplatesPage: React.FC = () => {
     return () => ro.disconnect();
   }, [previewTemplate]);
 
-  const previewScale = Math.min(0.705, Math.max(0.28, previewContainerWidth / 794));
+  const previewScale = Math.min(0.705, Math.max(0.22, previewContainerWidth / 794));
   const scaledPageWidth = Math.round(794 * previewScale);
   const scaledPageHeight = Math.round(1121 * previewScale);
 
@@ -367,7 +367,7 @@ export const TemplatesPage: React.FC = () => {
               <p className="text-[12px] text-ink-muted">
                 All your resume text and sections remain intact when switching templates.
               </p>
-              <div className="flex items-center justify-end gap-2.5 flex-shrink-0">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 flex-shrink-0">
                 <Button
                   variant="secondary"
                   onClick={() => setPreviewTemplate(null)}

@@ -113,7 +113,7 @@ export const AdminSettingsPage: React.FC = () => {
             value={banner.text || ''}
             onChange={(e) => setField(setting.key, { ...banner, text: e.target.value })}
             placeholder="Announcement message shown across the app..."
-            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
+            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-[16px] sm:text-sm"
           />
           <NativeSelect
             selectSize="xs"
@@ -283,14 +283,14 @@ export const AdminSettingsPage: React.FC = () => {
       )}
 
       {/* Category Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex overflow-x-auto no-scrollbar sm:flex-wrap gap-2 border-b border-slate-200 pb-3">
         {CATEGORIES.map((cat) => {
           const Icon = cat.icon;
           return (
             <button
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
                 activeCategory === cat.id
                   ? 'bg-slate-900 text-white'
                   : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'

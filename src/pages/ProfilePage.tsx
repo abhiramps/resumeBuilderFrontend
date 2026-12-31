@@ -229,10 +229,10 @@ export const ProfilePage: React.FC = () => {
         {/* Subscription & Billing Section */}
         {showBillingCard && (
           <section className="mt-10 pt-8 border-t border-border-ui space-y-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
                 <h2 className="text-[20px] font-bold text-ink flex items-center gap-2">
-                  <CreditCard className="w-5 h-5 text-accent" />
+                  <CreditCard className="w-5 h-5 text-accent flex-shrink-0" />
                   Plan &amp; Billing
                 </h2>
                 <p className="text-[13px] text-ink-muted mt-0.5">
@@ -240,7 +240,12 @@ export const ProfilePage: React.FC = () => {
                 </p>
               </div>
               {billingEnabled && (
-                <Button variant="soft" size="sm" onClick={() => navigate('/pricing')}>
+                <Button
+                  variant="soft"
+                  size="sm"
+                  className="flex-shrink-0 whitespace-nowrap"
+                  onClick={() => navigate('/pricing')}
+                >
                   <Crown className="w-3.5 h-3.5 mr-1.5" />
                   {subSummary?.effectiveTier === 'free' ? 'Upgrade' : 'View Plans'}
                 </Button>
@@ -297,7 +302,7 @@ export const ProfilePage: React.FC = () => {
                     </div>
 
                     {subSummary?.subscription && (
-                      <div className="text-right text-xs text-ink-muted">
+                      <div className="text-left sm:text-right text-xs text-ink-muted">
                         <p className="capitalize">
                           Gateway:{' '}
                           <span className="font-semibold text-ink">
@@ -428,8 +433,11 @@ export const ProfilePage: React.FC = () => {
                       </p>
                       <div className="divide-y divide-border-ui text-sm">
                         {subSummary.recentPayments.slice(0, 5).map((p) => (
-                          <div key={p.id} className="py-2 flex items-center justify-between gap-2">
-                            <div>
+                          <div
+                            key={p.id}
+                            className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2"
+                          >
+                            <div className="min-w-0">
                               <span className="font-semibold text-ink">
                                 {p.currency} {p.amount.toFixed(2)}
                               </span>
@@ -437,7 +445,7 @@ export const ProfilePage: React.FC = () => {
                                 {p.provider} · {new Date(p.createdAt).toLocaleDateString()}
                               </span>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-shrink-0">
                               <span className="text-xs capitalize px-2 py-0.5 rounded bg-canvas text-ink-muted">
                                 {p.status.replace('_', ' ')}
                               </span>
@@ -446,7 +454,7 @@ export const ProfilePage: React.FC = () => {
                                   href={p.invoiceUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-xs font-semibold text-accent hover:underline"
+                                  className="inline-flex items-center min-h-[32px] px-1 text-xs font-semibold text-accent hover:underline"
                                 >
                                   Receipt
                                 </a>
@@ -472,7 +480,7 @@ export const ProfilePage: React.FC = () => {
               setDeleteError(null);
               setShowDeleteModal(true);
             }}
-            className="text-[14px] font-semibold text-danger hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger rounded-control py-1"
+            className="inline-flex items-center min-h-[40px] px-1 text-[14px] font-semibold text-danger hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger rounded-control"
           >
             Delete account…
           </button>

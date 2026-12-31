@@ -480,7 +480,7 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
                       key={role}
                       type="button"
                       onClick={() => handleTitleUpdate(role)}
-                      className={`px-3 py-1.5 rounded-control text-[12px] font-semibold border transition-colors ${
+                      className={`min-h-[36px] px-3 py-1.5 rounded-control text-[12px] font-semibold border transition-colors ${
                         resumeTitle.toLowerCase() === role.toLowerCase()
                           ? 'bg-accent-soft text-accent border-accent-border'
                           : 'bg-canvas text-ink-muted border-border-ui hover:text-ink hover:border-border-ui-strong'
@@ -657,12 +657,13 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
         </div>
 
         {/* Sticky Footer with mobile safe-area padding */}
-        <div className="px-4 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:py-4 bg-surface border-t border-border-ui flex items-center justify-between gap-2 sm:gap-3 flex-shrink-0">
+        <div className="px-3.5 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:py-4 bg-surface border-t border-border-ui flex items-center justify-between gap-2 sm:gap-3 flex-shrink-0">
           {step === 0 ? (
             <Button
               type="button"
               variant="secondary"
-              className="px-3.5 sm:px-4 whitespace-nowrap"
+              size="sm"
+              className="min-h-[42px] sm:min-h-[44px] sm:px-4 whitespace-nowrap"
               onClick={onClose}
               disabled={isSubmitting}
             >
@@ -672,7 +673,8 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
             <Button
               type="button"
               variant="secondary"
-              className="px-3 sm:px-4 whitespace-nowrap"
+              size="sm"
+              className="min-h-[42px] sm:min-h-[44px] sm:px-4 whitespace-nowrap"
               onClick={() => setStep(0)}
               disabled={isSubmitting}
             >
@@ -686,7 +688,8 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
               <Button
                 type="button"
                 variant="ghost"
-                className="px-3 whitespace-nowrap"
+                size="sm"
+                className="min-h-[42px] sm:min-h-[44px] whitespace-nowrap"
                 disabled={isSubmitting}
                 onClick={() => handleCreate({ skipPersonal: true })}
               >
@@ -698,7 +701,8 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
               <Button
                 type="button"
                 variant="primary"
-                className="px-4 sm:px-5 whitespace-nowrap"
+                size="sm"
+                className="min-h-[42px] sm:min-h-[44px] sm:px-5 whitespace-nowrap"
                 disabled={isSubmitting || !resumeTitle.trim()}
                 onClick={() => setStep(1)}
               >
@@ -709,12 +713,14 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
               <Button
                 type="button"
                 variant="primary"
-                className="px-4 sm:px-5 whitespace-nowrap"
+                size="sm"
+                className="min-h-[42px] sm:min-h-[44px] sm:px-5 whitespace-nowrap"
                 loading={isSubmitting}
                 onClick={() => handleCreate()}
               >
                 <Sparkles className="w-4 h-4 mr-1.5" />
-                <span>Create resume</span>
+                <span className="min-[380px]:hidden">Create</span>
+                <span className="hidden min-[380px]:inline">Create resume</span>
               </Button>
             )}
           </div>

@@ -227,7 +227,7 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
                     return (
                         <div
                             key={skill.id}
-                            className={`inline-flex items-center px-2 py-0.5 rounded-control text-xs font-medium ${levelInfo.color} group`}
+                            className={`inline-flex items-center pl-2.5 pr-1 py-1 rounded-control text-xs font-medium ${levelInfo.color} group`}
                         >
                             <span>{skill.name}</span>
                             {allowLevels && (
@@ -235,7 +235,7 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
                                     value={skill.level}
                                     onChange={(e) => updateSkillLevel(skill.id, e.target.value as Skill["level"])}
                                     aria-label={`${skill.name} skill level`}
-                                    className="ml-1 appearance-none text-[12px] bg-transparent border-none pl-1 pr-3 py-0.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer text-current"
+                                    className="ml-1 appearance-none text-[16px] sm:text-[12px] bg-transparent border-none pl-1 pr-3 py-0.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer text-current"
                                     title="Skill level"
                                 >
                                     {SKILL_LEVELS.map(level => (
@@ -248,7 +248,7 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
                             <button
                                 type="button"
                                 onClick={() => removeSkill(skill.id)}
-                                className="ml-1 text-current hover:text-danger opacity-70 group-hover:opacity-100 transition-colors"
+                                className="ml-0.5 min-w-[26px] min-h-[26px] inline-flex items-center justify-center rounded text-current hover:text-danger opacity-75 group-hover:opacity-100 transition-colors"
                                 title="Remove skill"
                                 aria-label={`Remove ${skill.name}`}
                             >

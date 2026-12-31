@@ -601,8 +601,8 @@ const EditorPageContent: React.FC = () => {
       <div className="h-[100dvh] flex flex-col bg-canvas text-ink overflow-hidden">
         <SEO title={knownTitle || 'Resume Editor'} noindex />
         {/* Geometry-matched Top Header */}
-        <header className="bg-surface border-b border-border-ui px-3 sm:px-5 h-16 flex items-center justify-between gap-3 flex-shrink-0">
-          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+        <header className="bg-surface border-b border-border-ui px-2.5 sm:px-5 h-16 flex items-center justify-between gap-1.5 sm:gap-3 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
@@ -612,21 +612,21 @@ const EditorPageContent: React.FC = () => {
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div className="min-w-0 max-w-[180px] sm:max-w-[260px]">
+            <div className="min-w-0 flex-1 max-w-[180px] sm:max-w-[260px] overflow-hidden">
               {knownTitle ? (
                 <p className="truncate text-[15px] sm:text-[16px] font-bold text-ink">
                   {knownTitle}
                 </p>
               ) : (
-                <div className="w-36 h-4 rounded bg-canvas animate-pulse" />
+                <div className="w-24 sm:w-36 h-4 rounded bg-canvas animate-pulse" />
               )}
               <p className="text-[12px] text-ink-muted mt-0.5">Loading…</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 flex-shrink-0">
             <div className="hidden lg:block w-24 h-[42px] rounded-control bg-canvas animate-pulse" />
             <div className="w-10 h-10 rounded-control bg-canvas animate-pulse" />
-            <div className="w-32 h-[42px] rounded-control bg-accent/20 animate-pulse" />
+            <div className="w-20 sm:w-32 h-[42px] rounded-control bg-accent/20 animate-pulse" />
           </div>
         </header>
 
@@ -667,9 +667,9 @@ const EditorPageContent: React.FC = () => {
       />
 
       {/* Unified Top Editor Header (matches Web-* & Mobile-* Editor frames) */}
-      <header className="bg-surface border-b border-border-ui px-3 sm:px-5 h-16 flex items-center justify-between gap-3 print:hidden sticky top-0 z-50 flex-shrink-0">
+      <header className="bg-surface border-b border-border-ui px-2.5 sm:px-5 h-16 flex items-center justify-between gap-1.5 sm:gap-3 print:hidden sticky top-0 z-50 flex-shrink-0">
         {/* Left: Back + Editable Title + Unified Save Status + Desktop Undo/Redo */}
-        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 sm:gap-3.5 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
@@ -680,7 +680,7 @@ const EditorPageContent: React.FC = () => {
             <ArrowLeft className="w-5 h-5" />
           </button>
 
-          <div className="min-w-0 max-w-[180px] sm:max-w-[260px]">
+          <div className="min-w-0 flex-1 sm:flex-none sm:max-w-[260px] overflow-hidden">
             {isEditingTitle ? (
               <input
                 type="text"
@@ -741,7 +741,7 @@ const EditorPageContent: React.FC = () => {
         </div>
 
         {/* Right: Desktop Templates + Export PDF + More | Mobile Document Menu + Export PDF */}
-        <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2.5 flex-shrink-0">
           {/* Desktop Templates */}
           <Button
             data-tutorial="template-selector"
@@ -865,15 +865,20 @@ const EditorPageContent: React.FC = () => {
                 data-tutorial="export-button"
                 onClick={() => handleExportOption('download')}
                 disabled={isExporting}
-                className="px-3.5 sm:px-4 min-h-[42px] text-[13px] sm:text-[14px] font-semibold text-white hover:bg-accent-hover transition-colors disabled:opacity-75 inline-flex items-center gap-2 whitespace-nowrap"
+                className="px-2.5 sm:px-4 min-h-[42px] text-[13px] sm:text-[14px] font-semibold text-white hover:bg-accent-hover transition-colors disabled:opacity-75 inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap"
               >
                 {isExporting ? (
                   <>
                     <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin flex-shrink-0" />
-                    <span>Exporting…</span>
+                    <span className="hidden min-[380px]:inline">Exporting…</span>
+                    <span className="min-[380px]:hidden">PDF…</span>
                   </>
                 ) : (
-                  <span>Export PDF</span>
+                  <>
+                    <Download className="w-4 h-4 min-[380px]:hidden flex-shrink-0" />
+                    <span className="hidden min-[380px]:inline">Export PDF</span>
+                    <span className="min-[380px]:hidden">PDF</span>
+                  </>
                 )}
               </button>
               <button
@@ -952,7 +957,7 @@ const EditorPageContent: React.FC = () => {
           return (
             <div
               role="alert"
-              className="bg-danger-soft border-b border-danger/25 text-danger px-3 sm:px-5 py-2.5 flex items-start justify-between gap-3 print:hidden flex-shrink-0"
+              className="bg-danger-soft border-b border-danger/25 text-danger px-3 sm:px-5 py-2.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 print:hidden flex-shrink-0"
             >
               <div className="flex items-start gap-2.5 min-w-0 flex-1">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
@@ -994,14 +999,14 @@ const EditorPageContent: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex items-center justify-end sm:justify-start gap-2 flex-shrink-0">
                 {singleTarget && (
                   <button
                     type="button"
                     onClick={() =>
                       handleJumpToSection(singleTarget.sectionTarget, singleTarget.field)
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control bg-danger text-white text-[12px] font-semibold hover:opacity-90 transition-opacity"
+                    className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-control bg-danger text-white text-[12px] font-semibold hover:opacity-90 transition-opacity"
                   >
                     <span>Fix {singleTarget.label}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1011,7 +1016,7 @@ const EditorPageContent: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleRetrySave}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control bg-danger text-white text-[12px] font-semibold hover:opacity-90 transition-opacity"
+                    className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-control bg-danger text-white text-[12px] font-semibold hover:opacity-90 transition-opacity"
                   >
                     <RefreshCw className="w-3 h-3" />
                     <span>Retry</span>
@@ -1021,7 +1026,7 @@ const EditorPageContent: React.FC = () => {
                   type="button"
                   onClick={() => setDismissedSaveError(activeSaveErr)}
                   aria-label="Dismiss save error"
-                  className="p-1 rounded-control hover:bg-danger/10 transition-colors"
+                  className="w-8 h-8 flex items-center justify-center rounded-control hover:bg-danger/10 transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1114,17 +1119,19 @@ const EditorPageContent: React.FC = () => {
             <div
               className={
                 activeMode === 'ats'
-                  ? 'h-full overflow-y-auto overflow-x-hidden px-4 sm:px-5 py-4 sm:py-5 custom-scrollbar pb-24 lg:pb-8'
+                  ? 'h-full overflow-y-auto overflow-x-hidden px-4 sm:px-5 py-4 sm:py-5 custom-scrollbar pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-8'
                   : 'hidden'
               }
             >
-              <ATSScorePanel
-                validation={atsValidation}
-                resume={resume}
-                resumeId={id}
-                dispatch={dispatch}
-                onJumpToSection={handleJumpToSection}
-              />
+              <div className="max-w-2xl mx-auto w-full lg:max-w-none">
+                <ATSScorePanel
+                  validation={atsValidation}
+                  resume={resume}
+                  resumeId={id}
+                  dispatch={dispatch}
+                  onJumpToSection={handleJumpToSection}
+                />
+              </div>
             </div>
           </div>
         </aside>
@@ -1187,7 +1194,7 @@ const EditorPageContent: React.FC = () => {
                 <Icon className="w-[18px] h-[18px]" />
                 {mode === 'ats' && (
                   <span
-                    className={`absolute -top-1.5 -right-5 px-1 rounded-full text-[9.5px] font-bold tabular-nums leading-[14px] ${
+                    className={`absolute -top-1.5 left-3.5 px-1 min-w-[18px] text-center rounded-full text-[9.5px] font-bold tabular-nums leading-[14px] ${
                       atsValidation.score >= 85
                         ? 'bg-success-soft text-success'
                         : atsValidation.score >= 65

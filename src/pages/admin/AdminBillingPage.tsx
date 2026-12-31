@@ -276,7 +276,7 @@ export const AdminBillingPage: React.FC = () => {
             if (activeTab === 'payments') paymentsQuery.refetch();
             if (activeTab === 'webhooks') webhooksQuery.refetch();
           }}
-          className="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="self-start sm:self-auto inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           <RefreshCw className="w-4 h-4" />
           Refresh
@@ -354,7 +354,7 @@ export const AdminBillingPage: React.FC = () => {
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex overflow-x-auto no-scrollbar sm:flex-wrap gap-2 border-b border-slate-200 pb-3">
         {(
           [
             { id: 'gateways', label: 'Gateways & Controls', icon: Power },
@@ -368,7 +368,7 @@ export const AdminBillingPage: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
                 activeTab === tab.id
                   ? 'bg-slate-900 text-white'
                   : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -507,9 +507,9 @@ export const AdminBillingPage: React.FC = () => {
               return (
                 <div
                   key={provider}
-                  className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between space-y-4"
+                  className="min-w-0 bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between space-y-4"
                 >
-                  <div className="space-y-4">
+                  <div className="min-w-0 space-y-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <div
@@ -626,12 +626,12 @@ export const AdminBillingPage: React.FC = () => {
                     )}
 
                     {/* Copyable Webhook URL */}
-                    <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="min-w-0 p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                       <p className="text-[11px] font-semibold text-slate-500 uppercase">
                         Webhook Endpoint URL
                       </p>
-                      <div className="mt-1 flex items-center justify-between gap-2">
-                        <code className="text-xs text-slate-800 truncate">{webhookUrl}</code>
+                      <div className="mt-1 flex items-center justify-between gap-2 min-w-0">
+                        <code className="text-xs text-slate-800 truncate min-w-0 flex-1">{webhookUrl}</code>
                         <button
                           type="button"
                           onClick={() => copyText(webhookUrl)}
@@ -826,7 +826,7 @@ export const AdminBillingPage: React.FC = () => {
             <NativeSelect
               selectSize="sm"
               aria-label="Filter subscriptions by gateway"
-              containerClassName="sm:w-44"
+              containerClassName="w-full sm:w-44"
               value={subProvider}
               onChange={(e) => {
                 setSubProvider(e.target.value);
@@ -840,7 +840,7 @@ export const AdminBillingPage: React.FC = () => {
             <NativeSelect
               selectSize="sm"
               aria-label="Filter subscriptions by status"
-              containerClassName="sm:w-44"
+              containerClassName="w-full sm:w-44"
               value={subStatus}
               onChange={(e) => {
                 setSubStatus(e.target.value);
@@ -1010,7 +1010,7 @@ export const AdminBillingPage: React.FC = () => {
             <NativeSelect
               selectSize="sm"
               aria-label="Filter payments by gateway"
-              containerClassName="sm:w-44"
+              containerClassName="w-full sm:w-44"
               value={payProvider}
               onChange={(e) => {
                 setPayProvider(e.target.value);
@@ -1024,7 +1024,7 @@ export const AdminBillingPage: React.FC = () => {
             <NativeSelect
               selectSize="sm"
               aria-label="Filter payments by status"
-              containerClassName="sm:w-48"
+              containerClassName="w-full sm:w-48"
               value={payStatus}
               onChange={(e) => {
                 setPayStatus(e.target.value);
@@ -1184,7 +1184,7 @@ export const AdminBillingPage: React.FC = () => {
             <NativeSelect
               selectSize="sm"
               aria-label="Filter webhooks by gateway"
-              containerClassName="sm:w-44"
+              containerClassName="w-full sm:w-44"
               value={whProvider}
               onChange={(e) => {
                 setWhProvider(e.target.value);
@@ -1198,7 +1198,7 @@ export const AdminBillingPage: React.FC = () => {
             <NativeSelect
               selectSize="sm"
               aria-label="Filter webhooks by status"
-              containerClassName="sm:w-44"
+              containerClassName="w-full sm:w-44"
               value={whStatus}
               onChange={(e) => {
                 setWhStatus(e.target.value);

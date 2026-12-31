@@ -54,7 +54,7 @@ export const SectionNewEntryComposer: React.FC<SectionNewEntryComposerProps> = (
   return (
     <div
       ref={containerRef}
-      className="bg-surface border-2 border-accent/40 ring-4 ring-accent-soft/60 rounded-card p-4 space-y-4"
+      className="bg-surface border-2 border-accent/40 ring-4 ring-accent-soft/60 rounded-card p-3.5 sm:p-4 space-y-4"
     >
       {/* Composer Header */}
       <div className="flex items-center justify-between gap-2.5">
@@ -85,7 +85,7 @@ export const SectionNewEntryComposer: React.FC<SectionNewEntryComposerProps> = (
       <div className="space-y-4 border-t border-border-ui pt-4">{children}</div>
 
       {/* Composer Footer */}
-      <div className="flex items-center justify-end gap-2.5 border-t border-border-ui pt-3">
+      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border-ui pt-3">
         <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
           Cancel
         </Button>

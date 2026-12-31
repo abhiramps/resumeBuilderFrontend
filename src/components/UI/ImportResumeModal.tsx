@@ -1301,7 +1301,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] sm:text-[13px] text-ink-muted">
-                      <span className="font-semibold text-ink truncate max-w-[220px]">
+                      <span className="font-semibold text-ink truncate max-w-full sm:max-w-[260px]">
                         {parsed.meta.fileName}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -1630,7 +1630,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                                   }))
                                 }
                                 aria-label="Toggle section preview"
-                                className="w-8 h-8 -ml-1 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors flex-shrink-0"
+                                className="w-10 h-10 -ml-1.5 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors flex-shrink-0"
                               >
                                 {isExpanded ? (
                                   <ChevronUp className="w-4 h-4" />
@@ -1667,7 +1667,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2 flex-shrink-0 pl-8 sm:pl-0">
+                            <div className="flex items-center gap-2 flex-shrink-0 sm:pl-0">
                               <label
                                 htmlFor={`map-${report.sectionId}`}
                                 className="text-[12px] font-medium text-ink-muted whitespace-nowrap"
@@ -1807,7 +1807,8 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
               <Button
                 type="button"
                 variant="secondary"
-                className="px-3 sm:px-4 whitespace-nowrap"
+                size="sm"
+                className="min-h-[42px] sm:min-h-[44px] sm:px-4 whitespace-nowrap"
                 onClick={() => {
                   setStep('upload');
                   setError(null);
@@ -1832,12 +1833,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                 <Button
                   type="button"
                   variant="primary"
-                  className="px-4 sm:px-5 whitespace-nowrap"
+                  size="sm"
+                  className="min-h-[42px] sm:min-h-[44px] sm:px-5 whitespace-nowrap"
                   onClick={handleConfirmImport}
                   loading={savePhase !== 'idle'}
                   disabled={isBusy}
                 >
-                  <span>Import &amp; open editor</span>
+                  <span className="min-[380px]:hidden">Import resume</span>
+                  <span className="hidden min-[380px]:inline">Import &amp; open editor</span>
                   <ArrowRight className="w-4 h-4 ml-1.5" />
                 </Button>
               </div>

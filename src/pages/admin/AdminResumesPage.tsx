@@ -101,7 +101,7 @@ export const AdminResumesPage: React.FC = () => {
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <table className="min-w-[680px] w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-4 py-3">Resume</th>
@@ -141,8 +141,8 @@ export const AdminResumesPage: React.FC = () => {
                       <div className="text-xs text-slate-500">{r.user.email}</div>
                     </Link>
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate-600">{r.templateId}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">{r.templateId}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
                     <span
                       className={`px-2 py-0.5 text-xs rounded-full capitalize ${
                         r.status === 'published'
@@ -153,13 +153,13 @@ export const AdminResumesPage: React.FC = () => {
                       {r.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
+                  <td className="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
                     {r.exportCount} / {r.viewCount}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-500">
+                  <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
                     {new Date(r.updatedAt).toLocaleDateString()}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
                     <Link
                       to={`/admin/resumes/${r.id}`}
                       className="text-xs font-semibold text-blue-600 hover:text-blue-800"

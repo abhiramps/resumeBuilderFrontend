@@ -342,43 +342,45 @@ export const LandingPage: React.FC = () => {
             </a>
           </nav>
 
-          <div className="hidden md:flex items-center gap-2.5">
-            {isAuthenticated ? (
-              <Link
-                to="/dashboard"
-                className="inline-flex items-center justify-center px-5 min-h-[42px] rounded-control bg-accent text-white text-[13px] font-semibold hover:bg-accent-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-              >
-                My resumes
-                <ArrowRight className="w-4 h-4 ml-1.5" />
-              </Link>
-            ) : (
-              <>
+          <div className="flex items-center gap-2">
+            <div className="hidden md:flex items-center gap-2.5">
+              {isAuthenticated ? (
                 <Link
-                  to="/login"
-                  className="inline-flex items-center justify-center px-4 min-h-[42px] rounded-control bg-surface text-ink border border-border-ui hover:border-border-ui-strong hover:bg-canvas text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                  to="/dashboard"
+                  className="inline-flex items-center justify-center px-5 min-h-[42px] rounded-control bg-accent text-white text-[13px] font-semibold hover:bg-accent-hover transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                 >
-                  Sign in
+                  My resumes
+                  <ArrowRight className="w-4 h-4 ml-1.5" />
                 </Link>
-                <Link
-                  to="/signup"
-                  className="inline-flex items-center justify-center px-5 min-h-[42px] rounded-control bg-accent text-white hover:bg-accent-hover text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-                >
-                  Get started free
-                </Link>
-              </>
-            )}
-          </div>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center justify-center px-4 min-h-[42px] rounded-control bg-surface text-ink border border-border-ui hover:border-border-ui-strong hover:bg-canvas text-[13px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    to="/signup"
+                    className="inline-flex items-center justify-center px-5 min-h-[42px] rounded-control bg-accent text-white hover:bg-accent-hover text-[13px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                  >
+                    Get started free
+                  </Link>
+                </>
+              )}
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileMenuOpen}
-            aria-controls="landing-mobile-menu"
-            className="lg:hidden w-11 h-11 rounded-control flex items-center justify-center text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="landing-mobile-menu"
+              className="lg:hidden w-11 h-11 rounded-control flex items-center justify-center text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Drawer */}
@@ -531,7 +533,7 @@ export const LandingPage: React.FC = () => {
                         type="button"
                         aria-pressed={heroTemplate === tpl.slug}
                         onClick={() => setHeroTemplate(tpl.slug)}
-                        className={`flex-1 sm:flex-none px-2.5 py-1.5 sm:py-1 rounded-[7px] text-[11.5px] sm:text-[12px] font-semibold text-center whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                        className={`flex-1 sm:flex-none min-h-[36px] sm:min-h-[32px] px-2.5 py-1.5 sm:py-1 rounded-[7px] text-[12px] font-semibold text-center whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                           heroTemplate === tpl.slug
                             ? "bg-accent text-white shadow-xs"
                             : "text-ink-muted hover:text-ink"
@@ -552,12 +554,12 @@ export const LandingPage: React.FC = () => {
                 />
 
                 {/* Clean Status Bar Below Paper (never obscures resume content) */}
-                <div className="grid grid-cols-2 gap-2 mt-3">
-                  <div className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-control bg-canvas text-ink text-[12px] font-semibold border border-border-ui">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2 mt-3">
+                  <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-control bg-canvas text-ink text-[12px] font-semibold border border-border-ui min-w-0 overflow-hidden">
                     <Sparkles className="w-3.5 h-3.5 text-accent flex-shrink-0" />
                     <span className="truncate">AI Parse Match · 96%</span>
                   </div>
-                  <div className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-control bg-success-soft text-success text-[12px] font-semibold border border-success/20">
+                  <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-control bg-success-soft text-success text-[12px] font-semibold border border-success/20 min-w-0 overflow-hidden">
                     <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0" />
                     <span className="truncate">ATS Check · 5/5 Passed</span>
                   </div>
@@ -571,9 +573,9 @@ export const LandingPage: React.FC = () => {
             {METRICS.map((item) => (
               <div
                 key={item.label}
-                className="bg-surface/90 backdrop-blur-sm border border-border-ui rounded-card px-3.5 py-3.5 sm:px-5 sm:py-5 text-center sm:text-left"
+                className="min-w-0 bg-surface/90 backdrop-blur-sm border border-border-ui rounded-card px-3 py-3.5 sm:px-5 sm:py-5 text-center sm:text-left"
               >
-                <p className="text-[15px] sm:text-[21px] font-bold tracking-tight text-ink whitespace-nowrap">
+                <p className="text-[13.5px] min-[375px]:text-[15px] sm:text-[21px] font-bold tracking-tight text-ink break-words">
                   {item.value}
                 </p>
                 <p className="text-[12px] sm:text-[13px] text-ink-muted mt-1 leading-snug">
@@ -623,7 +625,7 @@ export const LandingPage: React.FC = () => {
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveAiTab(tab.key)}
-                  className={`px-2 sm:px-4 min-h-[42px] rounded-control text-[12px] sm:text-[14px] font-semibold text-center leading-tight transition-all border ${
+                  className={`px-2 py-2 sm:px-4 min-h-[44px] rounded-control text-[12px] sm:text-[14px] font-semibold text-center leading-tight transition-all border ${
                     isActive
                       ? "bg-accent text-white border-accent-border shadow-[0_0_24px_rgba(87,66,206,0.45)]"
                       : "bg-white/5 text-white/75 border-white/10 hover:bg-white/10 hover:text-white"
@@ -677,12 +679,12 @@ export const LandingPage: React.FC = () => {
               {activeAiTab === "parse" && (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-control bg-accent/25 border border-accent-on-dark/30 flex items-center justify-center text-accent-on-dark">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-control bg-accent/25 border border-accent-on-dark/30 flex items-center justify-center text-accent-on-dark flex-shrink-0">
                         <ScanText className="w-4 h-4" />
                       </div>
-                      <div>
-                        <p className="text-[14px] font-semibold text-white">
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-white truncate">
                           senior_engineer_resume.pdf
                         </p>
                         <p className="text-[12px] text-white/60">
@@ -800,11 +802,11 @@ export const LandingPage: React.FC = () => {
                         key={check.label}
                         className="flex items-center justify-between gap-3 rounded-control bg-white/[0.04] border border-white/10 px-4 py-3"
                       >
-                        <span className="inline-flex items-center gap-2.5 text-[13px] font-medium text-white">
-                          <Check className="w-4 h-4 text-[#6EE7B7] stroke-[2.5]" />
-                          {check.label}
+                        <span className="inline-flex items-center gap-2.5 text-[13px] font-medium text-white min-w-0">
+                          <Check className="w-4 h-4 text-[#6EE7B7] stroke-[2.5] flex-shrink-0" />
+                          <span>{check.label}</span>
                         </span>
-                        <span className="text-[12px] font-semibold text-[#6EE7B7]">
+                        <span className="text-[12px] font-semibold text-[#6EE7B7] flex-shrink-0">
                           {check.status}
                         </span>
                       </div>
@@ -886,7 +888,7 @@ export const LandingPage: React.FC = () => {
                   type="button"
                   aria-pressed={templateFilter === filter}
                   onClick={() => setTemplateFilter(filter)}
-                  className={`px-3 sm:px-3.5 min-h-[36px] rounded-control text-[12.5px] sm:text-[13px] font-semibold capitalize text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  className={`px-3 sm:px-3.5 min-h-[40px] rounded-control text-[12.5px] sm:text-[13px] font-semibold capitalize text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     templateFilter === filter
                       ? "bg-accent text-white"
                       : "bg-canvas text-ink-muted hover:text-ink border border-border-ui"
@@ -1092,29 +1094,29 @@ export const LandingPage: React.FC = () => {
                 className="rounded-card border border-border-ui bg-surface p-4 space-y-3"
               >
                 <p className="text-[14px] font-semibold text-ink leading-snug">{row.feature}</p>
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-control bg-accent-soft/70 border border-accent-border/30 px-2 py-2">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-accent">
+                <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2 text-left min-[380px]:text-center">
+                  <div className="min-w-0 rounded-control bg-accent-soft/70 border border-accent-border/30 px-2.5 py-2 flex items-center justify-between min-[380px]:block">
+                    <p className="text-[10.5px] font-bold uppercase tracking-wide text-accent truncate">
                       ResumeBuildr
                     </p>
-                    <p className="text-[12px] font-bold text-success mt-1 inline-flex items-center justify-center gap-1">
+                    <p className="text-[12px] font-bold text-success min-[380px]:mt-1 inline-flex items-center justify-center gap-1 flex-shrink-0">
                       <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                       <span>Yes</span>
                     </p>
                   </div>
-                  <div className="rounded-control bg-canvas border border-border-ui px-2 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                  <div className="min-w-0 rounded-control bg-canvas border border-border-ui px-2.5 py-2 flex items-center justify-between min-[380px]:block">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-muted truncate">
                       Word / Docs
                     </p>
-                    <p className="text-[11px] font-medium text-ink-muted mt-1">
+                    <p className="text-[11.5px] font-medium text-ink-muted min-[380px]:mt-1">
                       {row.word === true ? "Yes" : row.word === false ? "No" : row.word}
                     </p>
                   </div>
-                  <div className="rounded-control bg-canvas border border-border-ui px-2 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                  <div className="min-w-0 rounded-control bg-canvas border border-border-ui px-2.5 py-2 flex items-center justify-between min-[380px]:block">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-muted truncate">
                       Paywalled
                     </p>
-                    <p className="text-[11px] font-medium text-ink-muted mt-1">
+                    <p className="text-[11.5px] font-medium text-ink-muted min-[380px]:mt-1">
                       {row.paywalled === true ? "Yes" : row.paywalled === false ? "No" : row.paywalled}
                     </p>
                   </div>
@@ -1202,7 +1204,7 @@ export const LandingPage: React.FC = () => {
               type="button"
               aria-pressed={faqCategory === tab.key}
               onClick={() => handleFaqCategoryChange(tab.key)}
-              className={`px-3.5 min-h-[36px] rounded-control text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`px-3.5 min-h-[40px] rounded-control text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 faqCategory === tab.key
                   ? "bg-accent text-white"
                   : "bg-surface text-ink-muted hover:text-ink border border-border-ui"
