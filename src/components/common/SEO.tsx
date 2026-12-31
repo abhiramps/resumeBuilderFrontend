@@ -13,6 +13,7 @@ export const DEFAULT_OG_IMAGE = OG_IMAGES.home;
 interface SEOProps {
   title?: string;
   description?: string;
+  /** Kept for backwards compatibility; ignored by modern search engines. */
   keywords?: string[];
   image?: string;
   imageAlt?: string;
@@ -21,6 +22,8 @@ interface SEOProps {
   useCompanyTitle?: boolean;
   noindex?: boolean;
   type?: "website" | "article";
+  publishedTime?: string;
+  modifiedTime?: string;
   structuredData?: Record<string, unknown> | Record<string, unknown>[];
 }
 
@@ -47,16 +50,12 @@ function toAbsoluteUrl(assetUrl: string): string {
 function isNonProductionHost(): boolean {
   if (typeof window === "undefined") return false;
   const host = window.location.hostname.toLowerCase();
-  return (
-    host !== "resumebuildr.org" &&
-    host !== "www.resumebuildr.org"
-  );
+  return host !== "resumebuildr.org" && host !== "www.resumebuildr.org";
 }
 
 export const SEO = ({
   title,
   description,
-  keywords,
   image = DEFAULT_OG_IMAGE,
   imageAlt = "ResumeBuildr - AI-First ATS Resume Builder",
   url,
@@ -64,6 +63,8 @@ export const SEO = ({
   useCompanyTitle = true,
   noindex = false,
   type = "website",
+  publishedTime,
+  modifiedTime,
   structuredData,
 }: SEOProps) => {
   const location = useLocation();
@@ -79,19 +80,6 @@ export const SEO = ({
   const defaultDescription =
     "Build an AI-structured, ATS-proof resume in minutes with ResumeBuildr. Real-time A4 preview, ATS-optimized templates, version history, and watermark-free PDF export.";
   const finalDescription = description || defaultDescription;
-
-  const defaultKeywords = [
-    "ResumeBuildr",
-    "free resume builder",
-    "ATS resume builder",
-    "ATS-friendly resume templates",
-    "software engineer resume builder",
-    "free CV maker",
-    "PDF resume export",
-  ];
-  const finalKeywords = keywords
-    ? Array.from(new Set([...keywords, ...defaultKeywords])).join(", ")
-    : defaultKeywords.join(", ");
 
   const shouldNoIndex = noindex || isNonProductionHost();
   const robotsContent = shouldNoIndex
@@ -109,9 +97,8 @@ export const SEO = ({
       <html lang="en" />
       <title>{finalTitle}</title>
       <meta name="description" content={finalDescription} />
-      <meta name="keywords" content={finalKeywords} />
       <meta name="robots" content={robotsContent} />
-      <link rel="canonical" href={canonicalUrl} />
+      {!shouldNoIndex && <link rel="canonical" href={canonicalUrl} />}
 
       {/* Open Graph */}
       <meta property="og:type" content={type} />
@@ -125,6 +112,12 @@ export const SEO = ({
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
       <meta property="og:image:alt" content={imageAlt} />
+      {type === "article" && publishedTime && (
+        <meta property="article:published_time" content={publishedTime} />
+      )}
+      {type === "article" && modifiedTime && (
+        <meta property="article:modified_time" content={modifiedTime} />
+      )}
 
       {/* Twitter Card */}
       <meta name="twitter:card" content="summary_large_image" />

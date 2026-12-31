@@ -194,8 +194,8 @@ export const LoginPage: React.FC = () => {
   return (
     <AuthSplitLayout>
       <SEO
-        title="Sign in"
-        description="Sign in to ResumeBuildr to continue editing your resumes."
+        title="Login"
+        description="Sign in to your ResumeBuildr account to continue editing and exporting your ATS-friendly resumes."
         path="/login"
         image={OG_IMAGES.auth}
         imageAlt="Sign in to ResumeBuildr"

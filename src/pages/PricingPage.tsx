@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -29,9 +29,10 @@ import {
 } from '../services/billing.service';
 import { queryClient } from '../lib/queryClient';
 import { AppShell } from '../components/Layout/AppShell';
-import { BrandMark } from '../components/UI/BrandMark';
+import { PublicLayout } from '../components/Layout/PublicLayout';
 import { Button } from '../components/UI/Button';
-import { OG_IMAGES, SEO } from '../components/common/SEO';
+import { OG_IMAGES, SEO, SITE_URL } from '../components/common/SEO';
+import { buildBreadcrumbSchema } from '../seo/catalog';
 import type { PublicSubscriptionPlan } from '../types/template.types';
 import {
   buildComparisonSections,
@@ -321,6 +322,23 @@ export const PricingPage: React.FC = () => {
       ? 'UPI, Cards & NetBanking · Razorpay'
       : 'Cards & Wallets · Stripe';
 
+  const pricingBreadcrumbs = [
+    { name: 'Home', path: '/' },
+    { name: 'Pricing & Plans', path: '/pricing' },
+  ];
+
+  const pricingStructuredData = [
+    buildBreadcrumbSchema(pricingBreadcrumbs),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: 'Pricing & Plans | ResumeBuildr',
+      url: `${SITE_URL}/pricing`,
+      description:
+        'Compare Free, Plus, and Pro plans on ResumeBuildr. Unlock unlimited resumes, Pro ATS templates, AI resume imports, and deep AI ATS checks.',
+    },
+  ];
+
   const content = (
     <div className="max-w-6xl mx-auto py-4 sm:py-8">
       <SEO
@@ -329,6 +347,7 @@ export const PricingPage: React.FC = () => {
         path="/pricing"
         image={OG_IMAGES.pricing}
         imageAlt="ResumeBuildr Pricing & Plans"
+        structuredData={pricingStructuredData}
       />
 
       {/* Header */}
@@ -844,37 +863,9 @@ export const PricingPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-canvas text-ink flex flex-col">
-      <header className="sticky top-0 z-30 h-16 bg-surface border-b border-border-ui">
-        <div className="max-w-[1280px] mx-auto h-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
-          <Link
-            to="/"
-            aria-label="ResumeBuildr Home"
-            className="min-w-0 flex-shrink rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-          >
-            <BrandMark
-              size="md"
-              className="gap-2 sm:gap-2.5 [&>span:first-child]:w-8 [&>span:first-child]:h-8 sm:[&>span:first-child]:w-9 sm:[&>span:first-child]:h-9 [&>span:last-child]:text-[15px] sm:[&>span:last-child]:text-[18px]"
-            />
-          </Link>
-          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
-            <Link
-              to="/login?redirect=%2Fpricing"
-              className="inline-flex items-center justify-center px-2.5 sm:px-4 min-h-[40px] rounded-control text-[13px] sm:text-sm font-semibold text-ink hover:bg-canvas whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              Sign in
-            </Link>
-            <Link
-              to="/signup"
-              className="inline-flex items-center justify-center px-3 sm:px-4 min-h-[40px] rounded-control text-[13px] sm:text-sm font-semibold bg-accent text-white hover:bg-accent-hover whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-            >
-              Get started
-            </Link>
-          </div>
-        </div>
-      </header>
-      <main className="flex-1 px-4 sm:px-6 lg:px-8 pb-16">{content}</main>
-    </div>
+    <PublicLayout breadcrumbs={pricingBreadcrumbs}>
+      <div className="px-4 sm:px-6 lg:px-8 pb-16">{content}</div>
+    </PublicLayout>
   );
 };
 
