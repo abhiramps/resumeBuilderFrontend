@@ -9,6 +9,7 @@ import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
 import { Input } from './Input';
+import { NativeSelect } from './NativeSelect';
 import { BrandMark } from './BrandMark';
 import {
   Upload,
@@ -232,6 +233,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
     setIsEnhancingAi(false);
     setSavePhase('idle');
     setError(null);
+    setErrorObj(null);
     setIsScannedPdfError(false);
     setLastUploadedFile(null);
     setLastPastedText(null);
@@ -1157,6 +1159,9 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
               {inputTab === 'file' ? (
                 <>
                   <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Drop your resume here or press Enter to browse files"
                     onDragOver={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -1174,8 +1179,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                       const file = e.dataTransfer.files?.[0];
                       if (file) handleFileSelected(file);
                     }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        fileInputRef.current?.click();
+                      }
+                    }}
                     onClick={() => fileInputRef.current?.click()}
-                    className={`rounded-card border-2 border-dashed px-6 py-10 sm:py-12 text-center transition-all cursor-pointer ${
+                    className={`rounded-card border-2 border-dashed px-6 py-10 sm:py-12 text-center transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       isDragging
                         ? 'border-accent bg-accent-soft/50'
                         : 'border-border-ui-strong bg-canvas hover:border-accent-border hover:bg-accent-soft/20'
@@ -1257,7 +1268,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                     onChange={(e) => setPastedText(e.target.value)}
                     rows={11}
                     placeholder="Paste the full text of your resume (Name, Contact, Summary, Experience, Education, Skills, Projects...)"
-                    className="w-full rounded-control border border-border-ui-strong bg-surface p-3.5 text-[13px] font-mono text-ink placeholder-[#8A95AA] focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 leading-relaxed"
+                    className="w-full rounded-control border border-border-ui-strong bg-surface p-3.5 text-[16px] sm:text-[13px] font-mono text-ink placeholder-[#8A95AA] focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 leading-relaxed"
                   />
                   <p className="text-[12px] text-ink-muted">
                     Works great for scanned PDFs, LinkedIn text exports, or Google Docs copy-paste.
@@ -1346,7 +1357,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                       <Check className="w-5 h-5 text-success stroke-[2.5] flex-shrink-0" />
                     </div>
                   ) : aiQuotaExhausted ? (
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-[12px] bg-warning-soft border border-[#F3DFC1]">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-[12px] bg-warning-soft border border-warning/30">
                       <div className="flex items-start gap-3 min-w-0">
                         <div className="w-8 h-8 rounded-control bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 mt-0.5">
                           <AlertTriangle className="w-4 h-4" />
@@ -1428,7 +1439,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
 
               {/* Warnings */}
               {visibleWarnings.length > 0 && (
-                <div className="p-4 rounded-card bg-warning-soft border border-[#F3DFC1] space-y-1.5">
+                <div className="p-4 rounded-card bg-warning-soft border border-warning/30 space-y-1.5">
                   <div className="flex items-center gap-2 text-[13px] font-bold text-ink">
                     <AlertTriangle className="w-4 h-4 text-warning flex-shrink-0" />
                     <span>Quick checks ({visibleWarnings.length})</span>
@@ -1449,29 +1460,22 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                   onChange={(e) => setResumeTitle(e.target.value)}
                   placeholder="e.g., Senior Backend Engineer"
                 />
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="import-template-select"
-                    className="block text-[13px] font-semibold text-ink"
-                  >
-                    Starting template
-                  </label>
-                  <select
-                    id="import-template-select"
-                    value={templateId}
-                    onChange={(e) => setTemplateId(e.target.value)}
-                    className="w-full min-h-[44px] rounded-control border border-border-ui-strong bg-surface px-3.5 text-[14px] text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 cursor-pointer"
-                  >
-                    {templates.map((t) => {
-                      const locked = isTemplateLocked(t.requiredTier);
-                      return (
-                        <option key={t.slug} value={t.slug} disabled={locked}>
-                          {locked ? `${t.name} (Pro)` : t.name}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
+                <NativeSelect
+                  id="import-template-select"
+                  label="Starting template"
+                  value={templateId}
+                  onChange={(e) => setTemplateId(e.target.value)}
+                  className="min-h-[44px] border-border-ui-strong"
+                >
+                  {templates.map((t) => {
+                    const locked = isTemplateLocked(t.requiredTier);
+                    return (
+                      <option key={t.slug} value={t.slug} disabled={locked}>
+                        {locked ? `${t.name} (Pro)` : t.name}
+                      </option>
+                    );
+                  })}
+                </NativeSelect>
               </div>
 
               {/* Personal Details Card (with Collapsible Online Profiles) */}
@@ -1670,8 +1674,10 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                               >
                                 Map to
                               </label>
-                              <select
+                              <NativeSelect
                                 id={`map-${report.sectionId}`}
+                                selectSize="sm"
+                                containerClassName="flex-1 sm:flex-none"
                                 value={mapped}
                                 onChange={(e) =>
                                   setSectionMappings((prev) => ({
@@ -1679,14 +1685,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                                     [report.sectionId]: e.target.value as MappingTarget,
                                   }))
                                 }
-                                className="flex-1 sm:flex-none min-h-[40px] rounded-control border border-border-ui-strong bg-surface px-3 text-[13px] font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 cursor-pointer"
+                                className="min-h-[40px] border-border-ui-strong font-semibold"
                               >
                                 {SECTION_TYPE_OPTIONS.map((opt) => (
                                   <option key={opt.value} value={opt.value}>
                                     {opt.label}
                                   </option>
                                 ))}
-                              </select>
+                              </NativeSelect>
                             </div>
                           </div>
 

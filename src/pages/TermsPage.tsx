@@ -6,7 +6,7 @@ import { BrandMark } from "../components/UI/BrandMark";
 
 export const TermsPage: React.FC = () => {
   return (
-    <div className="min-h-screen bg-canvas text-ink">
+    <div className="min-h-[100dvh] bg-canvas text-ink">
       <SEO
         title="Terms of Service"
         description="Read the ResumeBuildr terms of service governing your use of our free ATS resume builder."
@@ -14,22 +14,30 @@ export const TermsPage: React.FC = () => {
         useCompanyTitle={true}
       />
 
-      <header className="h-16 bg-surface border-b border-border-ui">
-        <div className="max-w-4xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between">
-          <Link to="/">
+      <header className="sticky top-0 z-20 h-16 bg-surface border-b border-border-ui">
+        <div className="max-w-3xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between">
+          <Link to="/" aria-label="ResumeBuildr Home">
             <BrandMark size="md" />
           </Link>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-accent hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Back to home</span>
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              to="/privacy-policy"
+              className="text-[13px] font-medium text-ink-muted hover:text-ink transition-colors"
+            >
+              Privacy policy
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-accent hover:underline"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back to home</span>
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-10">
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10">
         <article className="bg-surface rounded-card border border-border-ui p-6 sm:p-10 space-y-6">
           <div className="border-b border-border-ui pb-6">
             <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-ink">

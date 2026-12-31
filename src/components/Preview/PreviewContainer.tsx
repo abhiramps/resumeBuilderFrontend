@@ -57,7 +57,7 @@ const CanvasBackdropDeselector: React.FC<{
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
       onClick={() => editCtx?.setSelectedTarget(null)}
-      className="preview-area flex-1 w-full overflow-auto custom-scrollbar pt-2 pb-44 lg:pb-10 print:bg-white print:p-0 print:overflow-visible print:pb-0"
+      className="preview-area touch-pan-x touch-pan-y flex-1 w-full overflow-auto custom-scrollbar pt-2 pb-44 lg:pb-10 print:bg-white print:p-0 print:overflow-visible print:pb-0"
     >
       {children}
     </div>
@@ -102,7 +102,11 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
     }
   }, []);
 
-  const { paginatedResumes, isCalculating } = useResumePagination(resume);
+  const [isEditingCanvasField, setIsEditingCanvasField] = useState(false);
+
+  const { paginatedResumes, isCalculating } = useResumePagination(resume, {
+    paused: isEditingCanvasField,
+  });
 
   const isCanvasEditable = enableDirectEdit;
 
@@ -359,6 +363,7 @@ export const PreviewContainer: React.FC<PreviewContainerProps> = ({
       canvasScale={scale}
       onFocusSection={onFocusSection}
       onFirstCanvasInteraction={dismissCanvasTip}
+      onEditingFieldChange={setIsEditingCanvasField}
     >
       <div className={`preview-container relative flex flex-col h-full bg-canvas ${className}`}>
         {/* Clean Inset Top Toolbar (compact on 360px phones so multi-page controls never wrap) */}

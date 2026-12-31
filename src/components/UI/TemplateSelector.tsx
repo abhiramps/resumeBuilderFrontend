@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Resume, TemplateType } from "../../types/resume.types";
 import { useNavigate } from "react-router-dom";
@@ -11,6 +11,7 @@ import {
 import { useTemplates, usePublicConfig } from "../../hooks/useTemplates";
 import { useAuth } from "../../contexts/AuthContext";
 import { useResumePagination } from "../../hooks/useResumePagination";
+import { useModalA11y } from "../../utils/modalA11y";
 import { Button } from "./Button";
 
 interface TemplateSelectorProps {
@@ -51,21 +52,15 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
 
   const isControlled = controlledIsOpen !== undefined;
   const isOpen = isControlled ? controlledIsOpen : internalIsOpen;
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  const closeModal = () => {
+  const closeModal = useCallback(() => {
     setSelectedTemplate(null);
     if (isControlled) onClose?.();
     else setInternalIsOpen(false);
-  };
+  }, [isControlled, onClose]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeModal();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen]);
+  useModalA11y(isOpen, dialogRef, { onClose: closeModal });
 
   const previewBaseResume = useMemo(
     () => resume || getSamplePreviewResume(),
@@ -130,7 +125,9 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
             />
 
             <div
-              className="relative z-10 bg-surface border border-border-ui rounded-card shadow-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+              ref={dialogRef}
+              tabIndex={-1}
+              className="relative z-10 bg-surface border border-border-ui rounded-card shadow-2xl max-w-5xl w-full max-h-[90dvh] flex flex-col overflow-hidden focus:outline-none"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
@@ -145,7 +142,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                   type="button"
                   onClick={closeModal}
                   aria-label="Close templates"
-                  className="w-10 h-10 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors"
+                  className="w-10 h-10 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -178,7 +175,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                         className={`text-left bg-surface rounded-card p-2.5 sm:p-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                           locked
                             ? billingEnabled
-                              ? "border border-amber-200 hover:border-amber-400 opacity-90"
+                              ? "border border-warning/35 hover:border-warning/60 opacity-90"
                               : "border border-border-ui opacity-70 cursor-not-allowed"
                             : isSelected || (!selectedTemplate && isCurrent)
                             ? "border-2 border-accent-border shadow-[0_6px_24px_rgba(87,66,206,0.10)]"
@@ -197,7 +194,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                             {template.name}
                           </span>
                           {locked ? (
-                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-amber-700">
+                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-warning">
                               {billingEnabled ? (
                                 <>
                                   <Crown className="w-3.5 h-3.5" />

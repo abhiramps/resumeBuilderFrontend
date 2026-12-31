@@ -234,7 +234,8 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
                                 <select
                                     value={skill.level}
                                     onChange={(e) => updateSkillLevel(skill.id, e.target.value as Skill["level"])}
-                                    className="ml-1 text-xs bg-transparent border-none outline-none cursor-pointer text-current"
+                                    aria-label={`${skill.name} skill level`}
+                                    className="ml-1 appearance-none text-[12px] bg-transparent border-none pl-1 pr-3 py-0.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer text-current"
                                     title="Skill level"
                                 >
                                     {SKILL_LEVELS.map(level => (
@@ -271,12 +272,9 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
                                 setShowSuggestions(filtered.length > 0);
                             }
                         }}
-                        onBlur={() => {
-                            // Delay hiding suggestions to allow clicking
-                            setTimeout(() => setShowSuggestions(false), 200);
-                        }}
+                        onBlur={() => setShowSuggestions(false)}
                         placeholder={skills.length === 0 ? "Add skills (e.g., React, Python)" : "Add more..."}
-                        className="flex-1 min-w-[110px] outline-none bg-transparent text-[13px] text-ink placeholder-[#8A95AA]"
+                        className="flex-1 min-w-[110px] outline-none bg-transparent text-[16px] sm:text-[13px] text-ink placeholder-[#8A95AA]"
                     />
                 )}
             </div>
@@ -289,8 +287,9 @@ const SkillTagInput: React.FC<SkillTagInputProps> = ({
                             <button
                                 key={index}
                                 type="button"
+                                onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => addSkill(suggestion)}
-                                className="w-full text-left px-3 py-2 text-[13px] text-ink hover:bg-canvas focus:bg-canvas focus:outline-none transition-colors"
+                                className="w-full text-left px-3 py-2 text-[13px] text-ink hover:bg-canvas focus:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent transition-colors"
                             >
                                 {suggestion}
                             </button>
@@ -529,11 +528,24 @@ export const SkillsEditor: React.FC<SkillsEditorProps> = ({
         if (savedCategories) {
             try {
                 const parsed = JSON.parse(savedCategories) as SkillCategory[];
-                const savedSkillIds = new Set(parsed.flatMap((cat: SkillCategory) => cat.skills.map(s => s.id)));
-                const currentSkillIds = new Set(skillsList.map(s => s.id));
+                const savedSkills = parsed.flatMap((cat: SkillCategory) =>
+                    cat.skills.map(s => ({ ...s, category: cat.categoryName }))
+                );
+                const currentById = new Map(skillsList.map(s => [s.id, s]));
 
-                if (savedSkillIds.size === currentSkillIds.size &&
-                    [...savedSkillIds].every(id => currentSkillIds.has(id))) {
+                const allMatch =
+                    savedSkills.length === skillsList.length &&
+                    savedSkills.every(s => {
+                        const cur = currentById.get(s.id);
+                        return (
+                            cur &&
+                            cur.name === s.name &&
+                            (cur.category || "Other") === (s.category || "Other") &&
+                            cur.level === s.level
+                        );
+                    });
+
+                if (allMatch) {
                     return parsed;
                 }
             } catch (e) {

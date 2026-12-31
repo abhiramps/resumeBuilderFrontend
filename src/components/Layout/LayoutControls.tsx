@@ -6,6 +6,7 @@ import { LayoutSettings } from '../../types/resume.types';
 import { frontendResumeToBackendContent } from '../../utils/resumeConverter';
 import { Button } from '../UI/Button';
 import { Modal } from '../UI/Modal';
+import { NativeSelect } from '../UI/NativeSelect';
 import { Check, ArrowRight, ChevronUp, RotateCcw } from 'lucide-react';
 
 type Unit = 'inches' | 'mm';
@@ -87,6 +88,8 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSaveRef = useRef<(() => void) | null>(null);
   const lastLayoutRef = useRef(resume.layout);
+  const latestResumeRef = useRef(resume);
+  latestResumeRef.current = resume;
 
   const debouncedSave = useCallback(
     (updatedLayout: LayoutSettings) => {
@@ -96,7 +99,7 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
         pendingSaveRef.current = null;
         debounceTimerRef.current = null;
         const content = frontendResumeToBackendContent({
-          ...resume,
+          ...latestResumeRef.current,
           layout: updatedLayout,
         });
         Promise.resolve(updateResume({ content })).catch(() => {});
@@ -104,7 +107,7 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
       pendingSaveRef.current = commit;
       debounceTimerRef.current = setTimeout(commit, 900);
     },
-    [currentResume, resume, updateResume]
+    [currentResume, updateResume]
   );
 
   useEffect(() => {
@@ -242,28 +245,21 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
         </div>
 
         {/* Typeface */}
-        <div className="space-y-1.5">
-          <label
-            htmlFor="design-typeface"
-            className="block text-[13px] font-semibold text-ink"
-          >
-            Typeface
-          </label>
-          <select
-            id="design-typeface"
-            value={primaryTypeface}
-            onChange={(e) =>
-              dispatch({ type: 'UPDATE_FONT_FAMILY', payload: e.target.value })
-            }
-            className="w-full min-h-[46px] px-3.5 bg-surface border border-border-ui-strong rounded-control text-[14px] text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent cursor-pointer"
-          >
-            {TYPEFACES.map((font) => (
-              <option key={font} value={font}>
-                {font}
-              </option>
-            ))}
-          </select>
-        </div>
+        <NativeSelect
+          id="design-typeface"
+          label="Typeface"
+          value={primaryTypeface}
+          onChange={(e) =>
+            dispatch({ type: 'UPDATE_FONT_FAMILY', payload: e.target.value })
+          }
+          className="min-h-[44px] border-border-ui-strong"
+        >
+          {TYPEFACES.map((font) => (
+            <option key={font} value={font}>
+              {font}
+            </option>
+          ))}
+        </NativeSelect>
 
         {/* Text Size */}
         <div className="space-y-2">
@@ -362,7 +358,7 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
                   onChange={(e) =>
                     handleSingleMarginChange('top', parseFloat(e.target.value))
                   }
-                  className="w-full h-2 bg-border-ui rounded-lg appearance-none cursor-pointer accent-accent"
+                  className="rb-range w-full"
                 />
                 <div className="flex justify-between text-[11px] text-ink-muted">
                   <span>{unit === 'inches' ? '0.10"' : '2.5 mm'}</span>
@@ -395,7 +391,7 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
                       onChange={(e) =>
                         handleSingleMarginChange(side, parseFloat(e.target.value))
                       }
-                      className="w-full h-2 bg-border-ui rounded-lg appearance-none cursor-pointer accent-accent"
+                      className="rb-range w-full"
                     />
                   </div>
                 ))}
@@ -487,13 +483,14 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
                         onChange={(e) => {
                           const v = parseFloat(e.target.value);
                           if (!Number.isNaN(v)) {
+                            const clamped = Math.max(min, Math.min(max, v));
                             dispatch({
                               type: 'UPDATE_FONT_SIZES',
-                              payload: { [key]: v },
+                              payload: { [key]: clamped },
                             });
                           }
                         }}
-                        className="w-full min-h-[40px] px-3 bg-surface border border-border-ui-strong rounded-control text-[14px] text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                        className="w-full min-h-[40px] px-3 bg-surface border border-border-ui-strong rounded-control text-[16px] sm:text-[14px] text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                       />
                     </label>
                   ))}
@@ -521,7 +518,7 @@ export const LayoutControls: React.FC<LayoutControlsProps> = ({ onOpenTemplates 
                       payload: { sectionSpacing: Number(e.target.value) },
                     })
                   }
-                  className="w-full accent-accent cursor-pointer"
+                  className="rb-range w-full"
                 />
               </div>
 

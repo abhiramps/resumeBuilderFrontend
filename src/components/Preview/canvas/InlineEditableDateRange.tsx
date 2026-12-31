@@ -72,6 +72,8 @@ export const InlineEditableDateRange: React.FC<InlineEditableDateRangeProps> = (
         ref={triggerRef}
         role="button"
         tabIndex={0}
+        aria-expanded={isOpen}
+        aria-haspopup="dialog"
         onClick={(e: React.MouseEvent) => {
           e.stopPropagation();
           setIsOpen((prev) => !prev);

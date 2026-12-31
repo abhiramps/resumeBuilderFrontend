@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Search, ChevronLeft, ChevronRight, Globe } from 'lucide-react';
 import { adminService } from '../../services/admin.service';
 import { InlineAlert } from '../../components/UI/InlineAlert';
+import { NativeSelect } from '../../components/UI/NativeSelect';
 import { presentError } from '../../utils/errorMessages';
 
 export const AdminResumesPage: React.FC = () => {
@@ -45,31 +46,34 @@ export const AdminResumesPage: React.FC = () => {
 
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
+            aria-label="Search resumes by title or owner email"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
             }}
             placeholder="Search by resume title or owner email..."
-            className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
+            className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-surface border border-border-ui rounded-control text-[16px] sm:text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
           />
         </div>
-        <select
+        <NativeSelect
+          selectSize="sm"
+          aria-label="Filter by resume status"
+          containerClassName="sm:w-44"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
         >
           <option value="">All Status</option>
           <option value="draft">Draft</option>
           <option value="published">Published</option>
-        </select>
-        <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 px-2">
+        </NativeSelect>
+        <label className="inline-flex items-center gap-2 text-xs font-medium text-ink-subtle px-2 min-h-[38px] cursor-pointer">
           <input
             type="checkbox"
             checked={includeDeleted}
@@ -183,16 +187,20 @@ export const AdminResumesPage: React.FC = () => {
             </span>
             <div className="flex items-center gap-2">
               <button
+                type="button"
+                aria-label="Previous page"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="p-1.5 rounded border border-slate-200 disabled:opacity-40"
+                className="w-8 h-8 rounded-control border border-border-ui flex items-center justify-center disabled:opacity-40 hover:bg-canvas"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
+                type="button"
+                aria-label="Next page"
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="p-1.5 rounded border border-slate-200 disabled:opacity-40"
+                className="w-8 h-8 rounded-control border border-border-ui flex items-center justify-center disabled:opacity-40 hover:bg-canvas"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

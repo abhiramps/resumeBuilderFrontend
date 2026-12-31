@@ -1,8 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, Check, Crown, FileText, Sparkles, X } from 'lucide-react';
 import { useUpgradePrompt } from '../../contexts/UpgradePromptContext';
 import { usePublicConfig } from '../../hooks/useTemplates';
 import { formatLimitValue, normalizePlanLimits } from '../../utils/planFormatting';
+import { useModalA11y } from '../../utils/modalA11y';
 import { Button } from './Button';
 
 interface UpgradePromptModalProps {
@@ -12,15 +14,11 @@ interface UpgradePromptModalProps {
 export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({ onNavigate }) => {
   const { prompt, closeUpgradePrompt } = useUpgradePrompt();
   const { data: publicConfig } = usePublicConfig();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!prompt) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeUpgradePrompt();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [prompt, closeUpgradePrompt]);
+  useModalA11y(Boolean(prompt), dialogRef, {
+    onClose: closeUpgradePrompt,
+  });
 
   if (!prompt) return null;
 
@@ -92,16 +90,18 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({ onNaviga
       ? Sparkles
       : Crown;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-ink/50 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-ink/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="upgrade-prompt-title"
       onClick={closeUpgradePrompt}
     >
       <div
-        className="w-full max-w-md rounded-hero bg-surface border border-border-ui shadow-xl overflow-hidden"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-md rounded-hero bg-surface border border-border-ui shadow-xl overflow-hidden focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-6 pt-6 pb-4 flex items-start justify-between gap-4">
@@ -127,7 +127,7 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({ onNaviga
             type="button"
             onClick={closeUpgradePrompt}
             aria-label="Close upgrade dialog"
-            className="p-1.5 rounded-control text-ink-subtle hover:text-ink hover:bg-canvas transition-colors"
+            className="w-9 h-9 -mr-1 -mt-1 rounded-control flex items-center justify-center text-ink-subtle hover:text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <X className="w-4 h-4" />
           </button>
@@ -195,6 +195,7 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({ onNaviga
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

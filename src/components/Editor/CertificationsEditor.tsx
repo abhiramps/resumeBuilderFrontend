@@ -104,20 +104,22 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
     const [expiryMonth, setExpiryMonth] = useState<string | undefined>(undefined);
     const [expiryYear, setExpiryYear] = useState<string | undefined>(undefined);
 
-    // Update local state when prop changes (e.g., when switching entries)
+    // Update local state when prop changes (e.g., switching entries, canvas edit, or undo/redo)
     useEffect(() => {
+        if (Object.keys(pendingUpdatesRef.current).length > 0 && localCertificationRef.current.id === certification.id) {
+            return;
+        }
         setLocalCertification(certification);
         localCertificationRef.current = certification;
         pendingUpdatesRef.current = {};
         setDoesNotExpire(!certification.expiryDate);
-        // Parse and set date selections
         const [iYear, iMonth] = certification.issueDate ? certification.issueDate.split("-") : [undefined, undefined];
         const [eYear, eMonth] = certification.expiryDate ? certification.expiryDate.split("-") : [undefined, undefined];
         setIssueMonth(iMonth);
         setIssueYear(iYear);
         setExpiryMonth(eMonth);
         setExpiryYear(eYear);
-    }, [certification.id]);
+    }, [certification]);
 
     const flushPendingUpdatesRef = useRef<() => void>(() => {});
 

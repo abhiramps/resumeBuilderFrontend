@@ -7,18 +7,28 @@ import { useTemplates } from '../../hooks/useTemplates';
 import { backendToFrontendResume } from '../../utils/resumeConverter';
 import { ResumePreview } from '../../components/Preview/ResumePreview';
 import { InlineAlert } from '../../components/UI/InlineAlert';
+import { Modal } from '../../components/UI/Modal';
+import { Button } from '../../components/UI/Button';
+import { NativeSelect } from '../../components/UI/NativeSelect';
 import { presentError } from '../../utils/errorMessages';
 
 export const AdminResumeDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
-  const { templates } = useTemplates();
+  const { templates: publicTemplates } = useTemplates();
+  const adminTemplatesQuery = useQuery({
+    queryKey: ['admin', 'templates'],
+    queryFn: () => adminService.listTemplates(),
+  });
+  const templates = adminTemplatesQuery.data || publicTemplates;
 
   const [title, setTitle] = useState('');
   const [templateId, setTemplateId] = useState('professional');
   const [status, setStatus] = useState<'draft' | 'published'>('draft');
   const [isPublic, setIsPublic] = useState(false);
   const [contentJson, setContentJson] = useState('{}');
+  const [isDirty, setIsDirty] = useState(false);
+  const [confirmDeleteRestore, setConfirmDeleteRestore] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -30,14 +40,14 @@ export const AdminResumeDetailPage: React.FC = () => {
   });
 
   useEffect(() => {
-    if (resumeQuery.data) {
+    if (resumeQuery.data && !isDirty) {
       setTitle(resumeQuery.data.title);
       setTemplateId(resumeQuery.data.templateId);
       setStatus(resumeQuery.data.status === 'published' ? 'published' : 'draft');
       setIsPublic(resumeQuery.data.isPublic);
       setContentJson(JSON.stringify(resumeQuery.data.content || {}, null, 2));
     }
-  }, [resumeQuery.data]);
+  }, [resumeQuery.data, isDirty]);
 
   const { parsedContent, jsonError } = useMemo(() => {
     try {
@@ -75,14 +85,18 @@ export const AdminResumeDetailPage: React.FC = () => {
         changesSummary: 'Edited via Admin CMS',
       }),
     onSuccess: () => {
+      setIsDirty(false);
       queryClient.invalidateQueries({ queryKey: ['admin', 'resumes'] });
       setFeedback({
         type: 'success',
         message: 'Resume updated (automatic backup version saved).',
       });
     },
-    onError: (err: any) => {
-      setFeedback({ type: 'error', message: err.message || 'Failed to update resume.' });
+    onError: (err: unknown) => {
+      setFeedback({
+        type: 'error',
+        message: presentError(err, { fallbackMessage: 'Failed to update resume.' }).message,
+      });
     },
   });
 
@@ -90,11 +104,16 @@ export const AdminResumeDetailPage: React.FC = () => {
     mutationFn: (restore: boolean) =>
       restore ? adminService.restoreResume(id!) : adminService.deleteResume(id!),
     onSuccess: (res) => {
+      setConfirmDeleteRestore(false);
       queryClient.invalidateQueries({ queryKey: ['admin', 'resumes'] });
       setFeedback({ type: 'success', message: res.message });
     },
-    onError: (err: any) => {
-      setFeedback({ type: 'error', message: err.message || 'Action failed.' });
+    onError: (err: unknown) => {
+      setConfirmDeleteRestore(false);
+      setFeedback({
+        type: 'error',
+        message: presentError(err, { fallbackMessage: 'Action failed.' }).message,
+      });
     },
   });
 
@@ -137,15 +156,16 @@ export const AdminResumeDetailPage: React.FC = () => {
         <div className="flex items-center gap-3">
           <Link
             to="/admin/resumes"
-            className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            aria-label="Back to resumes"
+            className="w-9 h-9 rounded-control border border-border-ui bg-surface flex items-center justify-center text-ink-subtle hover:bg-canvas"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">{r.title}</h1>
-            <p className="text-xs text-slate-500">
+            <h1 className="text-xl font-bold text-ink">{r.title}</h1>
+            <p className="text-xs text-ink-muted">
               Owner:{' '}
-              <Link to={`/admin/users/${r.user.id}`} className="text-blue-600 hover:underline">
+              <Link to={`/admin/users/${r.user.id}`} className="text-accent hover:underline">
                 {r.user.fullName || r.user.email}
               </Link>{' '}
               • v{r.version}
@@ -155,11 +175,13 @@ export const AdminResumeDetailPage: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => deleteOrRestoreMutation.mutate(Boolean(r.deletedAt))}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border ${
+            type="button"
+            disabled={deleteOrRestoreMutation.isPending}
+            onClick={() => setConfirmDeleteRestore(true)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-control text-xs font-semibold border disabled:opacity-40 ${
               r.deletedAt
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                : 'border-rose-200 bg-rose-50 text-rose-700'
+                ? 'border-success/30 bg-success-soft text-success'
+                : 'border-danger/30 bg-danger-soft text-danger'
             }`}
           >
             {r.deletedAt ? (
@@ -173,27 +195,26 @@ export const AdminResumeDetailPage: React.FC = () => {
             )}
           </button>
 
-          <button
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            loading={saveMutation.isPending}
+            disabled={Boolean(jsonError)}
             onClick={() => saveMutation.mutate()}
-            disabled={saveMutation.isPending || Boolean(jsonError)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg"
+            leftIcon={<Save className="w-4 h-4" />}
           >
-            <Save className="w-4 h-4" />
-            {saveMutation.isPending ? 'Saving...' : 'Save Changes'}
-          </button>
+            Save Changes
+          </Button>
         </div>
       </div>
 
       {feedback && (
-        <div
-          className={`p-3.5 rounded-lg text-sm border ${
-            feedback.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
-          }`}
-        >
-          {feedback.message}
-        </div>
+        <InlineAlert
+          variant={feedback.type}
+          message={feedback.message}
+          onDismiss={() => setFeedback(null)}
+        />
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
@@ -202,66 +223,85 @@ export const AdminResumeDetailPage: React.FC = () => {
           <h2 className="text-sm font-semibold text-slate-900">Metadata & Content</h2>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Title</label>
+            <label htmlFor="admin-resume-title" className="block text-xs font-semibold text-ink mb-1">
+              Title
+            </label>
             <input
+              id="admin-resume-title"
               type="text"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+              onChange={(e) => {
+                setIsDirty(true);
+                setTitle(e.target.value);
+              }}
+              className="w-full px-3 py-2 border border-border-ui rounded-control text-[16px] sm:text-sm bg-surface text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Template</label>
-              <select
-                value={templateId}
-                onChange={(e) => setTemplateId(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-              >
-                {!templates.some((t) => t.slug === templateId) && templateId && (
-                  <option value={templateId}>{templateId} (archived / inactive)</option>
-                )}
-                {templates.map((t) => (
-                  <option key={t.slug} value={t.slug}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Status</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as 'draft' | 'published')}
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
-              >
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-              </select>
-            </div>
+            <NativeSelect
+              id="admin-resume-template"
+              label="Template"
+              selectSize="sm"
+              value={templateId}
+              onChange={(e) => {
+                setIsDirty(true);
+                setTemplateId(e.target.value);
+              }}
+            >
+              {!templates.some((t) => t.slug === templateId) && templateId && (
+                <option value={templateId}>{templateId} (archived / inactive)</option>
+              )}
+              {templates.map((t) => (
+                <option key={t.slug} value={t.slug}>
+                  {t.name}
+                  {'isActive' in t && t.isActive === false ? ' (Hidden)' : ''}
+                </option>
+              ))}
+            </NativeSelect>
+            <NativeSelect
+              id="admin-resume-status"
+              label="Status"
+              selectSize="sm"
+              value={status}
+              onChange={(e) => {
+                setIsDirty(true);
+                setStatus(e.target.value as 'draft' | 'published');
+              }}
+            >
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+            </NativeSelect>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+          <label className="inline-flex items-center gap-2 text-xs text-ink-subtle cursor-pointer">
             <input
               type="checkbox"
               checked={isPublic}
-              onChange={(e) => setIsPublic(e.target.checked)}
+              onChange={(e) => {
+                setIsDirty(true);
+                setIsPublic(e.target.checked);
+              }}
             />
             Public share link enabled
           </label>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="admin-resume-json" className="block text-xs font-semibold text-ink mb-1">
               Resume Content (JSON)
             </label>
             <textarea
+              id="admin-resume-json"
               rows={16}
+              spellCheck={false}
               value={contentJson}
-              onChange={(e) => setContentJson(e.target.value)}
-              className="w-full font-mono text-xs p-3 border border-slate-200 rounded-lg bg-slate-900 text-emerald-300"
+              onChange={(e) => {
+                setIsDirty(true);
+                setContentJson(e.target.value);
+              }}
+              className="w-full font-mono text-xs p-3 border border-border-ui rounded-control bg-ink text-emerald-300 focus:outline-none focus:ring-2 focus:ring-accent/25"
             />
-            {jsonError && <p className="text-xs text-rose-600 mt-1">{jsonError}</p>}
+            {jsonError && <p className="text-xs text-danger mt-1">{jsonError}</p>}
           </div>
 
           {/* Automatic Backup & Version History */}
@@ -312,6 +352,40 @@ export const AdminResumeDetailPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      <Modal
+        isOpen={confirmDeleteRestore}
+        onClose={() => {
+          if (!deleteOrRestoreMutation.isPending) setConfirmDeleteRestore(false);
+        }}
+        disableClose={deleteOrRestoreMutation.isPending}
+        title={r.deletedAt ? 'Restore resume?' : 'Soft-delete resume?'}
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-ink-muted leading-relaxed">
+            {r.deletedAt
+              ? `Restore "${r.title}" back to ${r.user.email}'s active resumes?`
+              : `Soft-delete "${r.title}" owned by ${r.user.email}? It will be hidden from the user until restored.`}
+          </p>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <Button
+              variant="secondary"
+              disabled={deleteOrRestoreMutation.isPending}
+              onClick={() => setConfirmDeleteRestore(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={r.deletedAt ? 'primary' : 'danger'}
+              loading={deleteOrRestoreMutation.isPending}
+              onClick={() => deleteOrRestoreMutation.mutate(Boolean(r.deletedAt))}
+            >
+              {r.deletedAt ? 'Restore resume' : 'Soft delete'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

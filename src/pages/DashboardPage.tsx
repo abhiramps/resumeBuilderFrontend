@@ -19,10 +19,10 @@ import { AppShell } from '../components/Layout/AppShell';
 import { Button } from '../components/UI/Button';
 import { InlineAlert } from '../components/UI/InlineAlert';
 import { Modal } from '../components/UI/Modal';
+import { NativeSelect } from '../components/UI/NativeSelect';
 import { CreateResumeWizardModal } from '../components/UI/CreateResumeWizardModal';
 import { ImportExportModal } from '../components/UI/ImportExportModal';
 import { ImportResumeModal } from '../components/UI/ImportResumeModal';
-import { EmailVerificationBanner } from '../components/UI/EmailVerificationBanner';
 import { LiveResumeThumbnail, getTemplateBackdropColor } from '../components/Templates/LiveResumeThumbnail';
 import { SEO } from '../components/common/SEO';
 import type { ResumeResponse } from '../types/api.types';
@@ -71,8 +71,9 @@ function formatRelativeDate(dateStr?: string): string {
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, isEmailVerified } = useAuth();
+  const { user, isEmailVerified, resendVerificationEmail } = useAuth();
   const toast = useToast();
+  const [resendingVerification, setResendingVerification] = useState(false);
   const { showUpgradePrompt } = useUpgradePrompt();
   const { templates } = useTemplates();
   const { data: publicConfig } = usePublicConfig();
@@ -90,7 +91,7 @@ export const DashboardPage: React.FC = () => {
     duplicateResume,
   } = useResumeBackend();
 
-  const billingEnabled = publicConfig?.billing?.enabled !== false;
+  const billingEnabled = Boolean(publicConfig?.billing?.enabled);
   const isAdminUser = user?.role === 'admin' || user?.role === 'super_admin';
   const resumeLimitInfo = useMemo(() => {
     if (isAdminUser) return null;
@@ -247,9 +248,11 @@ export const DashboardPage: React.FC = () => {
     try {
       await deleteResume(resumeToDelete.id);
       setResumeToDelete(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to delete resume:', err);
-      setDeleteError(err?.message || 'Failed to delete resume. Please try again.');
+      setDeleteError(
+        presentError(err, { fallbackMessage: 'Failed to delete resume. Please try again.' }).message
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -304,14 +307,6 @@ export const DashboardPage: React.FC = () => {
   return (
     <AppShell activeNav="resumes">
       <SEO title="My resumes" noindex />
-
-      {/* Email Verification Banner (avoid outer wrapper spacing when banner returns null) */}
-      {!isEmailVerified && user && (
-        <EmailVerificationBanner
-          email={user.email}
-          className="mb-6 rounded-card border border-border-ui shadow-none"
-        />
-      )}
 
       {/* Page Title & Primary Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 sm:gap-4 mb-6">
@@ -554,9 +549,9 @@ export const DashboardPage: React.FC = () => {
               </button>
             </div>
 
-            {/* Desktop Search, Sort & View Options */}
-            <div className={`${showMobileSearch ? 'flex' : 'hidden md:flex'} flex-col sm:flex-row items-stretch sm:items-center gap-2.5`}>
-              <div className="relative flex-1 sm:w-[230px]">
+            {/* Desktop & Mobile Search, Sort & View Options (Sort & View always accessible on mobile!) */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div className={`${showMobileSearch ? 'block' : 'hidden md:block'} relative flex-1 sm:w-[230px]`}>
                 <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
@@ -564,14 +559,14 @@ export const DashboardPage: React.FC = () => {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search resumes..."
                   aria-label="Search resumes"
-                  className="w-full min-h-[42px] pl-10 pr-8 bg-surface border border-border-ui rounded-control text-[14px] text-ink placeholder-[#8A95AA] focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                  className="w-full min-h-[42px] pl-10 pr-8 bg-surface border border-border-ui rounded-control text-[16px] sm:text-[14px] text-ink placeholder-[#8A95AA] focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Clear search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-ink-muted hover:text-ink"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded flex items-center justify-center text-ink-muted hover:text-ink"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -579,16 +574,16 @@ export const DashboardPage: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2">
-                <select
+                <NativeSelect
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as SortOption)}
                   aria-label="Sort resumes"
-                  className="flex-1 sm:flex-none min-h-[42px] px-3.5 bg-surface border border-border-ui rounded-control text-[14px] font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent cursor-pointer"
+                  containerClassName="flex-1 sm:flex-none sm:min-w-[160px]"
                 >
                   <option value="recent">Recent first ↓</option>
                   <option value="oldest">Oldest first ↑</option>
                   <option value="title">Name A–Z</option>
-                </select>
+                </NativeSelect>
 
                 {/* View options popover (Grid/List & Bulk Select) */}
                 <div className="relative" ref={viewOptionsRef}>
@@ -971,17 +966,17 @@ export const DashboardPage: React.FC = () => {
             setDeleteError(null);
           }
         }}
+        disableClose={isDeleting}
         title="Delete resume"
         size="sm"
       >
         <div className="space-y-4">
           {deleteError && (
-            <div
-              role="alert"
-              className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
-            >
-              {deleteError}
-            </div>
+            <InlineAlert
+              variant="error"
+              message={deleteError}
+              onDismiss={() => setDeleteError(null)}
+            />
           )}
           <p className="text-[14px] text-ink-muted leading-relaxed">
             Are you sure you want to permanently delete{' '}
@@ -1019,13 +1014,30 @@ export const DashboardPage: React.FC = () => {
                 <Lock className="w-5 h-5" />
               </div>
               <p className="text-[14px] text-ink-muted leading-relaxed">
-                Please verify your email address before exporting resumes.
+                Please verify <strong className="text-ink">{user.email}</strong> before exporting resumes.
               </p>
             </div>
-            <EmailVerificationBanner email={user.email} className="rounded-control" />
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2.5 pt-1">
               <Button variant="secondary" onClick={() => setShowVerificationModal(false)}>
                 Close
+              </Button>
+              <Button
+                variant="primary"
+                loading={resendingVerification}
+                onClick={async () => {
+                  setResendingVerification(true);
+                  try {
+                    await resendVerificationEmail(user.email);
+                    toast.success(`Verification email sent to ${user.email}.`);
+                    setShowVerificationModal(false);
+                  } catch (err) {
+                    toast.fromError(err, { fallbackMessage: 'Could not resend verification email.' });
+                  } finally {
+                    setResendingVerification(false);
+                  }
+                }}
+              >
+                Resend verification email
               </Button>
             </div>
           </div>
@@ -1076,7 +1088,8 @@ const ResumeActionMenu: React.FC<ResumeActionMenuProps> = ({
   onDelete,
 }) => (
   <div
-    className="absolute right-0 bottom-full mb-1.5 w-48 bg-surface border border-border-ui rounded-card shadow-lg py-1.5 z-40"
+    role="menu"
+    className="absolute right-0 top-full mt-1.5 w-48 bg-surface border border-border-ui rounded-card shadow-lg py-1.5 z-40"
     onClick={(e) => e.stopPropagation()}
   >
     <button

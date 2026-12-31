@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Search, ChevronLeft, ChevronRight, Shield, UserCheck, UserX } from 'lucide-react';
 import { adminService } from '../../services/admin.service';
 import { InlineAlert } from '../../components/UI/InlineAlert';
+import { NativeSelect } from '../../components/UI/NativeSelect';
 import { presentError } from '../../utils/errorMessages';
 
 export const AdminUsersPage: React.FC = () => {
@@ -48,56 +49,60 @@ export const AdminUsersPage: React.FC = () => {
       {/* Filters */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="relative lg:col-span-2">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
+            aria-label="Search users by email or full name"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
             }}
             placeholder="Search by email or full name..."
-            className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
+            className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-surface border border-border-ui rounded-control text-[16px] sm:text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
           />
         </div>
-        <select
+        <NativeSelect
+          selectSize="sm"
+          aria-label="Filter by role"
           value={role}
           onChange={(e) => {
             setRole(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
         >
           <option value="">All Roles</option>
           <option value="user">User</option>
           <option value="admin">Admin</option>
           <option value="super_admin">Super Admin</option>
-        </select>
-        <select
+        </NativeSelect>
+        <NativeSelect
+          selectSize="sm"
+          aria-label="Filter by subscription tier"
           value={tier}
           onChange={(e) => {
             setTier(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
         >
           <option value="">All Tiers</option>
           <option value="free">Free</option>
           <option value="pro">Pro</option>
           <option value="enterprise">Enterprise</option>
-        </select>
-        <select
+        </NativeSelect>
+        <NativeSelect
+          selectSize="sm"
+          aria-label="Filter by account status"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
         >
           <option value="">All Status</option>
           <option value="true">Active</option>
           <option value="false">Suspended</option>
-        </select>
+        </NativeSelect>
       </div>
 
       {usersQuery.isError && (
@@ -196,16 +201,20 @@ export const AdminUsersPage: React.FC = () => {
             </span>
             <div className="flex items-center gap-2">
               <button
+                type="button"
+                aria-label="Previous page"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="p-1.5 rounded border border-slate-200 disabled:opacity-40 hover:bg-slate-50"
+                className="w-8 h-8 rounded-control border border-border-ui flex items-center justify-center disabled:opacity-40 hover:bg-canvas"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
+                type="button"
+                aria-label="Next page"
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="p-1.5 rounded border border-slate-200 disabled:opacity-40 hover:bg-slate-50"
+                className="w-8 h-8 rounded-control border border-border-ui flex items-center justify-center disabled:opacity-40 hover:bg-canvas"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

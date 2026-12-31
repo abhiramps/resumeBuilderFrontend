@@ -47,6 +47,30 @@ export interface ButtonProps
  * </Button>
  * ```
  */
+const ButtonSpinner: React.FC = () => (
+  <svg
+    className="animate-spin h-4 w-4"
+    xmlns="http://www.w3.org/2000/svg"
+    fill="none"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <circle
+      className="opacity-25"
+      cx="12"
+      cy="12"
+      r="10"
+      stroke="currentColor"
+      strokeWidth="4"
+    />
+    <path
+      className="opacity-75"
+      fill="currentColor"
+      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+    />
+  </svg>
+);
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
@@ -67,7 +91,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     // Base styles
     const baseStyles = `
-      inline-flex items-center justify-center font-semibold rounded-control
+      relative inline-flex items-center justify-center font-semibold rounded-control
       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2
       transition-colors duration-150 select-none
       ${fullWidth ? "w-full" : ""}
@@ -109,30 +133,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       lg: "px-6 py-3 text-[15px] min-h-[48px]",
     };
 
-    // Loading spinner component
-    const LoadingSpinner = () => (
-      <svg
-        className="animate-spin -ml-1 mr-2 h-4 w-4"
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-      >
-        <circle
-          className="opacity-25"
-          cx="12"
-          cy="12"
-          r="10"
-          stroke="currentColor"
-          strokeWidth="4"
-        />
-        <path
-          className="opacity-75"
-          fill="currentColor"
-          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-        />
-      </svg>
-    );
-
     return (
       <button
         ref={ref}
@@ -144,15 +144,26 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         `}
         disabled={isDisabled}
         aria-disabled={isDisabled}
+        aria-busy={loading || undefined}
         {...props}
       >
-        {loading && <LoadingSpinner />}
-        {!loading && leftIcon && (
-          <span className="mr-2 flex-shrink-0">{leftIcon}</span>
+        {loading && (
+          <span className="absolute inset-0 flex items-center justify-center">
+            <ButtonSpinner />
+          </span>
         )}
-        <span className={`${loading ? "opacity-0" : ""} flex items-center`}>{children}</span>
-        {!loading && rightIcon && (
-          <span className="ml-2 flex-shrink-0">{rightIcon}</span>
+        {leftIcon && (
+          <span className={`mr-2 flex-shrink-0 ${loading ? "opacity-0" : ""}`}>
+            {leftIcon}
+          </span>
+        )}
+        <span className={`${loading ? "opacity-0" : ""} flex items-center`}>
+          {children}
+        </span>
+        {rightIcon && (
+          <span className={`ml-2 flex-shrink-0 ${loading ? "opacity-0" : ""}`}>
+            {rightIcon}
+          </span>
         )}
       </button>
     );

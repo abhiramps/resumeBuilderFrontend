@@ -30,7 +30,7 @@ import { Check, CreditCard, Crown, ExternalLink } from 'lucide-react';
 export const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout, refreshAuth } = useAuth();
-  const { resumes } = useResumeBackend();
+  const { resumes, listResumes } = useResumeBackend();
   const { replayTutorial } = useReplayTutorial();
 
   const [formData, setFormData] = useState({
@@ -101,9 +101,12 @@ export const ProfilePage: React.FC = () => {
       await authService.updateProfile({ fullName: trimmedName });
       await refreshAuth().catch(() => {});
       setSaveMessage('Account details saved.');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to update profile:', err);
-      setSaveError(err?.message || 'Failed to save account details. Please try again.');
+      setSaveError(
+        presentError(err, { fallbackMessage: 'Failed to save account details. Please try again.' })
+          .message
+      );
     } finally {
       setIsSaving(false);
     }
@@ -121,9 +124,12 @@ export const ProfilePage: React.FC = () => {
       await authService.deleteAccount();
       await logout({ localOnly: true }).catch(() => {});
       navigate('/login');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to delete account:', err);
-      setDeleteError(err?.message || 'Failed to delete account. Please try again.');
+      setDeleteError(
+        presentError(err, { fallbackMessage: 'Failed to delete account. Please try again.' })
+          .message
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -163,12 +169,7 @@ export const ProfilePage: React.FC = () => {
           />
 
           {saveError && (
-            <div
-              role="alert"
-              className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
-            >
-              {saveError}
-            </div>
+            <InlineAlert variant="error" message={saveError} onDismiss={() => setSaveError(null)} />
           )}
 
           {saveMessage && (
@@ -188,10 +189,19 @@ export const ProfilePage: React.FC = () => {
                 type="button"
                 variant="secondary"
                 fullWidth
-                onClick={() => {
+                onClick={async () => {
                   replayTutorial();
-                  if (resumes.length > 0) {
-                    const latest = [...resumes].sort(
+                  let list = resumes;
+                  if (list.length === 0) {
+                    try {
+                      await listResumes({ limit: 5 });
+                    } catch {
+                      // Fall back to dashboard tour
+                    }
+                    list = resumes;
+                  }
+                  if (list.length > 0) {
+                    const latest = [...list].sort(
                       (a, b) =>
                         new Date(b.updatedAt || b.createdAt).getTime() -
                         new Date(a.updatedAt || a.createdAt).getTime()
@@ -215,19 +225,6 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
         </form>
-
-        <div className="mt-10 pt-2">
-          <button
-            type="button"
-            onClick={() => {
-              setDeleteConfirmText('');
-              setShowDeleteModal(true);
-            }}
-            className="text-[14px] font-semibold text-danger hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger rounded-control py-1"
-          >
-            Delete account...
-          </button>
-        </div>
 
         {/* Subscription & Billing Section */}
         {showBillingCard && (
@@ -286,10 +283,10 @@ export const ProfilePage: React.FC = () => {
                         <span
                           className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
                             subSummary?.status === 'active' || subSummary?.status === 'trialing'
-                              ? 'bg-emerald-100 text-emerald-700'
+                              ? 'bg-success-soft text-success'
                               : subSummary?.status === 'past_due'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-slate-100 text-slate-600'
+                                ? 'bg-warning-soft text-warning'
+                                : 'bg-canvas text-ink-muted'
                           }`}
                         >
                           {subSummary?.subscription?.cancelAtPeriodEnd
@@ -364,10 +361,12 @@ export const ProfilePage: React.FC = () => {
                           try {
                             const { url } = await portalMutation.mutateAsync();
                             window.location.href = url;
-                          } catch (err: any) {
+                          } catch (err: unknown) {
                             setBillingFeedback({
                               type: 'error',
-                              message: err?.message || 'Unable to open Stripe billing portal.',
+                              message: presentError(err, {
+                                fallbackMessage: 'Unable to open Stripe billing portal.',
+                              }).message,
                             });
                           }
                         }}
@@ -393,10 +392,12 @@ export const ProfilePage: React.FC = () => {
                                 type: 'success',
                                 message: 'Your subscription has been resumed.',
                               });
-                            } catch (err: any) {
+                            } catch (err: unknown) {
                               setBillingFeedback({
                                 type: 'error',
-                                message: err?.message || 'Failed to resume subscription.',
+                                message: presentError(err, {
+                                  fallbackMessage: 'Failed to resume subscription.',
+                                }).message,
                               });
                             }
                           }}
@@ -461,6 +462,21 @@ export const ProfilePage: React.FC = () => {
             </div>
           </section>
         )}
+
+        {/* Danger Zone (always placed at the bottom of Account Settings) */}
+        <div className="mt-10 pt-6 border-t border-border-ui">
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteConfirmText('');
+              setDeleteError(null);
+              setShowDeleteModal(true);
+            }}
+            className="text-[14px] font-semibold text-danger hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger rounded-control py-1"
+          >
+            Delete account…
+          </button>
+        </div>
       </div>
 
       {/* Cancel Subscription Confirmation Modal */}
@@ -472,6 +488,7 @@ export const ProfilePage: React.FC = () => {
             setCancelSubError(null);
           }
         }}
+        disableClose={cancelSubMutation.isPending}
         title="Cancel subscription?"
         size="sm"
       >
@@ -531,19 +548,16 @@ export const ProfilePage: React.FC = () => {
           if (!isDeleting) {
             setShowDeleteModal(false);
             setDeleteError(null);
+            setDeleteConfirmText('');
           }
         }}
+        disableClose={isDeleting}
         title="Delete your account permanently"
         size="sm"
       >
         <div className="space-y-4">
           {deleteError && (
-            <div
-              role="alert"
-              className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
-            >
-              {deleteError}
-            </div>
+            <InlineAlert variant="error" message={deleteError} onDismiss={() => setDeleteError(null)} />
           )}
           <p className="text-[14px] text-ink-muted leading-relaxed">
             Deleting your account permanently removes your profile, all saved resumes,
@@ -560,7 +574,11 @@ export const ProfilePage: React.FC = () => {
           <div className="flex justify-end gap-2.5 pt-2">
             <Button
               variant="secondary"
-              onClick={() => setShowDeleteModal(false)}
+              onClick={() => {
+                setShowDeleteModal(false);
+                setDeleteError(null);
+                setDeleteConfirmText('');
+              }}
               disabled={isDeleting}
             >
               Cancel

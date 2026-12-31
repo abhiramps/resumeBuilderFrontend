@@ -229,14 +229,24 @@ export const PersonalInfoEditor: React.FC<PersonalInfoEditorProps> = ({
         fieldError = undefined;
     }
 
-    setErrors((prev) => ({
-      ...prev,
+    const nextErrors = {
+      ...errors,
       [field]: fieldError,
-    }));
+    };
+    setErrors(nextErrors);
     setClearedBackendFields((prev) => ({
       ...prev,
       [field]: true,
     }));
+
+    const hasClientValidationError = Object.values(nextErrors).some(Boolean);
+    if (hasClientValidationError) {
+      dispatch({
+        type: "UPDATE_PERSONAL_INFO",
+        payload: updatedInfo,
+      });
+      return;
+    }
 
     debouncedSave(updatedInfo);
   };

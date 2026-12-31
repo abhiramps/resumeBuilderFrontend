@@ -122,7 +122,7 @@ const CourseworkManager: React.FC<CourseworkManagerProps> = ({
         onUpdate(updated);
     };
 
-    const handleKeyPress = (e: React.KeyboardEvent) => {
+    const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === "Enter") {
             e.preventDefault();
             addCourse();
@@ -142,7 +142,7 @@ const CourseworkManager: React.FC<CourseworkManagerProps> = ({
                 <Input
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
-                    onKeyPress={handleKeyPress}
+                    onKeyDown={handleKeyDown}
                     placeholder="Enter course name and press Enter..."
                     disabled={coursework.length >= maxCourses}
                     containerClassName="flex-1"

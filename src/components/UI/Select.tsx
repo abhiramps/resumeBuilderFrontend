@@ -15,6 +15,8 @@ export interface SelectOption {
 export interface SelectProps {
   /** Label text for the select */
   label?: string;
+  /** Accessible label when no visible label is rendered */
+  "aria-label"?: string;
   /** Error message to display */
   error?: string;
   /** Helper text to display below the select */
@@ -37,26 +39,18 @@ export interface SelectProps {
   containerClassName?: string;
   /** Whether the select is searchable */
   searchable?: boolean;
+  /** Optional explicit id */
+  id?: string;
 }
 
 /**
- * Reusable Select component with dropdown, keyboard navigation, and search
- *
- * @example
- * ```tsx
- * <Select
- *   label="Template"
- *   options={templateOptions}
- *   value={selectedTemplate}
- *   onChange={setSelectedTemplate}
- *   placeholder="Choose a template..."
- * />
- * ```
+ * Reusable Select component with dropdown, keyboard navigation, upward viewport flip, and search
  */
 export const Select = forwardRef<HTMLDivElement, SelectProps>(
   (
     {
       label,
+      "aria-label": ariaLabel,
       error,
       helperText,
       options,
@@ -68,14 +62,17 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
       className = "",
       containerClassName = "",
       searchable = false,
+      id,
     },
     ref
   ) => {
     const [isOpen, setIsOpen] = useState(false);
+    const [openUpward, setOpenUpward] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
     const [focusedIndex, setFocusedIndex] = useState(-1);
     const generatedId = useId();
-    const selectId = `select-${generatedId}`;
+    const selectId = id || `select-${generatedId}`;
+    const listboxId = `${selectId}-listbox`;
     const internalContainerRef = useRef<HTMLDivElement | null>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
@@ -94,35 +91,73 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
       [ref]
     );
 
-    // Filter options based on search term
     const filteredOptions = searchable
       ? options.filter((option) =>
-        option.label.toLowerCase().includes(searchTerm.toLowerCase())
-      )
+          option.label.toLowerCase().includes(searchTerm.toLowerCase())
+        )
       : options;
 
-    // Get selected option
     const selectedOption = options.find((option) => option.value === value);
 
-    // Handle option selection
-    const handleSelect = (optionValue: string) => {
-      if (onChange) {
-        onChange(optionValue);
-      }
+    const findNextEnabledIndex = useCallback(
+      (start: number, direction: 1 | -1) => {
+        const len = filteredOptions.length;
+        if (len === 0) return -1;
+        for (let step = 0; step < len; step++) {
+          const idx = (start + direction * step + len) % len;
+          if (!filteredOptions[idx].disabled) return idx;
+        }
+        return -1;
+      },
+      [filteredOptions]
+    );
+
+    const closeDropdown = useCallback((restoreFocus = false) => {
       setIsOpen(false);
       setSearchTerm("");
       setFocusedIndex(-1);
+      if (restoreFocus) {
+        buttonRef.current?.focus();
+      }
+    }, []);
+
+    const openDropdown = useCallback(() => {
+      if (disabled) return;
+      if (buttonRef.current) {
+        const rect = buttonRef.current.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const spaceAbove = rect.top;
+        setOpenUpward(spaceBelow < 260 && spaceAbove > spaceBelow);
+      }
+      setIsOpen(true);
+      const selectedIdx = filteredOptions.findIndex(
+        (opt) => opt.value === value && !opt.disabled
+      );
+      setFocusedIndex(
+        selectedIdx >= 0 ? selectedIdx : findNextEnabledIndex(0, 1)
+      );
+    }, [disabled, filteredOptions, value, findNextEnabledIndex]);
+
+    const handleSelect = (optionValue: string) => {
+      onChange?.(optionValue);
+      closeDropdown(true);
     };
 
-    // Handle keyboard navigation
+    // Focus search input once the dropdown actually mounts
+    useEffect(() => {
+      if (isOpen && searchable) {
+        const raf = window.requestAnimationFrame(() => {
+          searchRef.current?.focus();
+        });
+        return () => window.cancelAnimationFrame(raf);
+      }
+    }, [isOpen, searchable]);
+
     const handleKeyDown = (e: React.KeyboardEvent) => {
       if (!isOpen) {
-        if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+        if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
-          setIsOpen(true);
-          if (searchable && searchRef.current) {
-            searchRef.current.focus();
-          }
+          openDropdown();
         }
         return;
       }
@@ -130,39 +165,64 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
       switch (e.key) {
         case "Escape":
           e.preventDefault();
-          setIsOpen(false);
-          setSearchTerm("");
-          setFocusedIndex(-1);
-          buttonRef.current?.focus();
+          closeDropdown(true);
+          break;
+        case "Tab":
+          closeDropdown(false);
           break;
         case "ArrowDown":
           e.preventDefault();
           setFocusedIndex((prev) =>
-            prev < filteredOptions.length - 1 ? prev + 1 : 0
+            findNextEnabledIndex(prev < 0 ? 0 : prev + 1, 1)
           );
           break;
         case "ArrowUp":
           e.preventDefault();
           setFocusedIndex((prev) =>
-            prev > 0 ? prev - 1 : filteredOptions.length - 1
+            findNextEnabledIndex(
+              prev < 0 ? filteredOptions.length - 1 : prev - 1,
+              -1
+            )
           );
+          break;
+        case "Home":
+          e.preventDefault();
+          setFocusedIndex(findNextEnabledIndex(0, 1));
+          break;
+        case "End":
+          e.preventDefault();
+          setFocusedIndex(findNextEnabledIndex(filteredOptions.length - 1, -1));
           break;
         case "Enter":
           e.preventDefault();
-          if (focusedIndex >= 0 && focusedIndex < filteredOptions.length) {
+          if (
+            focusedIndex >= 0 &&
+            focusedIndex < filteredOptions.length &&
+            !filteredOptions[focusedIndex].disabled
+          ) {
             handleSelect(filteredOptions[focusedIndex].value);
+          }
+          break;
+        case " ":
+          if (document.activeElement !== searchRef.current) {
+            e.preventDefault();
+            if (
+              focusedIndex >= 0 &&
+              focusedIndex < filteredOptions.length &&
+              !filteredOptions[focusedIndex].disabled
+            ) {
+              handleSelect(filteredOptions[focusedIndex].value);
+            }
           }
           break;
       }
     };
 
-    // Handle search input change
     const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       setSearchTerm(e.target.value);
       setFocusedIndex(-1);
     };
 
-    // Close dropdown when clicking outside
     useEffect(() => {
       if (!isOpen) return;
       const handleClickOutside = (event: MouseEvent) => {
@@ -170,31 +230,32 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
           internalContainerRef.current &&
           !internalContainerRef.current.contains(event.target as Node)
         ) {
-          setIsOpen(false);
-          setSearchTerm("");
-          setFocusedIndex(-1);
+          closeDropdown(false);
         }
       };
 
       document.addEventListener("mousedown", handleClickOutside);
       return () =>
         document.removeEventListener("mousedown", handleClickOutside);
-    }, [isOpen]);
+    }, [isOpen, closeDropdown]);
 
-    // Scroll focused option into view
     useEffect(() => {
       if (focusedIndex >= 0 && listRef.current) {
         const focusedElement = listRef.current.children[
           focusedIndex
-        ] as HTMLElement;
+        ] as HTMLElement | undefined;
         if (focusedElement) {
           focusedElement.scrollIntoView({
             block: "nearest",
-            behavior: "smooth",
           });
         }
       }
     }, [focusedIndex]);
+
+    const activeOptionId =
+      isOpen && focusedIndex >= 0 && focusedIndex < filteredOptions.length
+        ? `${selectId}-opt-${focusedIndex}`
+        : undefined;
 
     return (
       <div ref={setContainerRef} className={`space-y-1.5 ${containerClassName}`}>
@@ -214,7 +275,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
             id={selectId}
             type="button"
             className={`
-              relative w-full px-3.5 py-2.5 min-h-[44px] text-[14px] text-left border rounded-control
+              relative w-full px-3.5 py-2.5 min-h-[44px] text-[16px] sm:text-[14px] text-left border rounded-control
               focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent
               transition-colors duration-150
               ${hasError
@@ -227,11 +288,14 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
               }
               ${className}
             `}
-            onClick={() => !disabled && setIsOpen(!isOpen)}
+            onClick={() => (isOpen ? closeDropdown(false) : openDropdown())}
             onKeyDown={handleKeyDown}
             disabled={disabled}
+            aria-label={!label ? ariaLabel : undefined}
             aria-haspopup="listbox"
             aria-expanded={isOpen}
+            aria-controls={isOpen ? listboxId : undefined}
+            aria-activedescendant={activeOptionId}
             aria-invalid={hasError}
             aria-describedby={
               error
@@ -248,11 +312,11 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
             </span>
             <span className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
               <svg
-                className={`h-4 w-4 text-ink-muted transition-transform duration-150 ${isOpen ? "rotate-180" : ""
-                  }`}
+                className={`h-4 w-4 text-ink-muted transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 20 20"
                 fill="currentColor"
+                aria-hidden="true"
               >
                 <path
                   fillRule="evenodd"
@@ -264,13 +328,18 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
           </button>
 
           {isOpen && (
-            <div className="absolute z-50 w-full mt-1.5 bg-surface border border-border-ui rounded-control shadow-lg overflow-hidden">
+            <div
+              className={`absolute z-50 w-full bg-surface border border-border-ui rounded-control shadow-lg overflow-hidden ${
+                openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
+              }`}
+            >
               {searchable && (
                 <div className="p-2 border-b border-border-ui">
                   <input
                     ref={searchRef}
                     type="text"
-                    className="w-full px-3 py-1.5 text-[13px] border border-border-ui-strong rounded-control focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                    aria-label="Filter options"
+                    className="w-full px-3 py-1.5 text-[16px] sm:text-[13px] border border-border-ui-strong rounded-control focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                     placeholder="Search..."
                     value={searchTerm}
                     onChange={handleSearchChange}
@@ -281,9 +350,10 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
 
               <ul
                 ref={listRef}
+                id={listboxId}
                 className="max-h-60 overflow-auto py-1"
                 role="listbox"
-                aria-label={label}
+                aria-label={label || ariaLabel}
               >
                 {filteredOptions.length === 0 ? (
                   <li className="px-3.5 py-2 text-[14px] text-ink-muted">
@@ -293,20 +363,24 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
                   filteredOptions.map((option, index) => (
                     <li
                       key={option.value}
+                      id={`${selectId}-opt-${index}`}
                       className={`
                         px-3.5 py-2.5 text-[14px] cursor-pointer transition-colors duration-100
                         ${index === focusedIndex || option.value === value
                           ? "bg-accent-soft text-accent font-medium"
                           : "text-ink hover:bg-canvas"
                         }
-                        ${option.disabled ? "opacity-50 cursor-not-allowed" : ""
-                        }
+                        ${option.disabled ? "opacity-50 cursor-not-allowed" : ""}
                       `}
+                      onMouseEnter={() => {
+                        if (!option.disabled) setFocusedIndex(index);
+                      }}
                       onClick={() =>
                         !option.disabled && handleSelect(option.value)
                       }
                       role="option"
                       aria-selected={option.value === value}
+                      aria-disabled={option.disabled || undefined}
                     >
                       {option.label}
                     </li>

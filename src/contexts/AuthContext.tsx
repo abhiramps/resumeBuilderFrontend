@@ -111,15 +111,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
 
-      if (event === 'SIGNED_IN' && session) {
+      if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session) {
         // Skip treating a recovery URL hash as a normal login
         if (window.location.pathname === '/reset-password') {
+          return;
+        }
+        // Avoid redundant backend sync on INITIAL_SESSION if already hydrated from token
+        if (event === 'INITIAL_SESSION' && authService.isAuthenticated()) {
           return;
         }
         // Sync with backend whenever we get a new session (login, oauth, etc)
         try {
           const data = await authService.syncWithBackend(session);
-          if (mounted) setUser(data.user);
+          if (mounted) {
+            setUser(data.user);
+            setIsInitializing(false);
+          }
         } catch (err) {
           const apiErr = normalizeError(err);
           console.error('Failed to sync auth state:', apiErr);

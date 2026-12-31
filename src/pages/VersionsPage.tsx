@@ -3,7 +3,7 @@
  * Clean version history and snapshot restore interface.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useVersionsManagement as useVersions } from '../hooks/useVersions';
 import { useResumeBackend } from '../contexts/ResumeBackendContext';
@@ -11,7 +11,10 @@ import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 import { Modal } from '../components/UI/Modal';
 import { InlineAlert } from '../components/UI/InlineAlert';
-import { ArrowLeft, Clock, RotateCcw, Plus, Eye } from 'lucide-react';
+import { ResumePreview } from '../components/Preview/ResumePreview';
+import { backendToFrontendResume } from '../utils/resumeConverter';
+import { presentError } from '../utils/errorMessages';
+import { ArrowLeft, Clock, RotateCcw, Plus, Eye, Code2 } from 'lucide-react';
 import type { ResumeVersion } from '../types/version.types';
 import { SEO } from '../components/common/SEO';
 
@@ -36,9 +39,46 @@ export const VersionsPage: React.FC = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [selectedVersion, setSelectedVersion] = useState<ResumeVersion | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [showRawJson, setShowRawJson] = useState(false);
   const [versionToRestore, setVersionToRestore] = useState<ResumeVersion | null>(null);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
+  const previewWrapRef = useRef<HTMLDivElement>(null);
+  const [previewWidth, setPreviewWidth] = useState(540);
+
+  useEffect(() => {
+    if (!showPreviewModal || showRawJson) return;
+    const el = previewWrapRef.current;
+    if (!el) return;
+    const update = () => {
+      const available = Math.max(220, el.clientWidth - 24);
+      setPreviewWidth(Math.min(580, available));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [showPreviewModal, showRawJson]);
+
+  const previewResume = useMemo(() => {
+    if (!selectedVersion) return null;
+    try {
+      return backendToFrontendResume({
+        id: selectedVersion.resumeId || id || 'snapshot',
+        title: selectedVersion.versionName || `Version ${selectedVersion.versionNumber}`,
+        templateId: selectedVersion.templateId || 'professional',
+        content: selectedVersion.content,
+        createdAt: selectedVersion.createdAt,
+        updatedAt: selectedVersion.createdAt,
+      } as any);
+    } catch {
+      return null;
+    }
+  }, [selectedVersion, id]);
+
+  const previewScale = Math.min(0.73, Math.max(0.28, previewWidth / 794));
+  const scaledW = Math.round(794 * previewScale);
+  const scaledH = Math.round(1123 * previewScale);
 
   useEffect(() => {
     if (id) {
@@ -55,9 +95,11 @@ export const VersionsPage: React.FC = () => {
       await createVersion(versionName.trim());
       setShowCreateModal(false);
       setVersionName('');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to create version:', err);
-      setCreateError(err?.message || 'Failed to save snapshot. Please try again.');
+      setCreateError(
+        presentError(err, { fallbackMessage: 'Failed to save snapshot. Please try again.' }).message
+      );
     } finally {
       setIsCreating(false);
     }
@@ -72,9 +114,12 @@ export const VersionsPage: React.FC = () => {
       if (id) await loadResume(id, { force: true });
       setVersionToRestore(null);
       navigate(`/editor/${id}`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to restore version:', err);
-      setRestoreError(err?.message || 'Failed to restore snapshot. Please try again.');
+      setRestoreError(
+        presentError(err, { fallbackMessage: 'Failed to restore snapshot. Please try again.' })
+          .message
+      );
     } finally {
       setIsRestoring(false);
     }
@@ -222,20 +267,21 @@ export const VersionsPage: React.FC = () => {
         onClose={() => {
           if (!isCreating) {
             setShowCreateModal(false);
+            setVersionName('');
             setCreateError(null);
           }
         }}
+        disableClose={isCreating}
         title="Save version snapshot"
         size="sm"
       >
         <form onSubmit={handleCreateVersion} className="space-y-4">
           {createError && (
-            <div
-              role="alert"
-              className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
-            >
-              {createError}
-            </div>
+            <InlineAlert
+              variant="error"
+              message={createError}
+              onDismiss={() => setCreateError(null)}
+            />
           )}
           <Input
             label="Snapshot name"
@@ -252,6 +298,7 @@ export const VersionsPage: React.FC = () => {
               disabled={isCreating}
               onClick={() => {
                 setShowCreateModal(false);
+                setVersionName('');
                 setCreateError(null);
               }}
             >
@@ -264,25 +311,71 @@ export const VersionsPage: React.FC = () => {
         </form>
       </Modal>
 
-      {/* Inspect Snapshot Modal */}
+      {/* Inspect Snapshot Modal (Visual A4 preview + optional raw JSON toggle) */}
       <Modal
         isOpen={showPreviewModal}
-        onClose={() => setShowPreviewModal(false)}
-        title={selectedVersion?.versionName || 'Snapshot data'}
+        onClose={() => {
+          setShowPreviewModal(false);
+          setShowRawJson(false);
+        }}
+        title={selectedVersion?.versionName || 'Snapshot preview'}
         size="lg"
       >
         {selectedVersion && (
           <div className="space-y-4">
-            <p className="text-[13px] text-ink-muted">
-              Saved on {new Date(selectedVersion.createdAt).toLocaleString()}
-            </p>
-            <div className="border border-border-ui rounded-control p-4 bg-canvas max-h-[50vh] overflow-auto">
-              <pre className="text-[12px] text-ink whitespace-pre-wrap">
-                {JSON.stringify(selectedVersion.content, null, 2)}
-              </pre>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] text-ink-muted">
+                Saved on {new Date(selectedVersion.createdAt).toLocaleString()}
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowRawJson((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded px-1.5 py-0.5"
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                <span>{showRawJson ? 'Show visual preview' : 'View raw JSON'}</span>
+              </button>
             </div>
+
+            {showRawJson || !previewResume ? (
+              <div className="border border-border-ui rounded-control p-4 bg-canvas max-h-[55vh] overflow-auto">
+                <pre className="text-[12px] text-ink whitespace-pre-wrap">
+                  {JSON.stringify(selectedVersion.content, null, 2)}
+                </pre>
+              </div>
+            ) : (
+              <div
+                ref={previewWrapRef}
+                className="bg-canvas rounded-card border border-border-ui p-3 sm:p-5 max-h-[55vh] overflow-y-auto flex justify-center"
+              >
+                <div
+                  className="bg-white shadow-md ring-1 ring-ink/5 overflow-hidden flex-shrink-0"
+                  style={{ width: `${scaledW}px`, minHeight: `${scaledH}px`, position: 'relative' }}
+                >
+                  <div
+                    style={{
+                      width: '794px',
+                      minHeight: '1123px',
+                      transform: `scale(${previewScale})`,
+                      transformOrigin: 'top left',
+                      padding: `${(previewResume.layout?.pageMargins?.top ?? 0.5) * 96}px ${(previewResume.layout?.pageMargins?.right ?? 0.5) * 96}px ${(previewResume.layout?.pageMargins?.bottom ?? 0.5) * 96}px ${(previewResume.layout?.pageMargins?.left ?? 0.5) * 96}px`,
+                    }}
+                    className="pointer-events-none select-none"
+                  >
+                    <ResumePreview resume={previewResume} printMode />
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="flex justify-end gap-2.5">
-              <Button variant="secondary" onClick={() => setShowPreviewModal(false)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setShowPreviewModal(false);
+                  setShowRawJson(false);
+                }}
+              >
                 Close
               </Button>
               {selectedVersion.id !== latestVersionId && (
@@ -290,6 +383,7 @@ export const VersionsPage: React.FC = () => {
                   variant="primary"
                   onClick={() => {
                     setShowPreviewModal(false);
+                    setShowRawJson(false);
                     setRestoreError(null);
                     setVersionToRestore(selectedVersion);
                   }}
@@ -312,17 +406,17 @@ export const VersionsPage: React.FC = () => {
             setRestoreError(null);
           }
         }}
+        disableClose={isRestoring}
         title="Restore this snapshot"
         size="sm"
       >
         <div className="space-y-4">
           {restoreError && (
-            <div
-              role="alert"
-              className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
-            >
-              {restoreError}
-            </div>
+            <InlineAlert
+              variant="error"
+              message={restoreError}
+              onDismiss={() => setRestoreError(null)}
+            />
           )}
           <p className="text-[14px] text-ink-muted leading-relaxed">
             Restoring{' '}

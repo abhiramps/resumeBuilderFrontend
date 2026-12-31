@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Resume } from '../types/resume.types';
 import type { AtsAnalysisResult, AtsQuota, AtsSuggestion } from '../types/ats.types';
 import { atsService, AtsAnalysisError } from '../services/ats.service';
+import { useResumeBackend } from '../contexts/ResumeBackendContext';
+import { frontendResumeToBackendContent } from '../utils/resumeConverter';
 import {
   buildAtsPayload,
   buildSuggestionUpdate,
@@ -78,6 +80,7 @@ export const useAtsAnalysis = ({
   ruleScore,
   dispatch,
 }: UseAtsAnalysisArgs): UseAtsAnalysis => {
+  const { currentResume, updateResume } = useResumeBackend();
   const [cached, setCached] = useState<CachedAnalysis | null>(() => readCache(resumeId));
   const [jobDescription, setJobDescription] = useState<string>(() => readCache(resumeId)?.jobDescription || '');
   const [isRunning, setIsRunning] = useState(false);
@@ -150,10 +153,20 @@ export const useAtsAnalysis = ({
       if (!update) return false;
       rebaseNextChange.current = true;
       dispatch({ type: 'UPDATE_SECTION', payload: { id: update.sectionId, updates: { content: update.content } } });
+      if (currentResume) {
+        const updatedResume: Resume = {
+          ...resume,
+          sections: resume.sections.map((sec) =>
+            sec.id === update.sectionId ? { ...sec, content: update.content } : sec
+          ),
+        };
+        const content = frontendResumeToBackendContent(updatedResume);
+        Promise.resolve(updateResume({ content })).catch(() => {});
+      }
       persist({ ...cached, applied: Array.from(new Set([...cached.applied, s.id])) });
       return true;
     },
-    [cached, resume, dispatch, persist]
+    [cached, resume, dispatch, currentResume, updateResume, persist]
   );
 
   const dismiss = useCallback(

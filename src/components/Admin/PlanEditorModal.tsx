@@ -28,6 +28,8 @@ import type { BillingCycle } from '../../services/billing.service';
 import type { AppApiError } from '../../utils/apiError';
 import { presentError } from '../../utils/errorMessages';
 import { InlineAlert } from '../UI/InlineAlert';
+import { NativeSelect } from '../UI/NativeSelect';
+import { acquireBodyScrollLock } from '../../utils/modalA11y';
 import {
   buildQuotaHighlights,
   calculateYearlySavingsPercent,
@@ -171,15 +173,19 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
     plan.providerIds?.razorpayYearly,
   ]);
 
-  // Close on Escape
+  // Close on Escape + lock body scroll cleanly
   useEffect(() => {
+    const release = acquireBodyScrollLock();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSaving) {
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      release();
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [isSaving, onClose]);
 
   const usdPricing = draft.regionalPricing?.USD ?? { monthly: draft.priceMonthly, yearly: draft.priceYearly };
@@ -371,10 +377,10 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
     >
       <form
         onSubmit={handleSubmit}
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden"
+        className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-5xl w-full max-h-[92dvh] flex flex-col overflow-hidden"
       >
         {/* Sticky Header */}
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 bg-white">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 bg-white flex-shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5 flex-wrap">
               <h3 id="plan-editor-title" className="text-lg font-bold text-slate-900 truncate">
@@ -411,7 +417,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="px-6 pt-3 border-b border-slate-200 bg-slate-50/70 flex items-center gap-1 overflow-x-auto">
+        <div className="px-6 pt-3 border-b border-slate-200 bg-slate-50/70 flex items-center gap-1 overflow-x-auto flex-shrink-0">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -430,7 +436,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                 {tab.label}
                 {tab.badge && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[11px] font-semibold ${
+                    className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold ${
                       active ? 'bg-accent-soft text-accent' : 'bg-slate-200/80 text-slate-600'
                     }`}
                   >
@@ -561,27 +567,22 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
                     </p>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Primary Base Currency
-                    </label>
-                    <select
-                      value={draft.currency}
-                      onChange={(e) => {
-                        const nextCur = e.target.value.toUpperCase();
-                        const reg = draft.regionalPricing?.[nextCur];
-                        setDraft({
-                          ...draft,
-                          currency: nextCur,
-                          ...(reg ? { priceMonthly: reg.monthly, priceYearly: reg.yearly } : {}),
-                        });
-                      }}
-                      className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
-                    >
-                      <option value="USD">USD ($) — Global default</option>
-                      <option value="INR">INR (₹) — India default</option>
-                    </select>
-                  </div>
+                  <NativeSelect
+                    label="Primary Base Currency"
+                    value={draft.currency}
+                    onChange={(e) => {
+                      const nextCur = e.target.value.toUpperCase();
+                      const reg = draft.regionalPricing?.[nextCur];
+                      setDraft({
+                        ...draft,
+                        currency: nextCur,
+                        ...(reg ? { priceMonthly: reg.monthly, priceYearly: reg.yearly } : {}),
+                      });
+                    }}
+                  >
+                    <option value="USD">USD ($) — Global default</option>
+                    <option value="INR">INR (₹) — India default</option>
+                  </NativeSelect>
                 </div>
 
                 {/* Visibility Toggle Card */}
@@ -1397,7 +1398,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
         </div>
 
         {/* Sticky Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+        <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 flex-shrink-0">
           <p className="text-xs text-slate-500 hidden sm:block">
             Saving immediately updates <code className="font-mono">/config/public</code> and{' '}
             <code className="font-mono">/pricing</code>.

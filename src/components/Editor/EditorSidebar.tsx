@@ -265,7 +265,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
@@ -740,7 +740,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
       {removedUndoState && (
         <div
           role="status"
-          className="mx-4 mb-4 px-4 py-3 rounded-control bg-ink text-white flex items-center justify-between gap-3 shadow-lg"
+          className="mx-4 mb-20 lg:mb-4 px-4 py-3 rounded-control bg-ink text-white flex items-center justify-between gap-3 shadow-lg"
         >
           <span className="text-[13px] truncate">
             Removed &ldquo;{removedUndoState.section.title}&rdquo;

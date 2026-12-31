@@ -823,17 +823,27 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                             </div>
                         )}
 
-                        {project.startDate && (
-                            <div className="text-xs text-ink-muted">
-                                {new Date(project.startDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-                                {" - "}
-                                {project.current
-                                    ? "Present"
-                                    : project.endDate
-                                        ? new Date(project.endDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })
-                                        : "Present"}
-                            </div>
-                        )}
+                        {project.startDate && (() => {
+                            const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+                            const fmt = (raw?: string) => {
+                                if (!raw) return '';
+                                const m = raw.trim().match(/^(\d{4})(?:-(\d{1,2}))?/);
+                                if (!m) return raw;
+                                const monthIdx = m[2] ? parseInt(m[2], 10) - 1 : -1;
+                                return monthIdx >= 0 && monthIdx < 12 ? `${MONTHS[monthIdx]} ${m[1]}` : m[1];
+                            };
+                            return (
+                                <div className="text-xs text-ink-muted">
+                                    {fmt(project.startDate)}
+                                    {" - "}
+                                    {project.current
+                                        ? "Present"
+                                        : project.endDate
+                                            ? fmt(project.endDate)
+                                            : "Present"}
+                                </div>
+                            );
+                        })()}
                     </>
                 ) : undefined
             }

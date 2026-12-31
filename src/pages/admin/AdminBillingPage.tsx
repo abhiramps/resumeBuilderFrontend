@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   CreditCard,
   ExternalLink,
@@ -26,6 +29,9 @@ import {
 } from '../../services/admin.service';
 import { API_CONFIG } from '../../config/api.config';
 import { InlineAlert } from '../../components/UI/InlineAlert';
+import { Modal } from '../../components/UI/Modal';
+import { Button } from '../../components/UI/Button';
+import { NativeSelect } from '../../components/UI/NativeSelect';
 import { presentError } from '../../utils/errorMessages';
 import { TEMPLATE_QUERY_KEYS } from '../../hooks/useTemplates';
 
@@ -50,6 +56,7 @@ export const AdminBillingPage: React.FC = () => {
 
   // Subscriptions filter state
   const [subSearch, setSubSearch] = useState('');
+  const [debouncedSubSearch, setDebouncedSubSearch] = useState('');
   const [subStatus, setSubStatus] = useState('');
   const [subProvider, setSubProvider] = useState('');
   const [subPage, setSubPage] = useState(1);
@@ -58,6 +65,7 @@ export const AdminBillingPage: React.FC = () => {
 
   // Payments filter & refund modal state
   const [paySearch, setPaySearch] = useState('');
+  const [debouncedPaySearch, setDebouncedPaySearch] = useState('');
   const [payStatus, setPayStatus] = useState('');
   const [payProvider, setPayProvider] = useState('');
   const [payPage, setPayPage] = useState(1);
@@ -67,11 +75,31 @@ export const AdminBillingPage: React.FC = () => {
   const [cancelModalError, setCancelModalError] = useState<string | null>(null);
   const [refundModalError, setRefundModalError] = useState<string | null>(null);
 
+  // Confirmation modal for high-risk live gateway changes & webhook retries
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
+  const [trialDaysDraft, setTrialDaysDraft] = useState<string>('0');
+
   // Webhooks filter state
   const [whProvider, setWhProvider] = useState('');
   const [whStatus, setWhStatus] = useState('');
   const [whPage, setWhPage] = useState(1);
   const [expandedWebhookId, setExpandedWebhookId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSubSearch(subSearch.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [subSearch]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedPaySearch(paySearch.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [paySearch]);
 
   const overviewQuery = useQuery({
     queryKey: ['admin', 'billing', 'overview'],
@@ -83,28 +111,34 @@ export const AdminBillingPage: React.FC = () => {
     queryFn: () => adminService.getGatewayStatus(),
   });
 
+  useEffect(() => {
+    if (gatewayStatusQuery.data) {
+      setTrialDaysDraft(String(gatewayStatusQuery.data.settings.trialDays ?? 0));
+    }
+  }, [gatewayStatusQuery.data]);
+
   const subscriptionsQuery = useQuery({
-    queryKey: ['admin', 'billing', 'subscriptions', subPage, subStatus, subProvider, subSearch],
+    queryKey: ['admin', 'billing', 'subscriptions', subPage, subStatus, subProvider, debouncedSubSearch],
     queryFn: () =>
       adminService.listSubscriptions({
         page: subPage,
         limit: 15,
         status: subStatus || undefined,
         provider: subProvider || undefined,
-        search: subSearch || undefined,
+        search: debouncedSubSearch || undefined,
       }),
     enabled: activeTab === 'subscriptions',
   });
 
   const paymentsQuery = useQuery({
-    queryKey: ['admin', 'billing', 'payments', payPage, payStatus, payProvider, paySearch],
+    queryKey: ['admin', 'billing', 'payments', payPage, payStatus, payProvider, debouncedPaySearch],
     queryFn: () =>
       adminService.listPayments({
         page: payPage,
         limit: 15,
         status: payStatus || undefined,
         provider: payProvider || undefined,
-        search: paySearch || undefined,
+        search: debouncedPaySearch || undefined,
       }),
     enabled: activeTab === 'payments',
   });
@@ -425,17 +459,32 @@ export const AdminBillingPage: React.FC = () => {
                 </h2>
               </div>
               <p className="text-xs text-slate-600 mt-1">
-                Turning this OFF hides `/pricing` checkout and blocks new checkouts across all
+                Turning this OFF hides <code className="font-mono">/pricing</code> checkout and blocks new checkouts across all
                 gateways. Existing webhooks, cancellations, and refunds remain active.
               </p>
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={gw.settings.billingEnabled}
+              aria-label="Master Billing Switch"
               disabled={updateGatewayMutation.isPending}
-              onClick={() =>
-                updateGatewayMutation.mutate({ billingEnabled: !gw.settings.billingEnabled })
-              }
-              className={`relative inline-flex h-7 w-14 flex-shrink-0 items-center rounded-full transition-colors ${
+              onClick={() => {
+                const nextEnabled = !gw.settings.billingEnabled;
+                setConfirmAction({
+                  title: nextEnabled ? 'Enable billing globally?' : 'Turn OFF master billing?',
+                  description: nextEnabled
+                    ? 'Paid checkout will become visible and active on /pricing across all enabled gateways.'
+                    : 'Turning billing OFF immediately hides checkout on /pricing and blocks new checkouts across all gateways.',
+                  confirmLabel: nextEnabled ? 'Enable billing' : 'Turn OFF billing',
+                  danger: !nextEnabled,
+                  onConfirm: () => {
+                    setConfirmAction(null);
+                    updateGatewayMutation.mutate({ billingEnabled: nextEnabled });
+                  },
+                });
+              }}
+              className={`relative inline-flex h-7 w-14 flex-shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${
                 gw.settings.billingEnabled ? 'bg-emerald-600' : 'bg-slate-400'
               }`}
             >
@@ -490,16 +539,30 @@ export const AdminBillingPage: React.FC = () => {
 
                       <button
                         type="button"
+                        role="switch"
+                        aria-checked={info.enabled}
+                        aria-label={`Toggle ${isStripe ? 'Stripe' : 'Razorpay'} gateway`}
                         disabled={updateGatewayMutation.isPending}
-                        onClick={() =>
-                          updateGatewayMutation.mutate(
-                            isStripe
-                              ? { stripeEnabled: !info.enabled }
-                              : { razorpayEnabled: !info.enabled }
-                          )
-                        }
-                        className={`relative inline-flex h-6 w-12 flex-shrink-0 items-center rounded-full transition-colors ${
-                          info.enabled ? 'bg-blue-600' : 'bg-slate-300'
+                        onClick={() => {
+                          const nextState = !info.enabled;
+                          const label = isStripe ? 'Stripe' : 'Razorpay';
+                          setConfirmAction({
+                            title: nextState ? `Enable ${label}?` : `Disable ${label}?`,
+                            description: nextState
+                              ? `Enable ${label} checkout for customers.`
+                              : `Disabling ${label} immediately stops new checkouts through ${label}.`,
+                            confirmLabel: nextState ? `Enable ${label}` : `Disable ${label}`,
+                            danger: !nextState,
+                            onConfirm: () => {
+                              setConfirmAction(null);
+                              updateGatewayMutation.mutate(
+                                isStripe ? { stripeEnabled: nextState } : { razorpayEnabled: nextState }
+                              );
+                            },
+                          });
+                        }}
+                        className={`relative inline-flex h-6 w-12 flex-shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${
+                          info.enabled ? 'bg-accent' : 'bg-slate-300'
                         }`}
                         title={`Toggle ${provider} ON/OFF`}
                       >
@@ -619,76 +682,90 @@ export const AdminBillingPage: React.FC = () => {
               Mode, Routing &amp; Subscription Policies
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Environment Mode
-                </label>
-                <select
-                  value={gw.settings.paymentMode}
-                  onChange={(e) =>
-                    updateGatewayMutation.mutate({
-                      paymentMode: e.target.value as 'test' | 'live',
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-sm"
-                >
-                  <option value="test">Test / Sandbox Mode</option>
-                  <option value="live">Live Production Mode</option>
-                </select>
-              </div>
+              <NativeSelect
+                label="Environment Mode"
+                selectSize="sm"
+                value={gw.settings.paymentMode}
+                onChange={(e) => {
+                  const nextMode = e.target.value as 'test' | 'live';
+                  if (nextMode === gw.settings.paymentMode) return;
+                  setConfirmAction({
+                    title:
+                      nextMode === 'live'
+                        ? 'Switch billing to LIVE production mode?'
+                        : 'Switch billing to Test / Sandbox mode?',
+                    description:
+                      nextMode === 'live'
+                        ? 'Live mode charges real customer payment methods using live gateway keys.'
+                        : 'Sandbox mode routes checkouts to test gateway keys.',
+                    confirmLabel: nextMode === 'live' ? 'Switch to Live' : 'Switch to Test',
+                    danger: nextMode === 'live',
+                    onConfirm: () => {
+                      setConfirmAction(null);
+                      updateGatewayMutation.mutate({ paymentMode: nextMode });
+                    },
+                  });
+                }}
+              >
+                <option value="test">Test / Sandbox Mode</option>
+                <option value="live">Live Production Mode</option>
+              </NativeSelect>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Default Gateway
-                </label>
-                <select
-                  value={gw.settings.defaultPaymentProvider}
-                  onChange={(e) =>
-                    updateGatewayMutation.mutate({
-                      defaultPaymentProvider: e.target.value as 'stripe' | 'razorpay',
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-sm"
-                >
-                  <option value="stripe">Stripe (USD)</option>
-                  <option value="razorpay">Razorpay (INR)</option>
-                </select>
-              </div>
+              <NativeSelect
+                label="Default Gateway"
+                selectSize="sm"
+                value={gw.settings.defaultPaymentProvider}
+                onChange={(e) =>
+                  updateGatewayMutation.mutate({
+                    defaultPaymentProvider: e.target.value as 'stripe' | 'razorpay',
+                  })
+                }
+              >
+                <option value="stripe">Stripe (USD)</option>
+                <option value="razorpay">Razorpay (INR)</option>
+              </NativeSelect>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Default Currency
-                </label>
-                <select
-                  value={gw.settings.defaultCurrency}
-                  onChange={(e) =>
-                    updateGatewayMutation.mutate({ defaultCurrency: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-sm"
-                >
-                  <option value="USD">USD ($)</option>
-                  <option value="INR">INR (₹)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="GBP">GBP (£)</option>
-                </select>
-              </div>
+              <NativeSelect
+                label="Default Currency"
+                selectSize="sm"
+                value={gw.settings.defaultCurrency}
+                onChange={(e) =>
+                  updateGatewayMutation.mutate({ defaultCurrency: e.target.value })
+                }
+              >
+                <option value="USD">USD ($)</option>
+                <option value="INR">INR (₹)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="GBP">GBP (£)</option>
+              </NativeSelect>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="admin-billing-trial-days"
+                  className="block text-[13px] font-semibold text-ink"
+                >
                   Free Trial Days (0 = off)
                 </label>
                 <input
+                  id="admin-billing-trial-days"
                   type="number"
                   min={0}
                   max={90}
-                  defaultValue={gw.settings.trialDays}
-                  onBlur={(e) => {
-                    const val = Math.max(0, Math.min(90, Number(e.target.value) || 0));
+                  value={trialDaysDraft}
+                  onChange={(e) => setTrialDaysDraft(e.target.value)}
+                  onBlur={() => {
+                    const val = Math.max(0, Math.min(90, Number(trialDaysDraft) || 0));
+                    setTrialDaysDraft(String(val));
                     if (val !== gw.settings.trialDays) {
                       updateGatewayMutation.mutate({ trialDays: val });
                     }
                   }}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-sm"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  className="w-full min-h-[38px] px-3 py-1.5 border border-border-ui rounded-control bg-surface text-[16px] sm:text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                 />
               </div>
             </div>
@@ -733,37 +810,42 @@ export const AdminBillingPage: React.FC = () => {
         <div className="space-y-4">
           <div className="flex flex-wrap gap-3">
             <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
+                aria-label="Search subscriptions"
                 value={subSearch}
                 onChange={(e) => {
                   setSubSearch(e.target.value);
                   setSubPage(1);
                 }}
                 placeholder="Search by user email, plan, or gateway sub ID..."
-                className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
+                className="w-full min-h-[38px] pl-9 pr-3 py-1.5 bg-surface border border-border-ui rounded-control text-[16px] sm:text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
               />
             </div>
-            <select
+            <NativeSelect
+              selectSize="sm"
+              aria-label="Filter subscriptions by gateway"
+              containerClassName="sm:w-44"
               value={subProvider}
               onChange={(e) => {
                 setSubProvider(e.target.value);
                 setSubPage(1);
               }}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
             >
               <option value="">All Gateways</option>
               <option value="stripe">Stripe</option>
               <option value="razorpay">Razorpay</option>
-            </select>
-            <select
+            </NativeSelect>
+            <NativeSelect
+              selectSize="sm"
+              aria-label="Filter subscriptions by status"
+              containerClassName="sm:w-44"
               value={subStatus}
               onChange={(e) => {
                 setSubStatus(e.target.value);
                 setSubPage(1);
               }}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
             >
               <option value="">All Statuses</option>
               <option value="active">Active</option>
@@ -772,98 +854,137 @@ export const AdminBillingPage: React.FC = () => {
               <option value="cancelled">Cancelled</option>
               <option value="expired">Expired</option>
               <option value="pending">Pending</option>
-            </select>
+            </NativeSelect>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">User</th>
-                  <th className="px-4 py-3">Plan</th>
-                  <th className="px-4 py-3">Gateway</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Period End</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {(subscriptionsQuery.data?.subscriptions || []).map((sub) => (
-                  <tr key={sub.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-slate-900">
-                        {sub.user.fullName || sub.user.email}
-                      </p>
-                      <p className="text-xs text-slate-500">{sub.user.email}</p>
-                    </td>
-                    <td className="px-4 py-3 capitalize">
-                      <span className="font-semibold text-slate-800">{sub.planId}</span>
-                      {sub.billingCycle && (
-                        <span className="text-xs text-slate-500 block">{sub.billingCycle}</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="capitalize font-medium text-slate-700">{sub.provider}</span>
-                      {sub.providerSubscriptionId && (
-                        <p className="text-[11px] font-mono text-slate-400 truncate max-w-[160px]">
-                          {sub.providerSubscriptionId}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
-                          sub.cancelAtPeriodEnd && !['cancelled', 'expired'].includes(sub.status)
-                            ? 'bg-amber-100 text-amber-800'
-                            : sub.status === 'active' || sub.status === 'trialing'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : sub.status === 'past_due'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {sub.cancelAtPeriodEnd && !['cancelled', 'expired'].includes(sub.status)
-                          ? 'Cancels at period end'
-                          : sub.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
-                      {new Date(sub.currentPeriodEnd).toLocaleDateString()}
-                    </td>
-                    <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                      {sub.providerSubscriptionId && (
-                        <button
-                          onClick={() => syncSubMutation.mutate(sub.id)}
-                          disabled={syncSubMutation.isPending}
-                          className="px-2.5 py-1 rounded border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                        >
-                          Sync
-                        </button>
-                      )}
-                      {['active', 'trialing', 'past_due'].includes(sub.status) && (
-                        <button
-                          onClick={() => {
-                            setCancelImmediate(Boolean(sub.cancelAtPeriodEnd));
-                            setCancelTarget(sub);
-                          }}
-                          className="px-2.5 py-1 rounded border border-rose-200 bg-rose-50 text-xs font-medium text-rose-700 hover:bg-rose-100"
-                        >
-                          {sub.cancelAtPeriodEnd ? 'Cancel Now' : 'Cancel'}
-                        </button>
-                      )}
-                    </td>
+          <div className="bg-surface rounded-card border border-border-ui shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-[680px] w-full text-left text-sm">
+                <thead className="bg-canvas border-b border-border-ui text-xs uppercase text-ink-muted">
+                  <tr>
+                    <th className="px-4 py-3">User</th>
+                    <th className="px-4 py-3">Plan</th>
+                    <th className="px-4 py-3">Gateway</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Period End</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
-                ))}
-                {!subscriptionsQuery.isLoading &&
-                  (subscriptionsQuery.data?.subscriptions.length || 0) === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
-                        No subscriptions found.
+                </thead>
+                <tbody className="divide-y divide-border-ui/60">
+                  {(subscriptionsQuery.data?.subscriptions || []).map((sub) => (
+                    <tr key={sub.id} className="hover:bg-canvas/60">
+                      <td className="px-4 py-3">
+                        <Link
+                          to={`/admin/users/${sub.user.id}`}
+                          className="font-medium text-ink hover:text-accent"
+                        >
+                          {sub.user.fullName || sub.user.email}
+                        </Link>
+                        <p className="text-xs text-ink-muted">{sub.user.email}</p>
+                      </td>
+                      <td className="px-4 py-3 capitalize">
+                        <span className="font-semibold text-ink">{sub.planId}</span>
+                        {sub.billingCycle && (
+                          <span className="text-xs text-ink-muted block">{sub.billingCycle}</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="capitalize font-medium text-ink-subtle">{sub.provider}</span>
+                        {sub.providerSubscriptionId && (
+                          <p className="text-[11px] font-mono text-ink-muted truncate max-w-[160px]">
+                            {sub.providerSubscriptionId}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
+                            sub.cancelAtPeriodEnd && !['cancelled', 'expired'].includes(sub.status)
+                              ? 'bg-warning-soft text-warning'
+                              : sub.status === 'active' || sub.status === 'trialing'
+                                ? 'bg-success-soft text-success'
+                                : sub.status === 'past_due'
+                                  ? 'bg-warning-soft text-warning'
+                                  : 'bg-canvas text-ink-muted'
+                          }`}
+                        >
+                          {sub.cancelAtPeriodEnd && !['cancelled', 'expired'].includes(sub.status)
+                            ? 'Cancels at period end'
+                            : sub.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-ink-muted whitespace-nowrap tabular-nums">
+                        {new Date(sub.currentPeriodEnd).toLocaleDateString()}
+                      </td>
+                      <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                        {sub.providerSubscriptionId && (
+                          <button
+                            type="button"
+                            onClick={() => syncSubMutation.mutate(sub.id)}
+                            disabled={syncSubMutation.isPending}
+                            className="px-2.5 py-1 rounded-control border border-border-ui text-xs font-medium text-ink hover:bg-canvas"
+                          >
+                            Sync
+                          </button>
+                        )}
+                        {['active', 'trialing', 'past_due'].includes(sub.status) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancelModalError(null);
+                              setCancelImmediate(Boolean(sub.cancelAtPeriodEnd));
+                              setCancelTarget(sub);
+                            }}
+                            className="px-2.5 py-1 rounded-control border border-danger/30 bg-danger-soft text-xs font-medium text-danger hover:bg-danger/15"
+                          >
+                            {sub.cancelAtPeriodEnd ? 'Cancel Now' : 'Cancel'}
+                          </button>
+                        )}
                       </td>
                     </tr>
-                  )}
-              </tbody>
-            </table>
+                  ))}
+                  {!subscriptionsQuery.isLoading &&
+                    (subscriptionsQuery.data?.subscriptions.length || 0) === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-ink-muted">
+                          No subscriptions found.
+                        </td>
+                      </tr>
+                    )}
+                </tbody>
+              </table>
+            </div>
+
+            {subscriptionsQuery.data?.pagination &&
+              subscriptionsQuery.data.pagination.totalPages > 1 && (
+                <div className="px-4 py-3 border-t border-border-ui flex items-center justify-between text-xs text-ink-muted">
+                  <span className="tabular-nums">
+                    Page {subscriptionsQuery.data.pagination.page} of{' '}
+                    {subscriptionsQuery.data.pagination.totalPages} (
+                    {subscriptionsQuery.data.pagination.total} subscriptions)
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Previous subscriptions page"
+                      disabled={subPage <= 1}
+                      onClick={() => setSubPage((p) => p - 1)}
+                      className="w-8 h-8 rounded-control border border-border-ui flex items-center justify-center disabled:opacity-40 hover:bg-canvas"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next subscriptions page"
+                      disabled={subPage >= subscriptionsQuery.data.pagination.totalPages}
+                      onClick={() => setSubPage((p) => p + 1)}
+                      className="w-8 h-8 rounded-control border border-border-ui flex items-center justify-center disabled:opacity-40 hover:bg-canvas"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
           </div>
         </div>
       )}
@@ -873,140 +994,185 @@ export const AdminBillingPage: React.FC = () => {
         <div className="space-y-4">
           <div className="flex flex-wrap gap-3">
             <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
+                aria-label="Search payments"
                 value={paySearch}
                 onChange={(e) => {
                   setPaySearch(e.target.value);
                   setPayPage(1);
                 }}
                 placeholder="Search by user email or gateway payment ID..."
-                className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
+                className="w-full min-h-[38px] pl-9 pr-3 py-1.5 bg-surface border border-border-ui rounded-control text-[16px] sm:text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
               />
             </div>
-            <select
+            <NativeSelect
+              selectSize="sm"
+              aria-label="Filter payments by gateway"
+              containerClassName="sm:w-44"
               value={payProvider}
               onChange={(e) => {
                 setPayProvider(e.target.value);
                 setPayPage(1);
               }}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
             >
               <option value="">All Gateways</option>
               <option value="stripe">Stripe</option>
               <option value="razorpay">Razorpay</option>
-            </select>
-            <select
+            </NativeSelect>
+            <NativeSelect
+              selectSize="sm"
+              aria-label="Filter payments by status"
+              containerClassName="sm:w-48"
               value={payStatus}
               onChange={(e) => {
                 setPayStatus(e.target.value);
                 setPayPage(1);
               }}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
             >
               <option value="">All Statuses</option>
               <option value="succeeded">Succeeded</option>
               <option value="failed">Failed</option>
               <option value="refunded">Refunded</option>
               <option value="partially_refunded">Partially Refunded</option>
-            </select>
+            </NativeSelect>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">User</th>
-                  <th className="px-4 py-3">Amount</th>
-                  <th className="px-4 py-3">Gateway</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {(paymentsQuery.data?.payments || []).map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-slate-900">
-                        {p.user.fullName || p.user.email}
-                      </p>
-                      <p className="text-xs text-slate-500">{p.user.email}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="font-semibold text-slate-900">
-                        {p.currency} {p.amount.toFixed(2)}
-                      </span>
-                      {p.refundedAmount ? (
-                        <span className="block text-xs text-rose-600">
-                          Refunded: {p.currency} {p.refundedAmount.toFixed(2)}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="capitalize font-medium text-slate-700">{p.provider}</span>
-                      {p.providerPaymentId && (
-                        <p className="text-[11px] font-mono text-slate-400 truncate max-w-[160px]">
-                          {p.providerPaymentId}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
-                          p.status === 'succeeded'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : p.status === 'failed'
-                              ? 'bg-rose-100 text-rose-700'
-                              : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {p.status.replace('_', ' ')}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
-                      {new Date(p.createdAt).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                      {p.invoiceUrl && (
-                        <a
-                          href={p.invoiceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                        >
-                          Receipt
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
-                      {(p.status === 'succeeded' || p.status === 'partially_refunded') && (
-                        <button
-                          onClick={() => {
-                            const remaining = Number(
-                              (p.amount - (p.refundedAmount || 0)).toFixed(2)
-                            );
-                            setRefundAmount(String(remaining));
-                            setRefundReason('');
-                            setRefundTarget(p);
-                          }}
-                          className="px-2.5 py-1 rounded border border-amber-200 bg-amber-50 text-xs font-medium text-amber-800 hover:bg-amber-100"
-                        >
-                          Refund
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {!paymentsQuery.isLoading && (paymentsQuery.data?.payments.length || 0) === 0 && (
+          <div className="bg-surface rounded-card border border-border-ui shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-[680px] w-full text-left text-sm">
+                <thead className="bg-canvas border-b border-border-ui text-xs uppercase text-ink-muted">
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
-                      No payments recorded yet.
-                    </td>
+                    <th className="px-4 py-3">User</th>
+                    <th className="px-4 py-3">Amount</th>
+                    <th className="px-4 py-3">Gateway</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border-ui/60">
+                  {(paymentsQuery.data?.payments || []).map((p) => {
+                    const remainingRefundable = Number(
+                      Math.max(0, p.amount - (p.refundedAmount || 0)).toFixed(2)
+                    );
+                    return (
+                      <tr key={p.id} className="hover:bg-canvas/60">
+                        <td className="px-4 py-3">
+                          <Link
+                            to={`/admin/users/${p.user.id}`}
+                            className="font-medium text-ink hover:text-accent"
+                          >
+                            {p.user.fullName || p.user.email}
+                          </Link>
+                          <p className="text-xs text-ink-muted">{p.user.email}</p>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap tabular-nums">
+                          <span className="font-semibold text-ink">
+                            {p.currency} {p.amount.toFixed(2)}
+                          </span>
+                          {p.refundedAmount ? (
+                            <span className="block text-xs text-danger">
+                              Refunded: {p.currency} {p.refundedAmount.toFixed(2)}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="capitalize font-medium text-ink-subtle">{p.provider}</span>
+                          {p.providerPaymentId && (
+                            <p className="text-[11px] font-mono text-ink-muted truncate max-w-[160px]">
+                              {p.providerPaymentId}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
+                              p.status === 'succeeded'
+                                ? 'bg-success-soft text-success'
+                                : p.status === 'failed'
+                                  ? 'bg-danger-soft text-danger'
+                                  : 'bg-warning-soft text-warning'
+                            }`}
+                          >
+                            {p.status.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-ink-muted whitespace-nowrap tabular-nums">
+                          {new Date(p.createdAt).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                          {p.invoiceUrl && (
+                            <a
+                              href={p.invoiceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control border border-border-ui text-xs font-medium text-ink hover:bg-canvas"
+                            >
+                              Receipt
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                          {(p.status === 'succeeded' || p.status === 'partially_refunded') &&
+                            remainingRefundable > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRefundModalError(null);
+                                  setRefundAmount(String(remainingRefundable));
+                                  setRefundReason('');
+                                  setRefundTarget(p);
+                                }}
+                                className="px-2.5 py-1 rounded-control border border-warning/35 bg-warning-soft text-xs font-medium text-warning hover:bg-warning/15"
+                              >
+                                Refund
+                              </button>
+                            )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!paymentsQuery.isLoading && (paymentsQuery.data?.payments.length || 0) === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-ink-muted">
+                        No payments recorded yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {paymentsQuery.data?.pagination && paymentsQuery.data.pagination.totalPages > 1 && (
+              <div className="px-4 py-3 border-t border-border-ui flex items-center justify-between text-xs text-ink-muted">
+                <span className="tabular-nums">
+                  Page {paymentsQuery.data.pagination.page} of{' '}
+                  {paymentsQuery.data.pagination.totalPages} ({paymentsQuery.data.pagination.total}{' '}
+                  payments)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Previous payments page"
+                    disabled={payPage <= 1}
+                    onClick={() => setPayPage((p) => p - 1)}
+                    className="w-8 h-8 rounded-control border border-border-ui flex items-center justify-center disabled:opacity-40 hover:bg-canvas"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next payments page"
+                    disabled={payPage >= paymentsQuery.data.pagination.totalPages}
+                    onClick={() => setPayPage((p) => p + 1)}
+                    className="w-8 h-8 rounded-control border border-border-ui flex items-center justify-center disabled:opacity-40 hover:bg-canvas"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1015,107 +1181,195 @@ export const AdminBillingPage: React.FC = () => {
       {activeTab === 'webhooks' && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-3">
-            <select
+            <NativeSelect
+              selectSize="sm"
+              aria-label="Filter webhooks by gateway"
+              containerClassName="sm:w-44"
               value={whProvider}
               onChange={(e) => {
                 setWhProvider(e.target.value);
                 setWhPage(1);
               }}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
             >
               <option value="">All Gateways</option>
               <option value="stripe">Stripe</option>
               <option value="razorpay">Razorpay</option>
-            </select>
-            <select
+            </NativeSelect>
+            <NativeSelect
+              selectSize="sm"
+              aria-label="Filter webhooks by status"
+              containerClassName="sm:w-44"
               value={whStatus}
               onChange={(e) => {
                 setWhStatus(e.target.value);
                 setWhPage(1);
               }}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
             >
               <option value="">All Statuses</option>
               <option value="processed">Processed</option>
               <option value="failed">Failed</option>
               <option value="received">Received</option>
               <option value="ignored">Ignored</option>
-            </select>
+            </NativeSelect>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100">
-            {(webhooksQuery.data?.events || []).map((ev) => {
-              const isExpanded = expandedWebhookId === ev.id;
-              return (
-                <div key={ev.id} className="p-4 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-xs font-semibold uppercase text-slate-700">
-                          {ev.provider}
-                        </span>
-                        <span className="font-mono font-semibold text-slate-900">
-                          {ev.eventType}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
-                            ev.status === 'processed'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : ev.status === 'failed'
-                                ? 'bg-rose-100 text-rose-700'
-                                : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {ev.status}
-                        </span>
+          <div className="bg-surface rounded-card border border-border-ui shadow-xs overflow-hidden">
+            <div className="divide-y divide-border-ui/60">
+              {(webhooksQuery.data?.events || []).map((ev) => {
+                const isExpanded = expandedWebhookId === ev.id;
+                return (
+                  <div key={ev.id} className="p-4 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-canvas text-xs font-semibold uppercase text-ink-subtle">
+                            {ev.provider}
+                          </span>
+                          <span className="font-mono font-semibold text-ink break-all">
+                            {ev.eventType}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
+                              ev.status === 'processed'
+                                ? 'bg-success-soft text-success'
+                                : ev.status === 'failed'
+                                  ? 'bg-danger-soft text-danger'
+                                  : 'bg-canvas text-ink-muted'
+                            }`}
+                          >
+                            {ev.status}
+                          </span>
+                        </div>
+                        <p className="text-xs font-mono text-ink-muted mt-1 break-all">
+                          {ev.eventId} · {new Date(ev.createdAt).toLocaleString()}
+                        </p>
+                        {ev.errorMessage && (
+                          <p className="text-xs text-danger mt-1">{ev.errorMessage}</p>
+                        )}
                       </div>
-                      <p className="text-xs font-mono text-slate-400 mt-1">
-                        {ev.eventId} · {new Date(ev.createdAt).toLocaleString()}
-                      </p>
-                      {ev.errorMessage && (
-                        <p className="text-xs text-rose-600 mt-1">{ev.errorMessage}</p>
-                      )}
-                    </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => setExpandedWebhookId(isExpanded ? null : ev.id)}
-                        className="px-2.5 py-1 rounded border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        {isExpanded ? 'Hide JSON' : 'Inspect'}
-                      </button>
-                      <button
-                        onClick={() => retryWebhookMutation.mutate(ev.id)}
-                        disabled={retryWebhookMutation.isPending}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-blue-200 bg-blue-50 text-xs font-medium text-blue-700 hover:bg-blue-100"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        Retry
-                      </button>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedWebhookId(isExpanded ? null : ev.id)}
+                          className="px-2.5 py-1 rounded-control border border-border-ui text-xs font-medium text-ink hover:bg-canvas"
+                        >
+                          {isExpanded ? 'Hide JSON' : 'Inspect'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (ev.status === 'processed') {
+                              setConfirmAction({
+                                title: 'Re-run processed webhook?',
+                                description: `Event ${ev.eventType} (${ev.eventId}) was already processed. Re-running it may re-apply state transitions.`,
+                                confirmLabel: 'Re-run event',
+                                danger: true,
+                                onConfirm: () => {
+                                  setConfirmAction(null);
+                                  retryWebhookMutation.mutate(ev.id);
+                                },
+                              });
+                            } else {
+                              retryWebhookMutation.mutate(ev.id);
+                            }
+                          }}
+                          disabled={retryWebhookMutation.isPending}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control border border-accent/30 bg-accent-soft text-xs font-medium text-accent hover:bg-[#E2DCFF]"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          Retry
+                        </button>
+                      </div>
                     </div>
+                    {isExpanded && (
+                      <pre className="mt-3 p-3 rounded-control bg-ink text-white/90 text-[11px] overflow-x-auto max-h-72">
+                        {JSON.stringify(ev.payload, null, 2)}
+                      </pre>
+                    )}
                   </div>
-                  {isExpanded && (
-                    <pre className="mt-3 p-3 rounded-lg bg-slate-900 text-slate-100 text-[11px] overflow-x-auto max-h-72">
-                      {JSON.stringify(ev.payload, null, 2)}
-                    </pre>
-                  )}
+                );
+              })}
+              {!webhooksQuery.isLoading && (webhooksQuery.data?.events.length || 0) === 0 && (
+                <div className="p-8 text-center text-sm text-ink-muted">
+                  No webhook events received yet.
                 </div>
-              );
-            })}
-            {!webhooksQuery.isLoading && (webhooksQuery.data?.events.length || 0) === 0 && (
-              <div className="p-8 text-center text-sm text-slate-400">
-                No webhook events received yet.
+              )}
+            </div>
+
+            {webhooksQuery.data?.pagination && webhooksQuery.data.pagination.totalPages > 1 && (
+              <div className="px-4 py-3 border-t border-border-ui flex items-center justify-between text-xs text-ink-muted">
+                <span className="tabular-nums">
+                  Page {webhooksQuery.data.pagination.page} of{' '}
+                  {webhooksQuery.data.pagination.totalPages} ({webhooksQuery.data.pagination.total}{' '}
+                  events)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Previous webhooks page"
+                    disabled={whPage <= 1}
+                    onClick={() => setWhPage((p) => p - 1)}
+                    className="w-8 h-8 rounded-control border border-border-ui flex items-center justify-center disabled:opacity-40 hover:bg-canvas"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next webhooks page"
+                    disabled={whPage >= webhooksQuery.data.pagination.totalPages}
+                    onClick={() => setWhPage((p) => p + 1)}
+                    className="w-8 h-8 rounded-control border border-border-ui flex items-center justify-center disabled:opacity-40 hover:bg-canvas"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             )}
           </div>
         </div>
       )}
 
+      {/* High-risk action confirmation modal */}
+      <Modal
+        isOpen={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.title || 'Confirm action'}
+        size="sm"
+      >
+        {confirmAction && (
+          <div className="space-y-4">
+            <p className="text-sm text-ink-muted leading-relaxed">{confirmAction.description}</p>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <Button variant="secondary" onClick={() => setConfirmAction(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant={confirmAction.danger ? 'danger' : 'primary'}
+                onClick={confirmAction.onConfirm}
+              >
+                {confirmAction.confirmLabel}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       {/* Cancel Subscription Modal */}
-      {cancelTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4">
-            <h3 className="font-bold text-slate-900">Cancel Subscription</h3>
+      <Modal
+        isOpen={Boolean(cancelTarget)}
+        onClose={() => {
+          if (!cancelSubMutation.isPending) {
+            setCancelTarget(null);
+            setCancelModalError(null);
+          }
+        }}
+        disableClose={cancelSubMutation.isPending}
+        title="Cancel Subscription"
+        size="sm"
+      >
+        {cancelTarget && (
+          <div className="space-y-4">
             {cancelModalError && (
               <InlineAlert
                 variant="error"
@@ -1123,47 +1377,60 @@ export const AdminBillingPage: React.FC = () => {
                 onDismiss={() => setCancelModalError(null)}
               />
             )}
-            <p className="text-xs text-slate-600">
-              Cancel <strong>{cancelTarget.user.email}</strong>&apos;s{' '}
+            <p className="text-sm text-ink-muted leading-relaxed">
+              Cancel <strong className="text-ink">{cancelTarget.user.email}</strong>&apos;s{' '}
               <span className="capitalize">{cancelTarget.planId}</span> subscription (
               {cancelTarget.provider})?
             </p>
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+            <label className="flex items-start gap-2.5 text-xs font-medium text-ink cursor-pointer">
               <input
                 type="checkbox"
                 checked={cancelImmediate}
                 onChange={(e) => setCancelImmediate(e.target.checked)}
+                className="mt-0.5"
               />
-              Cancel immediately (revokes Pro access right now instead of at period end)
+              <span>Cancel immediately (revokes Pro access right now instead of at period end)</span>
             </label>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
+            <div className="flex justify-end gap-2.5 pt-2">
+              <Button
+                variant="secondary"
+                disabled={cancelSubMutation.isPending}
                 onClick={() => {
                   setCancelTarget(null);
                   setCancelModalError(null);
                 }}
-                className="px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg"
               >
                 Close
-              </button>
-              <button
-                disabled={cancelSubMutation.isPending}
+              </Button>
+              <Button
+                variant="danger"
+                loading={cancelSubMutation.isPending}
                 onClick={() => {
                   setCancelModalError(null);
                   cancelSubMutation.mutate({ id: cancelTarget.id, immediate: cancelImmediate });
                 }}
-                className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg"
               >
-                {cancelSubMutation.isPending ? 'Cancelling...' : 'Confirm Cancel'}
-              </button>
+                Confirm Cancel
+              </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* Refund Modal */}
-      {refundTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+      <Modal
+        isOpen={Boolean(refundTarget)}
+        onClose={() => {
+          if (!refundMutation.isPending) {
+            setRefundTarget(null);
+            setRefundModalError(null);
+          }
+        }}
+        disableClose={refundMutation.isPending}
+        title="Issue Refund"
+        size="sm"
+      >
+        {refundTarget && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1174,9 +1441,8 @@ export const AdminBillingPage: React.FC = () => {
                 reason: refundReason || undefined,
               });
             }}
-            className="bg-white rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4"
+            className="space-y-4"
           >
-            <h3 className="font-bold text-slate-900">Issue Refund</h3>
             {refundModalError && (
               <InlineAlert
                 variant="error"
@@ -1184,59 +1450,69 @@ export const AdminBillingPage: React.FC = () => {
                 onDismiss={() => setRefundModalError(null)}
               />
             )}
-            <p className="text-xs text-slate-600">
-              Payment of <strong>{refundTarget.currency} {refundTarget.amount.toFixed(2)}</strong>{' '}
-              via <span className="capitalize">{refundTarget.provider}</span> ({refundTarget.user.email}).
+            <p className="text-sm text-ink-muted leading-relaxed">
+              Payment of{' '}
+              <strong className="text-ink">
+                {refundTarget.currency} {refundTarget.amount.toFixed(2)}
+              </strong>{' '}
+              via <span className="capitalize">{refundTarget.provider}</span> (
+              {refundTarget.user.email}). Gateway refunds are irreversible once submitted.
             </p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Refund Amount ({refundTarget.currency})
+              <label
+                htmlFor="admin-refund-amount"
+                className="block text-xs font-semibold text-ink mb-1"
+              >
+                Refund Amount ({refundTarget.currency}) — max{' '}
+                {Number(Math.max(0, refundTarget.amount - (refundTarget.refundedAmount || 0)).toFixed(2))}
               </label>
               <input
+                id="admin-refund-amount"
                 type="number"
                 step="0.01"
                 min="0.01"
-                max={Number((refundTarget.amount - (refundTarget.refundedAmount || 0)).toFixed(2))}
+                max={Number(Math.max(0, refundTarget.amount - (refundTarget.refundedAmount || 0)).toFixed(2))}
                 required
                 value={refundAmount}
                 onChange={(e) => setRefundAmount(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                className="w-full px-3 py-2 border border-border-ui rounded-control text-[16px] sm:text-sm bg-surface text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="admin-refund-reason"
+                className="block text-xs font-semibold text-ink mb-1"
+              >
                 Reason (optional)
               </label>
               <input
+                id="admin-refund-reason"
                 type="text"
                 value={refundReason}
                 onChange={(e) => setRefundReason(e.target.value)}
                 placeholder="Requested by customer"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                className="w-full px-3 py-2 border border-border-ui rounded-control text-[16px] sm:text-sm bg-surface text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
+            <div className="flex justify-end gap-2.5 pt-2">
+              <Button
                 type="button"
+                variant="secondary"
+                disabled={refundMutation.isPending}
                 onClick={() => {
                   setRefundTarget(null);
                   setRefundModalError(null);
                 }}
-                className="px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg"
               >
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={refundMutation.isPending}
-                className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg"
-              >
-                {refundMutation.isPending ? 'Processing...' : 'Issue Refund'}
-              </button>
+              </Button>
+              <Button type="submit" variant="danger" loading={refundMutation.isPending}>
+                Issue Refund
+              </Button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 };
