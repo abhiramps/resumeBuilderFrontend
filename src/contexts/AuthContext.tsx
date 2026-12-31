@@ -24,6 +24,7 @@ interface AuthContextType extends AuthState {
   refreshAuth: () => Promise<void>;
   clearError: () => void;
   loginWithOAuth: (provider: 'google' | 'github') => Promise<void>;
+  errorCode: string | null;
   // Email verification
   isEmailVerified: boolean;
   pendingVerificationEmail: string | null;
@@ -34,6 +35,11 @@ interface AuthContextType extends AuthState {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const AUTH_VERIFICATION_PATHS = ['/login', '/auth/confirm', '/reset-password', '/verify'];
+
+const isOnAuthVerificationPath = (pathname: string): boolean =>
+  AUTH_VERIFICATION_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -41,6 +47,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isInitializing, setIsInitializing] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState<
     string | null
   >(null);
@@ -87,6 +94,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           setIsInitializing(false);
           if (apiErr.code === 'ACCOUNT_SUSPENDED' && !window.location.pathname.includes('/login')) {
             window.location.href = '/login?reason=account_suspended';
+          } else if (
+            apiErr.code === 'EMAIL_NOT_CONFIRMED' &&
+            !isOnAuthVerificationPath(window.location.pathname)
+          ) {
+            window.location.href = '/login?reason=email_not_confirmed';
           }
         }
       }
@@ -134,9 +146,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             if (mounted) {
               setUser(null);
               setError(apiErr.message);
+              setErrorCode(apiErr.code);
             }
             if (!window.location.pathname.includes('/login')) {
               window.location.href = '/login?reason=account_suspended';
+            }
+          } else if (apiErr.code === 'EMAIL_NOT_CONFIRMED') {
+            if (mounted) {
+              setUser(null);
+              setError(apiErr.message);
+              setErrorCode(apiErr.code);
+            }
+            if (!isOnAuthVerificationPath(window.location.pathname)) {
+              window.location.href = '/login?reason=email_not_confirmed';
             }
           }
         }
@@ -159,6 +181,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       setIsLoading(true);
       setError(null);
+      setErrorCode(null);
 
       const response = await authService.signIn({ email, password });
 
@@ -179,6 +202,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (err: unknown) {
       const apiErr = normalizeError(err, "Login failed. Please try again.");
       setError(apiErr.message);
+      setErrorCode(apiErr.code);
       throw apiErr;
     } finally {
       setIsLoading(false);
@@ -193,6 +217,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       try {
         setIsLoading(true);
         setError(null);
+        setErrorCode(null);
 
         const response = await authService.signUp({
           email,
@@ -208,6 +233,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       } catch (err: unknown) {
         const apiErr = normalizeError(err, "Signup failed. Please try again.");
         setError(apiErr.message);
+        setErrorCode(apiErr.code);
         throw apiErr;
       } finally {
         setIsLoading(false);
@@ -260,6 +286,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
    */
   const clearError = useCallback(() => {
     setError(null);
+    setErrorCode(null);
   }, []);
 
   /**
@@ -267,11 +294,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
    */
   const resendVerificationEmail = useCallback(async (email: string) => {
     try {
-      setError(null);
       await apiClient.post(API_CONFIG.ENDPOINTS.AUTH.RESEND_VERIFICATION, { email });
     } catch (err: unknown) {
       const apiErr = normalizeError(err, "Failed to resend verification email");
-      setError(apiErr.message);
       throw apiErr;
     }
   }, []);
@@ -294,11 +319,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         try {
             setIsLoading(true);
             setError(null);
+            setErrorCode(null);
             const { url } = await authService.signInWithOAuth(provider);
             window.location.href = url;
         } catch (err: unknown) {
             const apiErr = normalizeError(err, 'OAuth login failed. Please try again.');
             setError(apiErr.message);
+            setErrorCode(apiErr.code);
             throw apiErr;
         } finally {
             setIsLoading(false);
@@ -321,6 +348,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       isLoading,
       isInitializing,
       error,
+      errorCode,
       login,
       signup,
       logout,
@@ -338,6 +366,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       isLoading,
       isInitializing,
       error,
+      errorCode,
       login,
       signup,
       logout,
