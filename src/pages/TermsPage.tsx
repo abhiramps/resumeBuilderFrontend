@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { SEO } from "../components/common/SEO";
+import { OG_IMAGES, SEO } from "../components/common/SEO";
 import { BrandMark } from "../components/UI/BrandMark";
 
 export const TermsPage: React.FC = () => {
@@ -11,6 +11,8 @@ export const TermsPage: React.FC = () => {
         title="Terms of Service"
         description="Read the ResumeBuildr terms of service governing your use of our free ATS resume builder."
         path="/terms"
+        image={OG_IMAGES.auth}
+        imageAlt="ResumeBuildr Terms of Service"
         useCompanyTitle={true}
       />
 
