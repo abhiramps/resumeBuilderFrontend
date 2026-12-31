@@ -147,14 +147,14 @@ const TechStackManager: React.FC<TechStackManagerProps> = ({
                 {techStack.map((tech, index) => (
                     <span
                         key={index}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-control text-xs font-medium bg-accent-soft text-accent border border-accent-border/40"
+                        className="inline-flex items-center gap-0.5 pl-2.5 pr-1 py-0.5 rounded-control text-xs font-medium bg-accent-soft text-accent border border-accent-border/40"
                     >
                         {tech}
                         <button
                             type="button"
                             onClick={() => removeTech(index)}
                             aria-label={`Remove ${tech}`}
-                            className="ml-0.5 text-accent/70 hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded"
+                            className="min-w-[26px] min-h-[26px] inline-flex items-center justify-center text-accent/70 hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded"
                         >
                             ×
                         </button>
@@ -179,7 +179,7 @@ const TechStackManager: React.FC<TechStackManagerProps> = ({
                             setTimeout(() => setShowSuggestions(false), 200);
                         }}
                         placeholder={techStack.length === 0 ? "Add technologies (e.g., React, Node.js)" : "Add more..."}
-                        className="flex-1 min-w-[100px] outline-none bg-transparent text-xs text-ink placeholder:text-ink-muted"
+                        className="flex-1 min-w-[100px] outline-none bg-transparent text-[16px] sm:text-xs text-ink placeholder:text-ink-muted"
                     />
                 )}
             </div>
@@ -314,16 +314,16 @@ const BulletPointManager: React.FC<BulletPointManagerProps> = ({
 
             {bulletPoints.map((point, index) => (
                 <div key={index} className="flex items-start gap-1.5">
-                    <div className="flex flex-col gap-0.5 mt-2">
+                    <div className="flex flex-col gap-1 mt-1">
                         <button
                             type="button"
                             onClick={() => moveBulletPoint(index, "up")}
                             disabled={index === 0}
-                            className="p-0.5 text-ink-muted hover:text-ink hover:bg-canvas rounded disabled:opacity-30 transition-colors"
+                            className="w-8 h-8 flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas rounded-control disabled:opacity-30 transition-colors"
                             title="Move up"
                             aria-label="Move bullet point up"
                         >
-                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
                             </svg>
                         </button>
@@ -331,17 +331,17 @@ const BulletPointManager: React.FC<BulletPointManagerProps> = ({
                             type="button"
                             onClick={() => moveBulletPoint(index, "down")}
                             disabled={index === bulletPoints.length - 1}
-                            className="p-0.5 text-ink-muted hover:text-ink hover:bg-canvas rounded disabled:opacity-30 transition-colors"
+                            className="w-8 h-8 flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas rounded-control disabled:opacity-30 transition-colors"
                             title="Move down"
                             aria-label="Move bullet point down"
                         >
-                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                             </svg>
                         </button>
                     </div>
 
-                    <div className="flex-1">
+                    <div className="flex-1 min-w-0">
                         <Textarea
                             value={point}
                             onChange={(e) => updateBulletPoint(index, e.target.value)}
@@ -356,11 +356,11 @@ const BulletPointManager: React.FC<BulletPointManagerProps> = ({
                     <button
                         type="button"
                         onClick={() => removeBulletPoint(index)}
-                        className="p-1.5 text-danger hover:bg-danger-soft rounded-control mt-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                        className="w-9 h-9 flex items-center justify-center text-danger hover:bg-danger-soft rounded-control mt-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent flex-shrink-0"
                         title="Remove bullet point"
                         aria-label="Remove bullet point"
                     >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                         </svg>
                     </button>
@@ -699,7 +699,7 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                             <p className="text-xs text-danger">{validationErrors.dateRange}</p>
                         )}
 
-                        <div className="grid grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
                             <Select
                                 label="Start Month"
                                 options={MONTH_OPTIONS}
@@ -823,17 +823,27 @@ const ProjectEntry: React.FC<ProjectEntryProps> = ({
                             </div>
                         )}
 
-                        {project.startDate && (
-                            <div className="text-xs text-ink-muted">
-                                {new Date(project.startDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-                                {" - "}
-                                {project.current
-                                    ? "Present"
-                                    : project.endDate
-                                        ? new Date(project.endDate + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" })
-                                        : "Present"}
-                            </div>
-                        )}
+                        {project.startDate && (() => {
+                            const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+                            const fmt = (raw?: string) => {
+                                if (!raw) return '';
+                                const m = raw.trim().match(/^(\d{4})(?:-(\d{1,2}))?/);
+                                if (!m) return raw;
+                                const monthIdx = m[2] ? parseInt(m[2], 10) - 1 : -1;
+                                return monthIdx >= 0 && monthIdx < 12 ? `${MONTHS[monthIdx]} ${m[1]}` : m[1];
+                            };
+                            return (
+                                <div className="text-xs text-ink-muted">
+                                    {fmt(project.startDate)}
+                                    {" - "}
+                                    {project.current
+                                        ? "Present"
+                                        : project.endDate
+                                            ? fmt(project.endDate)
+                                            : "Present"}
+                                </div>
+                            );
+                        })()}
                     </>
                 ) : undefined
             }
@@ -990,7 +1000,7 @@ const NewProjectComposer: React.FC<NewProjectComposerProps> = ({
                     <p className="text-xs text-danger">{validationErrors.dateRange}</p>
                 )}
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
                     <Select
                         label="Start Month"
                         options={MONTH_OPTIONS}
@@ -1130,9 +1140,11 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({
         const contentToSave = mapResumeToContent(resume);
         contentToSave.projects = updatedProjects;
 
-        updateResume({
-            content: contentToSave as any
-        });
+        Promise.resolve(
+            updateResume({
+                content: contentToSave as any
+            })
+        ).catch(() => {});
     };
 
     /**

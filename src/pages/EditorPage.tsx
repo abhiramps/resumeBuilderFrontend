@@ -11,7 +11,11 @@ import React, { useEffect, useLayoutEffect, useState, useRef, useCallback } from
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useResumeBackend } from '../contexts/ResumeBackendContext';
 import { useResumeContext } from '../contexts/ResumeContext';
+import { useToast } from '../contexts/ToastContext';
+import { useUpgradePrompt } from '../contexts/UpgradePromptContext';
 import { PDFExportProvider, usePDFExportContext } from '../contexts/PDFExportContext';
+import { AppApiError, isUpgradeError } from '../utils/apiError';
+import { presentError, resolveResumeFieldTarget } from '../utils/errorMessages';
 import { EditorSidebar } from '../components/Editor/EditorSidebar';
 import { ATSScorePanel } from '../components/Editor/ATSScorePanel';
 import { PreviewContainer } from '../components/Preview/PreviewContainer';
@@ -28,8 +32,11 @@ import {
 import { usePDFExport, formatExportFileName } from '../hooks/usePDFExport';
 import { useReactToPrint } from 'react-to-print';
 import {
+  AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Download,
+  RefreshCw,
   Share2,
   History,
   Printer,
@@ -41,9 +48,10 @@ import {
   Pencil,
   FileText,
   Sparkles,
-  Check,
+  ShieldCheck,
   ChevronDown,
   HelpCircle,
+  X,
 } from 'lucide-react';
 import { QuickStartTutorial } from '../components/Tutorial';
 import { SEO } from '../components/common/SEO';
@@ -140,6 +148,8 @@ const EditorPageContent: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const toast = useToast();
+  const { showUpgradePrompt } = useUpgradePrompt();
   const justCreated = Boolean((location.state as { justCreated?: boolean } | null)?.justCreated);
 
   const {
@@ -154,6 +164,7 @@ const EditorPageContent: React.FC = () => {
     isSaving,
     saveStatus,
     error,
+    lastError,
   } = useResumeBackend();
   const { resume, dispatch, atsValidation, canUndo, canRedo, undo, redo } = useResumeContext();
 
@@ -196,6 +207,7 @@ const EditorPageContent: React.FC = () => {
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
   const [isNewResume, setIsNewResume] = useState(false);
+  const [dismissedSaveError, setDismissedSaveError] = useState<AppApiError | string | null>(null);
 
   const isMac = typeof navigator !== 'undefined' && /MAC/i.test(navigator.platform);
   const undoShortcut = isMac ? '⌘Z' : 'Ctrl+Z';
@@ -301,7 +313,9 @@ const EditorPageContent: React.FC = () => {
     onPrintError: (errorLocation, err) => {
       console.error('Print Export Error:', errorLocation, err);
       setIsPrintExporting(false);
-      alert('Failed to open print dialog. Please try Download PDF instead.');
+      toast.error('Failed to open the print dialog. Try Download PDF instead.', {
+        title: 'Print failed',
+      });
     },
     pageStyle,
   });
@@ -313,7 +327,9 @@ const EditorPageContent: React.FC = () => {
       return;
     }
     if (!previewRef.current) {
-      alert('Resume preview is not ready yet. Please switch to Preview and try again.');
+      toast.warning('Resume preview is not ready yet. Switch to Preview and try again.', {
+        title: 'Preview not ready',
+      });
       return;
     }
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -359,12 +375,21 @@ const EditorPageContent: React.FC = () => {
       resume.id === id &&
       lastTemplateRef.current !== resume.template
     ) {
+      const previousTemplate = lastTemplateRef.current;
       lastTemplateRef.current = resume.template;
       if (currentResume && currentResume.id === id) {
-        Promise.resolve(updateResume({ templateId: resume.template })).catch(() => {});
+        Promise.resolve(updateResume({ templateId: resume.template })).catch((err) => {
+          if (isUpgradeError(err)) {
+            lastTemplateRef.current = previousTemplate;
+            dispatch({ type: 'SET_TEMPLATE', payload: previousTemplate });
+            showUpgradePrompt(err);
+          } else {
+            toast.fromError(err, { fallbackMessage: 'Could not save template change.' });
+          }
+        });
       }
     }
-  }, [resume.id, resume.template, currentResume, id, updateResume]);
+  }, [resume.id, resume.template, currentResume, id, updateResume, dispatch, showUpgradePrompt, toast]);
 
   // Load resume on mount or route id change (reuses fresh prefetch cache or skips redundant GET after Create wizard)
   useEffect(() => {
@@ -439,6 +464,7 @@ const EditorPageContent: React.FC = () => {
 
   const handleManualSave = useCallback(async () => {
     if (!currentResume) return;
+    setDismissedSaveError(null);
     try {
       await updateResume({
         title: editedTitle || currentResume.title,
@@ -446,11 +472,12 @@ const EditorPageContent: React.FC = () => {
         content: frontendResumeToBackendContent(resume),
       });
     } catch {
-      // Surfaced cleanly via SaveStatusIndicator + Retry
+      // Surfaced cleanly via SaveStatusIndicator + Save Error Banner
     }
   }, [resume, currentResume, updateResume, editedTitle]);
 
   const handleRetrySave = useCallback(async () => {
+    setDismissedSaveError(null);
     try {
       await retrySave();
     } catch {
@@ -458,17 +485,35 @@ const EditorPageContent: React.FC = () => {
     }
   }, [retrySave, handleManualSave]);
 
-  // Global Cmd/Ctrl+S shortcut
+  // Global Cmd/Ctrl+S shortcut (blur active editor first so debounced edits flush cleanly)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        handleManualSave();
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        window.setTimeout(() => {
+          void handleManualSave();
+        }, 0);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleManualSave]);
+
+  // Warn before closing/reloading browser tab while changes are unsaved, saving, or failed
+  useEffect(() => {
+    const hasUnsaved =
+      isSaving || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'unsaved';
+    if (!hasUnsaved) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isSaving, saveStatus]);
 
   const handleJumpToSection = useCallback((sectionTarget: string, fieldName?: string) => {
     if (sectionTarget === 'design') {
@@ -520,12 +565,13 @@ const EditorPageContent: React.FC = () => {
 
   if (!isResumeReady) {
     if (error && !isLoading) {
+      const presented = presentError(lastError || error);
       return (
         <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
           <SEO title="Resume Editor" noindex />
           <div className="bg-surface rounded-card border border-border-ui p-6 max-w-md w-full text-center space-y-4">
-            <h2 className="text-[18px] font-bold text-ink">Unable to load resume</h2>
-            <p className="text-[14px] text-danger">{error}</p>
+            <h2 className="text-[18px] font-bold text-ink">{presented.title}</h2>
+            <p className="text-[14px] text-ink-muted">{presented.message}</p>
             <div className="flex items-center justify-center gap-3">
               <Button variant="secondary" size="sm" onClick={() => navigate('/dashboard')}>
                 Back to resumes
@@ -539,7 +585,7 @@ const EditorPageContent: React.FC = () => {
                     setFreshLoadedId(null);
                     loadResume(id, { force: true })
                       .then(() => setFreshLoadedId(id))
-                      .catch(() => setFreshLoadedId(id));
+                      .catch(() => {});
                   }}
                 >
                   Retry
@@ -552,11 +598,11 @@ const EditorPageContent: React.FC = () => {
     }
 
     return (
-      <div className="h-screen flex flex-col bg-canvas text-ink overflow-hidden">
+      <div className="h-[100dvh] flex flex-col bg-canvas text-ink overflow-hidden">
         <SEO title={knownTitle || 'Resume Editor'} noindex />
         {/* Geometry-matched Top Header */}
-        <header className="bg-surface border-b border-border-ui px-3 sm:px-5 h-16 flex items-center justify-between gap-3 flex-shrink-0">
-          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+        <header className="bg-surface border-b border-border-ui px-2.5 sm:px-5 h-16 flex items-center justify-between gap-1.5 sm:gap-3 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
@@ -566,21 +612,21 @@ const EditorPageContent: React.FC = () => {
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div className="min-w-0 max-w-[180px] sm:max-w-[260px]">
+            <div className="min-w-0 flex-1 max-w-[180px] sm:max-w-[260px] overflow-hidden">
               {knownTitle ? (
                 <p className="truncate text-[15px] sm:text-[16px] font-bold text-ink">
                   {knownTitle}
                 </p>
               ) : (
-                <div className="w-36 h-4 rounded bg-canvas animate-pulse" />
+                <div className="w-24 sm:w-36 h-4 rounded bg-canvas animate-pulse" />
               )}
               <p className="text-[12px] text-ink-muted mt-0.5">Loading…</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 flex-shrink-0">
             <div className="hidden lg:block w-24 h-[42px] rounded-control bg-canvas animate-pulse" />
             <div className="w-10 h-10 rounded-control bg-canvas animate-pulse" />
-            <div className="w-32 h-[42px] rounded-control bg-accent/20 animate-pulse" />
+            <div className="w-20 sm:w-32 h-[42px] rounded-control bg-accent/20 animate-pulse" />
           </div>
         </header>
 
@@ -611,7 +657,7 @@ const EditorPageContent: React.FC = () => {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-canvas text-ink print:h-auto print:overflow-visible print:bg-white print:block">
+    <div className="h-[100dvh] flex flex-col bg-canvas text-ink print:h-auto print:overflow-visible print:bg-white print:block">
       <SEO title={activeBackendResume!.title || 'Resume Editor'} noindex />
       <QuickStartTutorial
         resumeId={id}
@@ -621,9 +667,9 @@ const EditorPageContent: React.FC = () => {
       />
 
       {/* Unified Top Editor Header (matches Web-* & Mobile-* Editor frames) */}
-      <header className="bg-surface border-b border-border-ui px-3 sm:px-5 h-16 flex items-center justify-between gap-3 print:hidden sticky top-0 z-30 flex-shrink-0">
+      <header className="bg-surface border-b border-border-ui px-2.5 sm:px-5 h-16 flex items-center justify-between gap-1.5 sm:gap-3 print:hidden sticky top-0 z-50 flex-shrink-0">
         {/* Left: Back + Editable Title + Unified Save Status + Desktop Undo/Redo */}
-        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 sm:gap-3.5 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
@@ -634,7 +680,7 @@ const EditorPageContent: React.FC = () => {
             <ArrowLeft className="w-5 h-5" />
           </button>
 
-          <div className="min-w-0 max-w-[180px] sm:max-w-[260px]">
+          <div className="min-w-0 flex-1 sm:flex-none sm:max-w-[260px] overflow-hidden">
             {isEditingTitle ? (
               <input
                 type="text"
@@ -644,7 +690,7 @@ const EditorPageContent: React.FC = () => {
                 onKeyDown={handleTitleKeyDown}
                 autoFocus
                 aria-label="Resume title"
-                className="text-[15px] sm:text-[16px] font-bold text-ink border-b-2 border-accent focus:outline-none bg-transparent w-full"
+                className="text-[16px] font-bold text-ink border-b-2 border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 rounded-t bg-transparent w-full"
               />
             ) : (
               <button
@@ -661,7 +707,10 @@ const EditorPageContent: React.FC = () => {
                 status={saveStatus}
                 isSaving={isSaving}
                 hasError={!!error}
+                errorMessage={error}
+                saveError={lastError}
                 onRetry={saveStatus === 'error' || saveStatus === 'unsaved' ? handleRetrySave : undefined}
+                onShowDetails={saveStatus === 'error' ? () => setDismissedSaveError(null) : undefined}
               />
             </div>
           </div>
@@ -692,7 +741,7 @@ const EditorPageContent: React.FC = () => {
         </div>
 
         {/* Right: Desktop Templates + Export PDF + More | Mobile Document Menu + Export PDF */}
-        <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2.5 flex-shrink-0">
           {/* Desktop Templates */}
           <Button
             data-tutorial="template-selector"
@@ -816,12 +865,20 @@ const EditorPageContent: React.FC = () => {
                 data-tutorial="export-button"
                 onClick={() => handleExportOption('download')}
                 disabled={isExporting}
-                className="px-3.5 sm:px-4 min-h-[42px] text-[13px] sm:text-[14px] font-semibold text-white hover:bg-accent-hover transition-colors disabled:opacity-60 inline-flex items-center gap-1.5"
+                className="px-2.5 sm:px-4 min-h-[42px] text-[13px] sm:text-[14px] font-semibold text-white hover:bg-accent-hover transition-colors disabled:opacity-75 inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap"
               >
                 {isExporting ? (
-                  <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <>
+                    <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin flex-shrink-0" />
+                    <span className="hidden min-[380px]:inline">Exporting…</span>
+                    <span className="min-[380px]:hidden">PDF…</span>
+                  </>
                 ) : (
-                  <span>Export PDF</span>
+                  <>
+                    <Download className="w-4 h-4 min-[380px]:hidden flex-shrink-0" />
+                    <span className="hidden min-[380px]:inline">Export PDF</span>
+                    <span className="min-[380px]:hidden">PDF</span>
+                  </>
                 )}
               </button>
               <button
@@ -880,6 +937,104 @@ const EditorPageContent: React.FC = () => {
         </div>
       </header>
 
+      {/* Save Error Banner: surfaces the exact reason whenever saving fails */}
+      {saveStatus === 'error' &&
+        (lastError || error) &&
+        dismissedSaveError !== (lastError || error) &&
+        (() => {
+          const activeSaveErr = lastError || error;
+          const presented = presentError(activeSaveErr, {
+            fallbackMessage: 'Your latest changes could not be saved to the server.',
+          });
+          const fieldItems = Object.entries(presented.fieldErrors).map(([field, msg]) => ({
+            field,
+            message: msg,
+            target: resolveResumeFieldTarget(field),
+          }));
+          const singleTarget = fieldItems.length === 1 ? fieldItems[0].target : null;
+          const isValidationErr = presented.code === 'VALIDATION_ERROR';
+
+          return (
+            <div
+              role="alert"
+              className="bg-danger-soft border-b border-danger/25 text-danger px-3 sm:px-5 py-2.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 print:hidden flex-shrink-0"
+            >
+              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1 text-[13px] leading-snug">
+                  {fieldItems.length > 1 ? (
+                    <>
+                      <p className="font-semibold">
+                        Couldn&apos;t save resume — please fix these fields:
+                      </p>
+                      <ul className="mt-1 space-y-1">
+                        {fieldItems.map((item) => (
+                          <li key={item.field} className="flex flex-wrap items-center gap-2">
+                            <span>• {item.message}</span>
+                            {item.target && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleJumpToSection(
+                                    item.target!.sectionTarget,
+                                    item.target!.field
+                                  )
+                                }
+                                className="inline-flex items-center gap-0.5 font-semibold underline hover:opacity-80"
+                              >
+                                <span>Fix {item.target.label}</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p className="break-words">
+                      <span className="font-semibold">Couldn&apos;t save resume: </span>
+                      <span>{fieldItems[0]?.message || presented.message}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end sm:justify-start gap-2 flex-shrink-0">
+                {singleTarget && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleJumpToSection(singleTarget.sectionTarget, singleTarget.field)
+                    }
+                    className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-control bg-danger text-white text-[12px] font-semibold hover:opacity-90 transition-opacity"
+                  >
+                    <span>Fix {singleTarget.label}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {!isValidationErr && (
+                  <button
+                    type="button"
+                    onClick={handleRetrySave}
+                    className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-control bg-danger text-white text-[12px] font-semibold hover:opacity-90 transition-opacity"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Retry</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDismissedSaveError(activeSaveErr)}
+                  aria-label="Dismiss save error"
+                  className="w-8 h-8 flex items-center justify-center rounded-control hover:bg-danger/10 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
       {/* Main Workspace */}
       <div className="flex-1 flex min-h-0 overflow-hidden print:overflow-visible print:block">
         {/* Left Panel (Desktop always visible; Mobile full-width when activeMode !== 'preview') */}
@@ -912,19 +1067,32 @@ const EditorPageContent: React.FC = () => {
                   }
                   onClick={() => setActiveMode(mode)}
                   aria-pressed={desktopActiveMode === mode}
-                  className={`min-h-[42px] rounded-control text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  className={`min-h-[42px] px-2 rounded-control text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     desktopActiveMode === mode
                       ? 'bg-accent-soft text-accent'
                       : 'bg-canvas text-ink hover:bg-[#ECEFF7]'
                   }`}
                 >
-                  {label}
+                  <span>{label}</span>
+                  {mode === 'ats' && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums leading-none ${
+                        atsValidation.score >= 85
+                          ? 'bg-success-soft text-success'
+                          : atsValidation.score >= 65
+                          ? 'bg-warning-soft text-warning'
+                          : 'bg-danger-soft text-danger'
+                      }`}
+                    >
+                      {atsValidation.score}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
 
-          {/* Panel Content (Edit kept mounted via CSS to preserve entry/cursor/scroll state!) */}
+          {/* Panel Content (all tabs kept mounted via CSS to preserve entry/JD/in-flight AI state!) */}
           <div className="flex-1 min-h-0 relative">
             <div
               className={
@@ -944,20 +1112,27 @@ const EditorPageContent: React.FC = () => {
               />
             </div>
 
-            {activeMode === 'design' && (
-              <div className="h-full">
-                <LayoutControls onOpenTemplates={() => setShowTemplateModal(true)} />
-              </div>
-            )}
+            <div className={activeMode === 'design' ? 'h-full' : 'hidden'}>
+              <LayoutControls onOpenTemplates={() => setShowTemplateModal(true)} />
+            </div>
 
-            {activeMode === 'ats' && (
-              <div className="h-full overflow-y-auto px-5 py-5 custom-scrollbar pb-24 lg:pb-8">
+            <div
+              className={
+                activeMode === 'ats'
+                  ? 'h-full overflow-y-auto overflow-x-hidden px-4 sm:px-5 py-4 sm:py-5 custom-scrollbar pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-8'
+                  : 'hidden'
+              }
+            >
+              <div className="max-w-2xl mx-auto w-full lg:max-w-none">
                 <ATSScorePanel
                   validation={atsValidation}
+                  resume={resume}
+                  resumeId={id}
+                  dispatch={dispatch}
                   onJumpToSection={handleJumpToSection}
                 />
               </div>
-            )}
+            </div>
           </div>
         </aside>
 
@@ -982,14 +1157,14 @@ const EditorPageContent: React.FC = () => {
       {/* Mobile Bottom 4-Tab Bar (matches Mobile-Sections/Personal-details/Experience/Design/ATS/Preview) */}
       <nav
         aria-label="Editor navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-border-ui grid grid-cols-4 h-[64px] print:hidden"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-border-ui grid grid-cols-4 min-h-[64px] pb-[env(safe-area-inset-bottom)] print:hidden"
       >
         {(
           [
             ['edit', 'Edit', Pencil],
             ['preview', 'Preview', FileText],
             ['design', 'Design', Sparkles],
-            ['ats', 'ATS check', Check],
+            ['ats', 'ATS check', ShieldCheck],
           ] as const
         ).map(([mode, label, Icon]) => {
           const isActive = activeMode === mode;
@@ -1008,14 +1183,29 @@ const EditorPageContent: React.FC = () => {
               }
               onClick={() => setActiveMode(mode)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
+              className={`relative flex flex-col items-center justify-center gap-1 min-h-[56px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
                 isActive ? 'text-accent' : 'text-ink-subtle hover:text-ink'
               }`}
             >
               {isActive && (
                 <span className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-[3px] bg-accent rounded-b-full" />
               )}
-              <Icon className="w-[18px] h-[18px]" />
+              <span className="relative inline-flex items-center justify-center">
+                <Icon className="w-[18px] h-[18px]" />
+                {mode === 'ats' && (
+                  <span
+                    className={`absolute -top-1.5 left-3.5 px-1 min-w-[18px] text-center rounded-full text-[9.5px] font-bold tabular-nums leading-[14px] ${
+                      atsValidation.score >= 85
+                        ? 'bg-success-soft text-success'
+                        : atsValidation.score >= 65
+                        ? 'bg-warning-soft text-warning'
+                        : 'bg-danger-soft text-danger'
+                    }`}
+                  >
+                    {atsValidation.score}
+                  </span>
+                )}
+              </span>
               <span className="text-[12px] font-semibold leading-none">{label}</span>
             </button>
           );

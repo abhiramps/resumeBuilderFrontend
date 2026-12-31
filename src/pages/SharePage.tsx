@@ -3,34 +3,51 @@
  * Resume sharing interface with public URL, analytics, and confirmation modal for revoke.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSharing } from '../hooks/useSharing';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 import { Modal } from '../components/UI/Modal';
 import { BrandMark } from '../components/UI/BrandMark';
+import { InlineAlert } from '../components/UI/InlineAlert';
+import { presentError } from '../utils/errorMessages';
+import { useToast } from '../contexts/ToastContext';
 import { ArrowLeft, Copy, Check, Globe, Lock, Eye, Calendar, ExternalLink } from 'lucide-react';
 import { SEO } from '../components/common/SEO';
 
 export const SharePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const toast = useToast();
   const {
     shareLink,
     isShared,
     analytics,
     isLoading,
+    isQueryError,
     error,
     createShareLink,
     revokeShareLink,
     getAnalytics,
+    refetchShare,
+    clearError,
   } = useSharing(id!);
 
   const [copied, setCopied] = useState(false);
+  const [isCreatingShare, setIsCreatingShare] = useState(false);
   const [showRevokeConfirm, setShowRevokeConfirm] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [isRevoking, setIsRevoking] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (id && isShared) {
@@ -39,10 +56,14 @@ export const SharePage: React.FC = () => {
   }, [id, isShared]);
 
   const handleCreateShare = async () => {
+    if (isCreatingShare) return;
+    setIsCreatingShare(true);
     try {
       await createShareLink();
     } catch (err) {
       console.error('Failed to create share link:', err);
+    } finally {
+      setIsCreatingShare(false);
     }
   };
 
@@ -52,9 +73,12 @@ export const SharePage: React.FC = () => {
     try {
       await revokeShareLink();
       setShowRevokeConfirm(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to revoke share link:', err);
-      setRevokeError(err?.message || 'Failed to revoke public link. Please try again.');
+      setRevokeError(
+        presentError(err, { fallbackMessage: 'Failed to revoke public link. Please try again.' })
+          .message
+      );
     } finally {
       setIsRevoking(false);
     }
@@ -65,9 +89,13 @@ export const SharePage: React.FC = () => {
     try {
       await navigator.clipboard.writeText(shareLink.publicUrl);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       console.error('Failed to copy link:', err);
+      toast.error('Could not copy link automatically. Select and copy the URL manually.', {
+        title: 'Clipboard unavailable',
+      });
     }
   };
 
@@ -94,9 +122,17 @@ export const SharePage: React.FC = () => {
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {error && (
-          <div className="rounded-control bg-danger-soft border border-danger/25 px-4 py-3 text-[14px] text-danger">
-            {error}
-          </div>
+          <InlineAlert
+            variant="error"
+            title={isQueryError ? 'Unable to load sharing settings' : 'Sharing action failed'}
+            message={error}
+            action={
+              isQueryError
+                ? { label: 'Try again', icon: 'retry', onClick: () => void refetchShare() }
+                : undefined
+            }
+            onDismiss={!isQueryError ? clearError : undefined}
+          />
         )}
 
         {isLoading && (
@@ -105,7 +141,7 @@ export const SharePage: React.FC = () => {
           </div>
         )}
 
-        {!isLoading && !isShared && (
+        {!isLoading && !isQueryError && !isShared && (
           <div className="bg-surface border border-border-ui rounded-card p-8 text-center max-w-xl mx-auto space-y-4">
             <div className="mx-auto w-12 h-12 bg-accent-soft rounded-control flex items-center justify-center text-accent">
               <Lock className="w-6 h-6" />
@@ -117,7 +153,7 @@ export const SharePage: React.FC = () => {
               </p>
             </div>
             <div className="pt-2">
-              <Button variant="primary" onClick={handleCreateShare}>
+              <Button variant="primary" loading={isCreatingShare} onClick={handleCreateShare}>
                 <Globe className="w-4 h-4 mr-2" />
                 Create public link
               </Button>
@@ -140,7 +176,13 @@ export const SharePage: React.FC = () => {
               </p>
 
               <div className="flex flex-col sm:flex-row gap-2.5">
-                <Input value={shareLink.publicUrl} readOnly containerClassName="flex-1" />
+                <Input
+                  value={shareLink.publicUrl}
+                  readOnly
+                  aria-label="Public resume link"
+                  onFocus={(e) => e.currentTarget.select()}
+                  containerClassName="flex-1"
+                />
                 <div className="flex gap-2">
                   <Button variant={copied ? 'primary' : 'soft'} onClick={handleCopyLink}>
                     {copied ? (
@@ -159,7 +201,7 @@ export const SharePage: React.FC = () => {
                     href={shareLink.publicUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center px-4 min-h-[44px] rounded-control border border-border-ui bg-surface text-[14px] font-semibold text-ink hover:bg-canvas transition-colors"
+                    className="inline-flex items-center justify-center px-4 min-h-[44px] rounded-control border border-border-ui bg-surface text-[14px] font-semibold text-ink hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                   >
                     <ExternalLink className="w-4 h-4 mr-1.5" />
                     Open
@@ -171,7 +213,7 @@ export const SharePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowRevokeConfirm(true)}
-                  className="text-[14px] font-semibold text-danger hover:underline"
+                  className="inline-flex items-center min-h-[40px] px-1 text-[14px] font-semibold text-danger hover:underline rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
                 >
                   Revoke public access…
                 </button>
@@ -214,17 +256,25 @@ export const SharePage: React.FC = () => {
                     <h3 className="text-[13px] font-semibold uppercase tracking-wider text-ink-muted">
                       Views by date
                     </h3>
-                    {analytics.viewsByDate.map((view, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center justify-between py-2.5 px-3.5 bg-canvas rounded-control text-[13px]"
-                      >
-                        <span className="text-ink font-medium">
-                          {new Date(view.date).toLocaleDateString()}
-                        </span>
-                        <span className="text-ink-muted">{view.count} views</span>
-                      </div>
-                    ))}
+                    {analytics.viewsByDate.map((view) => {
+                      const dateMatch = view.date.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                      const formattedDate = dateMatch
+                        ? new Date(
+                            Number(dateMatch[1]),
+                            Number(dateMatch[2]) - 1,
+                            Number(dateMatch[3])
+                          ).toLocaleDateString()
+                        : new Date(view.date).toLocaleDateString();
+                      return (
+                        <div
+                          key={view.date}
+                          className="flex items-center justify-between py-2.5 px-3.5 bg-canvas rounded-control text-[13px]"
+                        >
+                          <span className="text-ink font-medium">{formattedDate}</span>
+                          <span className="text-ink-muted tabular-nums">{view.count} views</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -241,17 +291,17 @@ export const SharePage: React.FC = () => {
             setRevokeError(null);
           }
         }}
+        disableClose={isRevoking}
         title="Revoke public link"
         size="sm"
       >
         <div className="space-y-4">
           {revokeError && (
-            <div
-              role="alert"
-              className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
-            >
-              {revokeError}
-            </div>
+            <InlineAlert
+              variant="error"
+              message={revokeError}
+              onDismiss={() => setRevokeError(null)}
+            />
           )}
           <p className="text-[14px] text-ink-muted leading-relaxed">
             Anyone who currently has this URL will no longer be able to view your resume.

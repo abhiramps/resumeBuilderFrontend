@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Calendar, Check, Trash2, X } from 'lucide-react';
+import { NativeSelect } from '../../UI/NativeSelect';
 
 export const DATE_MONTHS = [
   { value: '', label: 'Month' },
@@ -149,7 +150,7 @@ export const DateRangePickerFields: React.FC<DateRangePickerFieldsProps> = ({
   };
 
   const selectCls =
-    'w-full min-h-[44px] lg:min-h-0 px-3 lg:px-2 py-2 lg:py-1.5 text-[16px] lg:text-[12.5px] bg-canvas border border-border-ui rounded-[10px] lg:rounded-[8px] text-ink disabled:opacity-45 focus:outline-none focus:ring-2 focus:ring-accent focus:bg-surface';
+    'min-h-[44px] lg:min-h-[34px] bg-canvas focus:bg-surface lg:text-[12.5px]';
 
   return (
     <div className="p-4 lg:p-3.5 space-y-3.5 lg:space-y-3">
@@ -170,11 +171,13 @@ export const DateRangePickerFields: React.FC<DateRangePickerFieldsProps> = ({
 
       {/* Start Date */}
       <div className="space-y-1.5 lg:space-y-1">
-        <label className="block text-[13px] lg:text-[11.5px] font-semibold text-ink-subtle">
+        <span className="block text-[13px] lg:text-[11.5px] font-semibold text-ink-subtle">
           {startLabel}
-        </label>
+        </span>
         <div className="grid grid-cols-2 gap-2.5 lg:gap-2">
-          <select
+          <NativeSelect
+            selectSize="xs"
+            aria-label={`${startLabel} month`}
             value={parsedStart.month}
             onChange={(e) => handleStartChange(e.target.value, parsedStart.year)}
             className={selectCls}
@@ -184,8 +187,10 @@ export const DateRangePickerFields: React.FC<DateRangePickerFieldsProps> = ({
                 {m.label}
               </option>
             ))}
-          </select>
-          <select
+          </NativeSelect>
+          <NativeSelect
+            selectSize="xs"
+            aria-label={`${startLabel} year`}
             value={parsedStart.year}
             onChange={(e) => handleStartChange(parsedStart.month, e.target.value)}
             className={selectCls}
@@ -196,17 +201,19 @@ export const DateRangePickerFields: React.FC<DateRangePickerFieldsProps> = ({
                 {y}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       </div>
 
       {/* End Date */}
       <div className="space-y-1.5 lg:space-y-1">
-        <label className="block text-[13px] lg:text-[11.5px] font-semibold text-ink-subtle">
+        <span className="block text-[13px] lg:text-[11.5px] font-semibold text-ink-subtle">
           {endLabel}
-        </label>
+        </span>
         <div className="grid grid-cols-2 gap-2.5 lg:gap-2">
-          <select
+          <NativeSelect
+            selectSize="xs"
+            aria-label={`${endLabel} month`}
             value={current ? '' : parsedEnd.month}
             disabled={current}
             onChange={(e) => handleEndChange(e.target.value, parsedEnd.year)}
@@ -217,8 +224,10 @@ export const DateRangePickerFields: React.FC<DateRangePickerFieldsProps> = ({
                 {m.label}
               </option>
             ))}
-          </select>
-          <select
+          </NativeSelect>
+          <NativeSelect
+            selectSize="xs"
+            aria-label={`${endLabel} year`}
             value={current ? '' : parsedEnd.year}
             disabled={current}
             onChange={(e) => handleEndChange(parsedEnd.month, e.target.value)}
@@ -230,7 +239,7 @@ export const DateRangePickerFields: React.FC<DateRangePickerFieldsProps> = ({
                 {y}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       </div>
 

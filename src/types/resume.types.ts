@@ -254,20 +254,39 @@ export interface ATSIssue {
   suggestion?: string;
 }
 
+export type ATSCheckCategory =
+  | "contact"
+  | "structure"
+  | "formatting"
+  | "content"
+  | "completeness";
+
 export interface ATSCheckItem {
   id: string;
-  category: "contact" | "formatting";
+  category: ATSCheckCategory;
   label: string;
   passed: boolean;
   detail: string;
+  severity?: "error" | "warning" | "info";
+  /** Relative importance of this check inside its category */
+  weight?: number;
   fixSection?: string;
   fixField?: string;
+}
+
+export interface ATSCategoryScore {
+  id: ATSCheckCategory;
+  label: string;
+  score: number;
+  passed: number;
+  total: number;
 }
 
 export interface ATSValidation {
   score: number;
   issues: ATSIssue[];
   checks?: ATSCheckItem[];
+  categoryScores?: ATSCategoryScore[];
   lastValidated: string;
 }
 

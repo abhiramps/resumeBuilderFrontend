@@ -5,6 +5,7 @@
 
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { resumeService } from '../services/resume.service';
+import { AppApiError, normalizeError } from '../utils/apiError';
 import type {
     ResumeResponse,
     CreateResumeRequest,
@@ -54,6 +55,8 @@ interface ResumeBackendContextType {
     saveStatus: BackendSaveStatus;
     lastSavedAt: string | null;
     error: string | null;
+    lastError: AppApiError | null;
+    loadError: AppApiError | null;
     pagination: PaginatedResponse<ResumeResponse>['pagination'] | null;
 
     // CRUD operations
@@ -93,10 +96,13 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     const [saveStatus, setSaveStatus] = useState<BackendSaveStatus>('saved');
     const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [lastError, setLastError] = useState<AppApiError | null>(null);
+    const [loadError, setLoadError] = useState<AppApiError | null>(null);
     const pendingPayloadRef = useRef<UpdateResumeRequest | null>(null);
     const resumeCacheRef = useRef<Map<string, CachedResumeEntry>>(new Map());
     const inFlightLoadsRef = useRef<Map<string, Promise<ResumeResponse>>>(new Map());
     const latestLoadRequestRef = useRef<number>(0);
+    const latestSaveRequestRef = useRef<number>(0);
 
     // Mirror currentResume in a ref so callbacks that need its id don't have to
     // depend on it — keeps their identity stable for downstream memoization.
@@ -185,6 +191,8 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             const requestToken = ++latestLoadRequestRef.current;
             pendingPayloadRef.current = null;
             setError(null);
+            setLastError(null);
+            setLoadError(null);
 
             if (!force) {
                 const cached = resumeCacheRef.current.get(id);
@@ -204,11 +212,13 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
                 setCurrentResumeSync(resume);
                 setSaveStatus('saved');
                 setLastSavedAt(resume.updatedAt || null);
-            } catch (err: any) {
+            } catch (err: unknown) {
                 if (latestLoadRequestRef.current !== requestToken) return;
-                const errorMessage = err.message || 'Failed to load resume';
-                setError(errorMessage);
-                throw new Error(errorMessage);
+                const apiErr = normalizeError(err, 'Failed to load resume');
+                setError(apiErr.message);
+                setLastError(apiErr);
+                setLoadError(apiErr);
+                throw apiErr;
             } finally {
                 if (latestLoadRequestRef.current === requestToken) {
                     setIsLoading(false);
@@ -230,11 +240,17 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             ...data,
         };
         pendingPayloadRef.current = mergedPayload;
+        const saveToken = ++latestSaveRequestRef.current;
         setIsSaving(true);
         setSaveStatus('saving');
         setError(null);
+        setLastError(null);
         try {
             const updated = await resumeService.updateResume(current.id, mergedPayload);
+            // Ignore stale response if a newer save was dispatched while this PUT was in flight
+            if (latestSaveRequestRef.current !== saveToken) {
+                return;
+            }
             cacheResume(updated);
             clearLocalDraft(current.id);
             setResumes((prev) =>
@@ -246,15 +262,21 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
                 setSaveStatus('saved');
                 setLastSavedAt(updated.updatedAt || new Date().toISOString());
             }
-        } catch (err: any) {
-            const errorMessage = err.message || 'Failed to save resume';
+        } catch (err: unknown) {
+            if (latestSaveRequestRef.current !== saveToken) {
+                return;
+            }
+            const apiErr = normalizeError(err, 'Failed to save resume');
             saveLocalDraft(current.id, pendingPayloadRef.current || mergedPayload);
             setSaveStatus('error');
-            setError(errorMessage);
-            console.error('Save failed:', err);
-            throw new Error(errorMessage);
+            setError(apiErr.message);
+            setLastError(apiErr);
+            console.error('Save failed:', apiErr);
+            throw apiErr;
         } finally {
-            setIsSaving(false);
+            if (latestSaveRequestRef.current === saveToken) {
+                setIsSaving(false);
+            }
         }
     }, [cacheResume, setCurrentResumeSync]);
 
@@ -272,16 +294,17 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     const createResume = useCallback(async (data: CreateResumeRequest): Promise<ResumeResponse> => {
         setIsLoading(true);
         setError(null);
+        setLastError(null);
         try {
             const resume = await resumeService.createResume(data);
             cacheResume(resume);
             setCurrentResumeSync(resume);
             setResumes((prev) => [resume, ...prev]);
             return resume;
-        } catch (err: any) {
-            const errorMessage = err.message || 'Failed to create resume';
-            setError(errorMessage);
-            throw new Error(errorMessage);
+        } catch (err: unknown) {
+            const apiErr = normalizeError(err, 'Failed to create resume');
+            setLastError(apiErr);
+            throw apiErr;
         } finally {
             setIsLoading(false);
         }
@@ -292,6 +315,7 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
      */
     const deleteResume = useCallback(async (id: string) => {
         setError(null);
+        setLastError(null);
         try {
             await resumeService.deleteResume(id);
             resumeCacheRef.current.delete(id);
@@ -304,10 +328,10 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
 
             // Remove from list
             setResumes((prev) => prev.filter((r) => r.id !== id));
-        } catch (err: any) {
-            const errorMessage = err.message || 'Failed to delete resume';
-            setError(errorMessage);
-            throw new Error(errorMessage);
+        } catch (err: unknown) {
+            const apiErr = normalizeError(err, 'Failed to delete resume');
+            setLastError(apiErr);
+            throw apiErr;
         }
     }, [setCurrentResumeSync]);
 
@@ -316,15 +340,16 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
      */
     const duplicateResume = useCallback(async (id: string): Promise<ResumeResponse> => {
         setError(null);
+        setLastError(null);
         try {
             const duplicated = await resumeService.duplicateResume(id);
             cacheResume(duplicated);
             setResumes((prev) => [duplicated, ...prev]);
             return duplicated;
-        } catch (err: any) {
-            const errorMessage = err.message || 'Failed to duplicate resume';
-            setError(errorMessage);
-            throw new Error(errorMessage);
+        } catch (err: unknown) {
+            const apiErr = normalizeError(err, 'Failed to duplicate resume');
+            setLastError(apiErr);
+            throw apiErr;
         }
     }, [cacheResume]);
 
@@ -334,14 +359,18 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     const listResumes = useCallback(async (query?: ResumeListQuery) => {
         setIsLoading(true);
         setError(null);
+        setLastError(null);
+        setLoadError(null);
         try {
             const response = await resumeService.getResumes(query);
             setResumes(response.data);
             setPagination(response.pagination);
-        } catch (err: any) {
-            const errorMessage = err.message || 'Failed to load resumes';
-            setError(errorMessage);
-            throw new Error(errorMessage);
+        } catch (err: unknown) {
+            const apiErr = normalizeError(err, 'Failed to load resumes');
+            setError(apiErr.message);
+            setLastError(apiErr);
+            setLoadError(apiErr);
+            throw apiErr;
         } finally {
             setIsLoading(false);
         }
@@ -352,6 +381,8 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
      */
     const clearError = useCallback(() => {
         setError(null);
+        setLastError(null);
+        setLoadError(null);
     }, []);
 
     /**
@@ -370,6 +401,8 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             saveStatus,
             lastSavedAt,
             error,
+            lastError,
+            loadError,
             pagination,
             loadResume,
             prefetchResume,
@@ -394,6 +427,8 @@ export const ResumeBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             saveStatus,
             lastSavedAt,
             error,
+            lastError,
+            loadError,
             pagination,
             loadResume,
             prefetchResume,

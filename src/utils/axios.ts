@@ -2,6 +2,7 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { supabase } from '../lib/supabase';
 import { API_CONFIG, STORAGE_KEYS } from '../config/api.config';
 import type { ApiError } from '../types/api.types';
+import { AppApiError, type ApiErrorDetails } from './apiError';
 
 // In-memory cache of the access token. localStorage I/O is synchronous and
 // shows up on every request when read inside the axios interceptor; cache it
@@ -54,6 +55,91 @@ async function refreshAccessToken(): Promise<string | null> {
     return refreshPromise;
 }
 
+/**
+ * When a request specifies `responseType: 'blob'` (e.g., PDF export) and the server
+ * responds with a JSON error, Axios returns a Blob in `error.response.data`.
+ * Decode it back to JSON so backend codes and messages are preserved.
+ */
+async function extractErrorPayload(
+    rawData: unknown
+): Promise<{ code?: string; message?: string; details?: ApiErrorDetails }> {
+    let data: unknown = rawData;
+
+    if (typeof Blob !== 'undefined' && data instanceof Blob) {
+        try {
+            const text = await data.text();
+            data = JSON.parse(text);
+        } catch {
+            return {};
+        }
+    } else if (typeof data === 'string') {
+        try {
+            data = JSON.parse(data);
+        } catch {
+            return {};
+        }
+    }
+
+    if (!data || typeof data !== 'object') {
+        return {};
+    }
+
+    const typed = data as {
+        error?: { code?: string; message?: string; details?: ApiErrorDetails };
+        message?: string;
+        code?: string;
+    };
+
+    if (typed.error && typeof typed.error === 'object') {
+        return {
+            code: typed.error.code,
+            message: typed.error.message,
+            details: typed.error.details,
+        };
+    }
+
+    return {
+        code: typed.code,
+        message: typed.message,
+    };
+}
+
+function parseRetryAfter(headers: unknown): number | undefined {
+    if (!headers || typeof headers !== 'object') return undefined;
+    const raw = (headers as Record<string, unknown>)['retry-after'];
+    if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+    if (typeof raw === 'string') {
+        const parsed = parseInt(raw, 10);
+        if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+    }
+    return undefined;
+}
+
+function defaultCodeForStatus(status: number): string {
+    switch (status) {
+        case 400:
+            return 'BAD_REQUEST';
+        case 401:
+            return 'TOKEN_EXPIRED';
+        case 403:
+            return 'FORBIDDEN';
+        case 404:
+            return 'NOT_FOUND';
+        case 409:
+            return 'CONFLICT';
+        case 413:
+            return 'PAYLOAD_TOO_LARGE';
+        case 429:
+            return 'RATE_LIMITED';
+        case 503:
+            return 'SERVICE_UNAVAILABLE';
+        case 504:
+            return 'REQUEST_TIMEOUT';
+        default:
+            return status >= 500 ? 'INTERNAL_SERVER_ERROR' : 'UNKNOWN_ERROR';
+    }
+}
+
 // Create axios instance
 export const apiClient = axios.create({
     baseURL: API_CONFIG.BASE_URL,
@@ -83,9 +169,9 @@ apiClient.interceptors.response.use(
         return response;
     },
     async (error: AxiosError<ApiError>) => {
-        // Handle specific error cases
+        // Handle HTTP error responses
         if (error.response) {
-            const { status, data } = error.response;
+            const { status, data, headers } = error.response;
             const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
             const requestUrl = originalRequest?.url || '';
             const isAuthEndpoint = SKIP_REFRESH_PATHS.some((path) => requestUrl.includes(path));
@@ -112,36 +198,61 @@ apiClient.interceptors.response.use(
                     // Ignore signOut errors when session is already invalid
                 }
 
-                // Redirect to login if not already there
-                if (!window.location.pathname.includes('/login')) {
-                    window.location.href = '/login';
+                // Redirect to login with clear reason if not already there
+                if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+                    window.location.href = '/login?reason=session_expired';
                 }
             }
 
-            // Return formatted error
-            return Promise.reject({
-                status,
-                code: data?.error?.code || 'UNKNOWN_ERROR',
-                message: data?.error?.message || 'An unexpected error occurred',
-                details: data?.error?.details,
-            });
+            const parsed = await extractErrorPayload(data);
+            const code = parsed.code || defaultCodeForStatus(status);
+            const message =
+                parsed.message ||
+                (status >= 500
+                    ? 'Something went wrong on our end. Please try again.'
+                    : 'An unexpected error occurred. Please try again.');
+
+            return Promise.reject(
+                new AppApiError({
+                    status,
+                    code,
+                    message,
+                    details: parsed.details,
+                    retryAfter: parseRetryAfter(headers),
+                })
+            );
         }
 
-        // Network error
+        // Timeout errors (must be checked BEFORE error.request!)
+        if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+            return Promise.reject(
+                new AppApiError({
+                    status: 504,
+                    code: 'REQUEST_TIMEOUT',
+                    message: 'This request took too long to complete. Please try again.',
+                })
+            );
+        }
+
+        // Network error (offline / DNS / CORS / server unreachable)
         if (error.request) {
-            return Promise.reject({
-                status: 0,
-                code: 'NETWORK_ERROR',
-                message: 'Unable to connect to the server. Please check your internet connection.',
-            });
+            return Promise.reject(
+                new AppApiError({
+                    status: 0,
+                    code: 'NETWORK_ERROR',
+                    message: 'Unable to connect to the server. Please check your internet connection.',
+                })
+            );
         }
 
-        // Other errors
-        return Promise.reject({
-            status: 0,
-            code: 'UNKNOWN_ERROR',
-            message: error.message || 'An unexpected error occurred',
-        });
+        // Other client-side errors
+        return Promise.reject(
+            new AppApiError({
+                status: 0,
+                code: 'UNKNOWN_ERROR',
+                message: error.message || 'An unexpected error occurred.',
+            })
+        );
     }
 );
 

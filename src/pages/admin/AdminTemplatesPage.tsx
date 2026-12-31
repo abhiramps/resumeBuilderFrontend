@@ -15,12 +15,19 @@ import {
 import { adminService, AdminTemplateWithUsage } from '../../services/admin.service';
 import { TEMPLATE_QUERY_KEYS } from '../../hooks/useTemplates';
 import { TemplateThumbnail } from '../../components/Templates/TemplateThumbnail';
+import { InlineAlert } from '../../components/UI/InlineAlert';
+import { Modal } from '../../components/UI/Modal';
+import { Button } from '../../components/UI/Button';
+import { NativeSelect } from '../../components/UI/NativeSelect';
+import { presentError } from '../../utils/errorMessages';
 
 export const AdminTemplatesPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [deleteTarget, setDeleteTarget] = useState<AdminTemplateWithUsage | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -42,8 +49,11 @@ export const AdminTemplatesPage: React.FC = () => {
       invalidateTemplates();
       setFeedback({ type: 'success', message: 'Template status updated.' });
     },
-    onError: (err: any) => {
-      setFeedback({ type: 'error', message: err.message || 'Failed to update status.' });
+    onError: (err: unknown) => {
+      setFeedback({
+        type: 'error',
+        message: presentError(err, { fallbackMessage: 'Failed to update status.' }).message,
+      });
     },
   });
 
@@ -57,8 +67,11 @@ export const AdminTemplatesPage: React.FC = () => {
       });
       navigate(`/admin/templates/${created.id}`);
     },
-    onError: (err: any) => {
-      setFeedback({ type: 'error', message: err.message || 'Failed to duplicate template.' });
+    onError: (err: unknown) => {
+      setFeedback({
+        type: 'error',
+        message: presentError(err, { fallbackMessage: 'Failed to duplicate template.' }).message,
+      });
     },
   });
 
@@ -66,10 +79,12 @@ export const AdminTemplatesPage: React.FC = () => {
     mutationFn: (id: string) => adminService.deleteTemplate(id),
     onSuccess: (res) => {
       invalidateTemplates();
+      setDeleteTarget(null);
+      setDeleteError(null);
       setFeedback({ type: 'success', message: res.message });
     },
-    onError: (err: any) => {
-      setFeedback({ type: 'error', message: err.message || 'Failed to delete template.' });
+    onError: (err: unknown) => {
+      setDeleteError(presentError(err, { fallbackMessage: 'Failed to delete template.' }).message);
     },
   });
 
@@ -87,13 +102,8 @@ export const AdminTemplatesPage: React.FC = () => {
   }, [templatesQuery.data, search, categoryFilter]);
 
   const handleDelete = (tpl: AdminTemplateWithUsage) => {
-    const promptMsg =
-      tpl.resumeCount > 0
-        ? `"${tpl.name}" is used by ${tpl.resumeCount} resume(s). It will be archived (deactivated) instead of deleted. Continue?`
-        : `Permanently delete "${tpl.name}"? This cannot be undone.`;
-    if (window.confirm(promptMsg)) {
-      deleteMutation.mutate(tpl.id);
-    }
+    setDeleteError(null);
+    setDeleteTarget(tpl);
   };
 
   return (
@@ -115,39 +125,45 @@ export const AdminTemplatesPage: React.FC = () => {
       </div>
 
       {feedback && (
-        <div
-          className={`p-3.5 rounded-lg text-sm border flex items-center justify-between ${
-            feedback.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
-          }`}
-        >
-          <span>{feedback.message}</span>
-          <button
-            onClick={() => setFeedback(null)}
-            className="text-xs underline ml-4 opacity-75 hover:opacity-100"
-          >
-            Dismiss
-          </button>
-        </div>
+        <InlineAlert
+          variant={feedback.type}
+          message={feedback.message}
+          onDismiss={() => setFeedback(null)}
+        />
+      )}
+
+      {templatesQuery.isError && (
+        <InlineAlert
+          variant="error"
+          title="Could not load templates"
+          message={presentError(templatesQuery.error).message}
+          action={{
+            label: 'Try again',
+            icon: 'retry',
+            onClick: () => void templatesQuery.refetch(),
+          }}
+        />
       )}
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
+            aria-label="Search templates"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, slug, or description..."
-            className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-surface border border-border-ui rounded-control text-[16px] sm:text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
           />
         </div>
-        <select
+        <NativeSelect
+          selectSize="sm"
+          aria-label="Filter by template category"
+          containerClassName="sm:w-48"
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
         >
           <option value="all">All Categories</option>
           <option value="professional">Professional</option>
@@ -155,15 +171,29 @@ export const AdminTemplatesPage: React.FC = () => {
           <option value="minimal">Minimal</option>
           <option value="academic">Academic</option>
           <option value="creative">Creative</option>
-        </select>
+        </NativeSelect>
       </div>
 
       {/* Templates Grid */}
       {templatesQuery.isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-72 rounded-xl bg-white border border-slate-200 animate-pulse" />
+            <div key={n} className="h-72 rounded-card bg-surface border border-border-ui animate-pulse" />
           ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-surface border border-border-ui rounded-card p-10 text-center space-y-3">
+          <p className="text-sm font-semibold text-ink">No templates match your filter.</p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setSearch('');
+              setCategoryFilter('all');
+            }}
+          >
+            Reset filters
+          </Button>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -245,6 +275,8 @@ export const AdminTemplatesPage: React.FC = () => {
                     Edit
                   </Link>
                   <button
+                    type="button"
+                    disabled={toggleStatusMutation.isPending}
                     onClick={() =>
                       toggleStatusMutation.mutate({
                         id: tpl.id,
@@ -252,12 +284,15 @@ export const AdminTemplatesPage: React.FC = () => {
                       })
                     }
                     title={tpl.isActive ? 'Hide from users' : 'Publish to users'}
-                    className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                    aria-label={tpl.isActive ? `Hide ${tpl.name} from users` : `Publish ${tpl.name} to users`}
+                    className="w-9 h-9 rounded-control border border-border-ui flex items-center justify-center text-ink-subtle hover:bg-canvas disabled:opacity-40"
                   >
                     {tpl.isActive ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                   {!tpl.isDefault && (
                     <button
+                      type="button"
+                      disabled={toggleStatusMutation.isPending}
                       onClick={() =>
                         toggleStatusMutation.mutate({
                           id: tpl.id,
@@ -265,22 +300,28 @@ export const AdminTemplatesPage: React.FC = () => {
                         })
                       }
                       title="Set as default template"
-                      className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-amber-600 hover:bg-amber-50"
+                      aria-label={`Set ${tpl.name} as default template`}
+                      className="w-9 h-9 rounded-control border border-border-ui flex items-center justify-center text-ink-subtle hover:text-warning hover:bg-warning-soft disabled:opacity-40"
                     >
                       <Star className="w-4 h-4" />
                     </button>
                   )}
                   <button
+                    type="button"
+                    disabled={duplicateMutation.isPending}
                     onClick={() => duplicateMutation.mutate(tpl.id)}
                     title="Duplicate as new schema template"
-                    className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                    aria-label={`Duplicate ${tpl.name}`}
+                    className="w-9 h-9 rounded-control border border-border-ui flex items-center justify-center text-ink-subtle hover:bg-canvas disabled:opacity-40"
                   >
                     <Copy className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleDelete(tpl)}
                     title={tpl.resumeCount > 0 ? 'Archive template' : 'Delete template'}
-                    className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50"
+                    aria-label={tpl.resumeCount > 0 ? `Archive ${tpl.name}` : `Delete ${tpl.name}`}
+                    className="w-9 h-9 rounded-control border border-border-ui flex items-center justify-center text-danger hover:bg-danger-soft"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -290,6 +331,54 @@ export const AdminTemplatesPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <Modal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleteMutation.isPending) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        title={deleteTarget && deleteTarget.resumeCount > 0 ? 'Archive template?' : 'Delete template?'}
+        size="sm"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            {deleteError && (
+              <InlineAlert
+                variant="error"
+                message={deleteError}
+                onDismiss={() => setDeleteError(null)}
+              />
+            )}
+            <p className="text-sm text-ink-muted leading-relaxed">
+              {deleteTarget.resumeCount > 0
+                ? `"${deleteTarget.name}" is used by ${deleteTarget.resumeCount} resume(s). It will be archived (deactivated) instead of permanently deleted.`
+                : `Permanently delete "${deleteTarget.name}"? This action cannot be undone.`}
+            </p>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteError(null);
+                }}
+                disabled={deleteMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                loading={deleteMutation.isPending}
+                onClick={() => deleteMutation.mutate(deleteTarget.id)}
+              >
+                {deleteTarget.resumeCount > 0 ? 'Archive template' : 'Delete template'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

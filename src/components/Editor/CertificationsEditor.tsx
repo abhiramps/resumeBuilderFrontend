@@ -104,20 +104,22 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
     const [expiryMonth, setExpiryMonth] = useState<string | undefined>(undefined);
     const [expiryYear, setExpiryYear] = useState<string | undefined>(undefined);
 
-    // Update local state when prop changes (e.g., when switching entries)
+    // Update local state when prop changes (e.g., switching entries, canvas edit, or undo/redo)
     useEffect(() => {
+        if (Object.keys(pendingUpdatesRef.current).length > 0 && localCertificationRef.current.id === certification.id) {
+            return;
+        }
         setLocalCertification(certification);
         localCertificationRef.current = certification;
         pendingUpdatesRef.current = {};
         setDoesNotExpire(!certification.expiryDate);
-        // Parse and set date selections
         const [iYear, iMonth] = certification.issueDate ? certification.issueDate.split("-") : [undefined, undefined];
         const [eYear, eMonth] = certification.expiryDate ? certification.expiryDate.split("-") : [undefined, undefined];
         setIssueMonth(iMonth);
         setIssueYear(iYear);
         setExpiryMonth(eMonth);
         setExpiryYear(eYear);
-    }, [certification.id]);
+    }, [certification]);
 
     const flushPendingUpdatesRef = useRef<() => void>(() => {});
 
@@ -289,7 +291,7 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
 
                     <div className="space-y-2">
                         <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1">Issue Date</h5>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                             <Select label="Month" options={MONTH_OPTIONS} value={issueDate.month} onChange={(value) => handleDateUpdate("issueDate", value, issueDate.year)} placeholder="Month" className="text-sm" />
                             <Select label="Year" options={YEAR_OPTIONS} value={issueDate.year} onChange={(value) => handleDateUpdate("issueDate", issueDate.month, value)} placeholder="Year" className="text-sm" />
                         </div>
@@ -304,7 +306,7 @@ const CertificationEntry: React.FC<CertificationEntryProps> = ({
                             </label>
                         </div>
                         {!doesNotExpire && (
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                                 <Select label="Month" options={MONTH_OPTIONS} value={expiryDate.month} onChange={(value) => handleDateUpdate("expiryDate", value, expiryDate.year)} placeholder="Month" className="text-sm" />
                                 <Select label="Year" options={YEAR_OPTIONS} value={expiryDate.year} onChange={(value) => handleDateUpdate("expiryDate", expiryDate.month, value)} placeholder="Year" className="text-sm" />
                             </div>
@@ -449,7 +451,7 @@ const NewCertificationComposer: React.FC<NewCertificationComposerProps> = ({
                 <h5 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-border-ui pb-1">
                     Issue Date
                 </h5>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                     <Select
                         label="Month"
                         options={MONTH_OPTIONS}
@@ -493,7 +495,7 @@ const NewCertificationComposer: React.FC<NewCertificationComposerProps> = ({
                     </label>
                 </div>
                 {!doesNotExpire && (
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                         <Select
                             label="Month"
                             options={MONTH_OPTIONS}
@@ -599,9 +601,11 @@ export const CertificationsEditor: React.FC<CertificationsEditorProps> = ({ clas
         const contentToSave = mapResumeToContent(resume);
         contentToSave.certifications = updatedCertifications;
 
-        updateResume({
-            content: contentToSave as any
-        });
+        Promise.resolve(
+            updateResume({
+                content: contentToSave as any
+            })
+        ).catch(() => {});
     };
 
     const handleStartAddCertification = () => {

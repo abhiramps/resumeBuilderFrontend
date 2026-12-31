@@ -1,6 +1,9 @@
 import { useRef, useCallback, useState } from 'react';
 import { Resume } from '../types/resume.types';
 import { resumeService } from '../services/resume.service';
+import { useToast } from '../contexts/ToastContext';
+import { useUpgradePrompt } from '../contexts/UpgradePromptContext';
+import { isUpgradeError } from '../utils/apiError';
 
 export interface PDFExportOptions {
   fileName?: string;
@@ -17,8 +20,8 @@ export const formatExportFileName = (fullName?: string, extension?: string): str
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  return `${name}_Resume_${date}:${time}${extension ? `.${extension}` : ''}`;
+  const time = `${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+  return `${name}_Resume_${date}_${time}${extension ? `.${extension}` : ''}`;
 };
 
 /**
@@ -31,6 +34,8 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
   const localRef = useRef<HTMLDivElement>(null);
   const componentRef = externalRef || localRef;
   const [isExporting, setIsExporting] = useState(false);
+  const toast = useToast();
+  const { showUpgradePrompt } = useUpgradePrompt();
 
   // Generate filename based on resume data and current timestamp
   const generateFileName = useCallback((customName?: string): string => {
@@ -84,7 +89,9 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
   // Export handler
   const handleExport = useCallback(async (options?: PDFExportOptions, additionalStyles?: string) => {
     if (!componentRef.current) {
-      console.error('Component ref not available');
+      toast.warning('Resume preview is not ready yet. Switch to Preview and try again.', {
+        title: 'Preview not ready',
+      });
       return;
     }
 
@@ -149,18 +156,30 @@ export const usePDFExport = (resume: Resume, externalRef?: React.RefObject<HTMLD
       document.body.appendChild(link);
       link.click();
 
-      // Cleanup
+      // Defer revoking Blob URL so Safari/WebKit finishes reading the download stream
       document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      window.setTimeout(() => {
+        window.URL.revokeObjectURL(url);
+      }, 10_000);
+
+      toast.success('PDF downloaded.', 'Export complete');
 
     } catch (error) {
       console.error('PDF Export failed:', error);
-      // Ideally show a toast notification here if available
-      alert('Failed to generate PDF. Please try again.');
+      if (isUpgradeError(error)) {
+        showUpgradePrompt(error);
+      } else {
+        toast.fromError(error, {
+          fallbackMessage: 'Failed to generate PDF. Please try again or use Print / Save as PDF.',
+          onRetry: () => {
+            void handleExport(options, additionalStyles);
+          },
+        });
+      }
     } finally {
       setIsExporting(false);
     }
-  }, [resume, generateFileName, extractStyles, componentRef]);
+  }, [resume, generateFileName, extractStyles, componentRef, toast, showUpgradePrompt]);
 
   return {
     componentRef,

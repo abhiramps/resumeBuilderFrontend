@@ -150,10 +150,11 @@ export const resumeService = {
 
     /**
      * Parse an uploaded resume file (PDF, DOCX, TXT, JSON) without saving to DB yet.
+     * Backend runs AI enhancement by default for non-JSON files when configured.
      */
     async parseResumeFile(
         file: File,
-        options?: { forceAi?: boolean }
+        options?: { forceAi?: boolean; skipAi?: boolean }
     ): Promise<ParseResumeResponse> {
         if (file.size === 0) {
             throw new Error('The selected file is empty.');
@@ -170,7 +171,9 @@ export const resumeService = {
                 mimeType: file.type || undefined,
                 contentBase64,
                 ...(options?.forceAi ? { forceAi: true } : {}),
-            }
+                ...(options?.skipAi ? { skipAi: true } : {}),
+            },
+            { timeout: 35_000 }
         );
 
         return response.data.data;
@@ -178,11 +181,12 @@ export const resumeService = {
 
     /**
      * Parse raw pasted resume text without saving to DB yet.
+     * Backend runs AI enhancement by default when configured.
      */
     async parseResumeText(
         rawText: string,
         fileName = 'pasted-resume.txt',
-        options?: { forceAi?: boolean }
+        options?: { forceAi?: boolean; skipAi?: boolean }
     ): Promise<ParseResumeResponse> {
         const trimmed = rawText.trim();
         if (!trimmed) {
@@ -195,7 +199,9 @@ export const resumeService = {
                 fileName,
                 rawText: trimmed,
                 ...(options?.forceAi ? { forceAi: true } : {}),
-            }
+                ...(options?.skipAi ? { skipAi: true } : {}),
+            },
+            { timeout: 35_000 }
         );
 
         return response.data.data;

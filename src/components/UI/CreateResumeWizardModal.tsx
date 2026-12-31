@@ -11,9 +11,12 @@ import {
   ChevronUp,
   Sparkles,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useResumeBackend } from '../../contexts/ResumeBackendContext';
 import { useTemplates, usePublicConfig } from '../../hooks/useTemplates';
+import { AppApiError, normalizeError } from '../../utils/apiError';
+import { presentError } from '../../utils/errorMessages';
 import { defaultSections } from '../../constants/defaultResume';
 import {
   LiveResumeThumbnail,
@@ -21,6 +24,7 @@ import {
   getSamplePreviewResume,
 } from '../Templates/LiveResumeThumbnail';
 import { Button } from './Button';
+import { InlineAlert } from './InlineAlert';
 import { Input } from './Input';
 import { BrandMark } from './BrandMark';
 import type { ResumeContent } from '../../types/api.types';
@@ -71,15 +75,17 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
   onSwitchToImport,
   onCreated,
 }) => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { createResume, updateResume } = useResumeBackend();
   const { templates } = useTemplates();
   const { data: publicConfig } = usePublicConfig();
+  const billingEnabled = publicConfig?.billing?.enabled !== false;
 
   const [step, setStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [creationPhase, setCreationPhase] = useState<'idle' | 'creating' | 'styling' | 'opening'>('idle');
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<AppApiError | null>(null);
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
   const wasOpenRef = useRef(false);
 
@@ -264,8 +270,8 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
       setCreationPhase('opening');
       await new Promise((resolve) => setTimeout(resolve, 180));
       onCreated(created.id);
-    } catch (err: any) {
-      setSubmitError(err?.message || 'Could not create resume. Please try again.');
+    } catch (err: unknown) {
+      setSubmitError(normalizeError(err, 'Could not create resume. Please try again.'));
       setCreationPhase('idle');
       setIsSubmitting(false);
     }
@@ -431,14 +437,29 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
           onFocusCapture={handleMobileFocusCapture}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 custom-scrollbar space-y-5"
         >
-          {submitError && (
-            <div
-              role="alert"
-              className="rounded-control bg-danger-soft border border-danger/25 px-4 py-3 text-[13px] font-medium text-danger"
-            >
-              {submitError}
-            </div>
-          )}
+          {submitError && (() => {
+            const presented = presentError(submitError, { billingEnabled });
+            return (
+              <InlineAlert
+                variant={presented.severity}
+                title={presented.title}
+                message={presented.message}
+                fieldErrors={presented.fieldErrors}
+                action={
+                  presented.action?.kind === 'upgrade'
+                    ? {
+                        label: presented.action.label,
+                        onClick: () => {
+                          onClose();
+                          navigate(presented.action?.to || '/pricing');
+                        },
+                      }
+                    : undefined
+                }
+                onDismiss={() => setSubmitError(null)}
+              />
+            );
+          })()}
 
           {/* STEP 1: Basics & Template */}
           {step === 0 && (
@@ -459,7 +480,7 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
                       key={role}
                       type="button"
                       onClick={() => handleTitleUpdate(role)}
-                      className={`px-3 py-1.5 rounded-control text-[12px] font-semibold border transition-colors ${
+                      className={`min-h-[36px] px-3 py-1.5 rounded-control text-[12px] font-semibold border transition-colors ${
                         resumeTitle.toLowerCase() === role.toLowerCase()
                           ? 'bg-accent-soft text-accent border-accent-border'
                           : 'bg-canvas text-ink-muted border-border-ui hover:text-ink hover:border-border-ui-strong'
@@ -636,12 +657,13 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
         </div>
 
         {/* Sticky Footer with mobile safe-area padding */}
-        <div className="px-4 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:py-4 bg-surface border-t border-border-ui flex items-center justify-between gap-2 sm:gap-3 flex-shrink-0">
+        <div className="px-3.5 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:py-4 bg-surface border-t border-border-ui flex items-center justify-between gap-2 sm:gap-3 flex-shrink-0">
           {step === 0 ? (
             <Button
               type="button"
               variant="secondary"
-              className="px-3.5 sm:px-4 whitespace-nowrap"
+              size="sm"
+              className="min-h-[42px] sm:min-h-[44px] sm:px-4 whitespace-nowrap"
               onClick={onClose}
               disabled={isSubmitting}
             >
@@ -651,7 +673,8 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
             <Button
               type="button"
               variant="secondary"
-              className="px-3 sm:px-4 whitespace-nowrap"
+              size="sm"
+              className="min-h-[42px] sm:min-h-[44px] sm:px-4 whitespace-nowrap"
               onClick={() => setStep(0)}
               disabled={isSubmitting}
             >
@@ -665,7 +688,8 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
               <Button
                 type="button"
                 variant="ghost"
-                className="px-3 whitespace-nowrap"
+                size="sm"
+                className="min-h-[42px] sm:min-h-[44px] whitespace-nowrap"
                 disabled={isSubmitting}
                 onClick={() => handleCreate({ skipPersonal: true })}
               >
@@ -677,7 +701,8 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
               <Button
                 type="button"
                 variant="primary"
-                className="px-4 sm:px-5 whitespace-nowrap"
+                size="sm"
+                className="min-h-[42px] sm:min-h-[44px] sm:px-5 whitespace-nowrap"
                 disabled={isSubmitting || !resumeTitle.trim()}
                 onClick={() => setStep(1)}
               >
@@ -688,12 +713,14 @@ export const CreateResumeWizardModal: React.FC<CreateResumeWizardModalProps> = (
               <Button
                 type="button"
                 variant="primary"
-                className="px-4 sm:px-5 whitespace-nowrap"
+                size="sm"
+                className="min-h-[42px] sm:min-h-[44px] sm:px-5 whitespace-nowrap"
                 loading={isSubmitting}
                 onClick={() => handleCreate()}
               >
                 <Sparkles className="w-4 h-4 mr-1.5" />
-                <span>Create resume</span>
+                <span className="min-[380px]:hidden">Create</span>
+                <span className="hidden min-[380px]:inline">Create resume</span>
               </Button>
             )}
           </div>

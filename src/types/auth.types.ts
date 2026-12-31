@@ -22,6 +22,10 @@ export interface User {
     fullName?: string;
     avatarUrl?: string;
     role?: UserRole;
+    subscriptionTier?: string;
+    subscriptionStatus?: string;
+    subscriptionExpiresAt?: string | null;
+    trialEndsAt?: string | null;
     email_confirmed_at?: string | null;
     confirmed_at?: string | null;
     isEmailVerified?: boolean; // From backend profile
@@ -34,6 +38,7 @@ export interface AuthState {
     user: User | null;
     isAuthenticated: boolean;
     isLoading: boolean;
+    isInitializing: boolean;
     error: string | null;
 }
 

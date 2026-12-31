@@ -13,7 +13,8 @@ import React, {
 import { supabase } from '../lib/supabase';
 import { authService } from "../services/auth.service";
 import { API_CONFIG, STORAGE_KEYS } from "../config/api.config";
-import { setAuthToken, clearAuthToken } from "../utils/axios";
+import { apiClient, setAuthToken, clearAuthToken } from "../utils/axios";
+import { normalizeError } from "../utils/apiError";
 import type { User, AuthState } from "../types/auth.types";
 
 interface AuthContextType extends AuthState {
@@ -37,7 +38,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState<
     string | null
@@ -60,7 +62,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         clearAuthToken();
         if (mounted) {
           setUser(null);
-          setIsLoading(false);
+          setIsInitializing(false);
         }
         return;
       }
@@ -68,20 +70,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const storedUser = authService.getStoredUser();
       if (mounted && storedUser) {
         setUser(storedUser);
-        setIsLoading(false);
+        setIsInitializing(false);
       }
 
       try {
         const session = await authService.getSession();
         if (mounted) {
           setUser(session.user);
-          setIsLoading(false);
+          setIsInitializing(false);
         }
-      } catch {
+      } catch (err: unknown) {
+        const apiErr = normalizeError(err);
         if (mounted) {
           await authService.signOut();
           setUser(null);
-          setIsLoading(false);
+          setIsInitializing(false);
+          if (apiErr.code === 'ACCOUNT_SUSPENDED' && !window.location.pathname.includes('/login')) {
+            window.location.href = '/login?reason=account_suspended';
+          }
         }
       }
     };
@@ -105,17 +111,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
 
-      if (event === 'SIGNED_IN' && session) {
+      if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session) {
         // Skip treating a recovery URL hash as a normal login
         if (window.location.pathname === '/reset-password') {
+          return;
+        }
+        // Avoid redundant backend sync on INITIAL_SESSION if already hydrated from token
+        if (event === 'INITIAL_SESSION' && authService.isAuthenticated()) {
           return;
         }
         // Sync with backend whenever we get a new session (login, oauth, etc)
         try {
           const data = await authService.syncWithBackend(session);
-          if (mounted) setUser(data.user);
+          if (mounted) {
+            setUser(data.user);
+            setIsInitializing(false);
+          }
         } catch (err) {
-          console.error('Failed to sync auth state:', err);
+          const apiErr = normalizeError(err);
+          console.error('Failed to sync auth state:', apiErr);
+          if (apiErr.code === 'ACCOUNT_SUSPENDED') {
+            if (mounted) {
+              setUser(null);
+              setError(apiErr.message);
+            }
+            if (!window.location.pathname.includes('/login')) {
+              window.location.href = '/login?reason=account_suspended';
+            }
+          }
         }
       } else if (event === 'SIGNED_OUT') {
         clearAuthToken();
@@ -153,11 +176,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           return loggedInUser;
         });
       }
-    } catch (err: any) {
-      const errorMessage =
-        err.message || "Login failed. Please try again.";
-      setError(errorMessage);
-      throw new Error(errorMessage);
+    } catch (err: unknown) {
+      const apiErr = normalizeError(err, "Login failed. Please try again.");
+      setError(apiErr.message);
+      throw apiErr;
     } finally {
       setIsLoading(false);
     }
@@ -183,12 +205,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         } else if (response.user && response.session) {
           setUser(response.user);
         }
-      } catch (err: any) {
-        const errorMessage =
-          err.message ||
-          "Signup failed. Please try again.";
-        setError(errorMessage);
-        throw new Error(errorMessage);
+      } catch (err: unknown) {
+        const apiErr = normalizeError(err, "Signup failed. Please try again.");
+        setError(apiErr.message);
+        throw apiErr;
       } finally {
         setIsLoading(false);
       }
@@ -248,27 +268,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const resendVerificationEmail = useCallback(async (email: string) => {
     try {
       setError(null);
-      const response = await fetch(
-        `${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.AUTH.RESEND_VERIFICATION}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ email }),
-        }
-      );
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(
-          data.error?.message || "Failed to resend verification email"
-        );
-      }
-    } catch (err: any) {
-      const errorMessage = err.message || "Failed to resend verification email";
-      setError(errorMessage);
-      throw new Error(errorMessage);
+      await apiClient.post(API_CONFIG.ENDPOINTS.AUTH.RESEND_VERIFICATION, { email });
+    } catch (err: unknown) {
+      const apiErr = normalizeError(err, "Failed to resend verification email");
+      setError(apiErr.message);
+      throw apiErr;
     }
   }, []);
 
@@ -292,10 +296,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             setError(null);
             const { url } = await authService.signInWithOAuth(provider);
             window.location.href = url;
-        } catch (err: any) {
-            const errorMessage = err.message || 'OAuth login failed. Please try again.';
-            setError(errorMessage);
-            throw new Error(errorMessage);
+        } catch (err: unknown) {
+            const apiErr = normalizeError(err, 'OAuth login failed. Please try again.');
+            setError(apiErr.message);
+            throw apiErr;
         } finally {
             setIsLoading(false);
         }
@@ -315,6 +319,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       user,
       isAuthenticated: !!user,
       isLoading,
+      isInitializing,
       error,
       login,
       signup,
@@ -331,6 +336,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       user,
       isLoading,
+      isInitializing,
       error,
       login,
       signup,

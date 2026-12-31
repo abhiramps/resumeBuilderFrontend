@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { AuthSplitLayout } from '../components/Layout/AuthSplitLayout';
 import { Button } from '../components/UI/Button';
 import { API_CONFIG } from '../config/api.config';
+import { apiClient } from '../utils/axios';
+import { presentError } from '../utils/errorMessages';
 import { useAuth } from '../contexts/AuthContext';
 import { SEO } from '../components/common/SEO';
 import { Check, AlertCircle } from 'lucide-react';
@@ -10,8 +12,9 @@ import { Check, AlertCircle } from 'lucide-react';
 export const VerifyEmailPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { refreshAuth } = useAuth();
+  const { isAuthenticated, refreshAuth } = useAuth();
   const token = searchParams.get('token');
+  const attemptedTokenRef = useRef<string | null>(null);
 
   const [status, setStatus] = useState<'verifying' | 'success' | 'error'>('verifying');
   const [errorMessage, setErrorMessage] = useState('');
@@ -19,36 +22,41 @@ export const VerifyEmailPage: React.FC = () => {
   useEffect(() => {
     if (!token) {
       setStatus('error');
-      setErrorMessage('No verification token provided.');
+      setErrorMessage('No verification token was provided in this link.');
       return;
     }
 
+    // Prevent React StrictMode from double-consuming the single-use verification token
+    if (attemptedTokenRef.current === token) return;
+    attemptedTokenRef.current = token;
+
+    let mounted = true;
     const verifyEmail = async () => {
       try {
-        const response = await fetch(`${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.AUTH.VERIFY}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token }),
-        });
-
-        if (response.ok) {
-          setStatus('success');
-          await refreshAuth();
-        } else {
-          const data = await response.json();
-          setStatus('error');
-          setErrorMessage(
-            data.error?.message || 'Verification failed. The link may be invalid or expired.'
-          );
+        await apiClient.post(API_CONFIG.ENDPOINTS.AUTH.VERIFY, { token });
+        if (!mounted) return;
+        setStatus('success');
+        if (isAuthenticated) {
+          await refreshAuth().catch(() => {});
         }
-      } catch {
+      } catch (err) {
+        if (!mounted) return;
+        const presented = presentError(err, {
+          fallbackMessage: 'Verification failed. This link may be invalid or expired.',
+        });
         setStatus('error');
-        setErrorMessage('Network error. Please try again later.');
+        setErrorMessage(presented.message);
       }
     };
 
-    verifyEmail();
-  }, [token, refreshAuth]);
+    void verifyEmail();
+    return () => {
+      mounted = false;
+    };
+  }, [token, isAuthenticated, refreshAuth]);
+
+  const primaryDestination = isAuthenticated ? '/dashboard' : '/login';
+  const primaryLabel = isAuthenticated ? 'Continue to resumes' : 'Sign in to continue';
 
   return (
     <AuthSplitLayout singleColumn>
@@ -72,8 +80,12 @@ export const VerifyEmailPage: React.FC = () => {
               Your email address is verified. You now have full access to PDF and JSON exports.
             </p>
           </div>
-          <Button variant="primary" fullWidth onClick={() => navigate('/dashboard')}>
-            Continue to resumes
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={() => navigate(primaryDestination, { replace: true })}
+          >
+            {primaryLabel}
           </Button>
         </div>
       )}
@@ -87,8 +99,12 @@ export const VerifyEmailPage: React.FC = () => {
             <h1 className="text-[22px] font-bold text-ink">Verification failed</h1>
             <p className="text-[14px] text-danger mt-1.5 leading-relaxed">{errorMessage}</p>
           </div>
-          <Button variant="secondary" fullWidth onClick={() => navigate('/dashboard')}>
-            Go to dashboard
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={() => navigate(primaryDestination, { replace: true })}
+          >
+            {isAuthenticated ? 'Go to dashboard' : 'Go to sign in'}
           </Button>
         </div>
       )}

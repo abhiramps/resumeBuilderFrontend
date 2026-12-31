@@ -1,14 +1,15 @@
 /**
  * ImportResumeModal Component
  * Mobile-responsive 2-step Resume Import Wizard aligned with the ResumeBuildr design system:
- *   Step 1: Upload File (PDF, DOCX, TXT, JSON up to 5 MB) or Paste Resume Text
- *   Step 2: Highlighted Match Score + Enhance with AI Banner + Review & Map Sections before importing
+ *   Step 1: Upload File (PDF, DOCX, TXT, JSON up to 5 MB) or Paste Resume Text (AI-enhanced by default)
+ *   Step 2: Highlighted Match Score + AI Parse Status / Retry Banner + Review & Map Sections before importing
  */
 
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
 import { Input } from './Input';
+import { NativeSelect } from './NativeSelect';
 import { BrandMark } from './BrandMark';
 import {
   Upload,
@@ -29,6 +30,10 @@ import {
   AlignJustify,
   X,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { AppApiError, isUpgradeError, normalizeError } from '../../utils/apiError';
+import { presentError } from '../../utils/errorMessages';
+import { useUpgradePrompt } from '../../contexts/UpgradePromptContext';
 import { resumeService } from '../../services/resume.service';
 import { useTemplates, usePublicConfig } from '../../hooks/useTemplates';
 import { useAuth } from '../../contexts/AuthContext';
@@ -97,21 +102,12 @@ const MATCH_REASON_LABELS: Record<SectionParseReport['matchReason'], string> = {
 
 const ACCEPTED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.json'];
 
-function extractApiError(err: unknown): { message: string; code?: string } {
-  const anyErr = err as {
-    response?: { data?: { error?: { message?: string; code?: string }; message?: string } };
-    message?: string;
-  };
-  const apiErr = anyErr?.response?.data?.error;
-  if (apiErr?.message) {
-    return { message: apiErr.message, code: apiErr.code };
-  }
-  if (anyErr?.response?.data?.message) {
-    return { message: anyErr.response.data.message };
-  }
+function extractApiError(err: unknown): { message: string; code?: string; apiError: AppApiError } {
+  const apiError = normalizeError(err, 'Something went wrong while processing your resume.');
   return {
-    message:
-      err instanceof Error ? err.message : 'Something went wrong while processing your resume.',
+    message: apiError.message,
+    code: apiError.code,
+    apiError,
   };
 }
 
@@ -171,9 +167,12 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
   onClose,
   onImportSuccess,
 }) => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { templates } = useTemplates();
   const { data: publicConfig } = usePublicConfig();
+  const { showUpgradePrompt } = useUpgradePrompt();
+  const billingEnabled = publicConfig?.billing?.enabled !== false;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const premiumGatingEnabled = publicConfig?.settings?.enable_premium_templates === true;
@@ -199,6 +198,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
   const [isEnhancingAi, setIsEnhancingAi] = useState(false);
   const [savePhase, setSavePhase] = useState<'idle' | 'saving' | 'opening'>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [errorObj, setErrorObj] = useState<AppApiError | null>(null);
   const [isScannedPdfError, setIsScannedPdfError] = useState(false);
 
   // Retain last source input so user can trigger on-demand "Enhance with AI" in Step 2
@@ -233,6 +233,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
     setIsEnhancingAi(false);
     setSavePhase('idle');
     setError(null);
+    setErrorObj(null);
     setIsScannedPdfError(false);
     setLastUploadedFile(null);
     setLastPastedText(null);
@@ -672,6 +673,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
   const handleConfirmImport = async () => {
     if (!parsed) return;
     setError(null);
+    setErrorObj(null);
 
     try {
       setSavePhase('saving');
@@ -685,9 +687,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
       await new Promise((resolve) => setTimeout(resolve, 180));
       onImportSuccess(created);
     } catch (err) {
-      const { message } = extractApiError(err);
-      setError(message);
+      const { apiError } = extractApiError(err);
+      const presented = presentError(apiError, { billingEnabled });
+      setError(presented.message);
+      setErrorObj(apiError);
       setSavePhase('idle');
+      if (isUpgradeError(apiError)) {
+        showUpgradePrompt(apiError);
+      }
     }
   };
 
@@ -855,33 +862,50 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
 
   const progressPercent = step === 'upload' ? 50 : 100;
   const activeOverlay = isParsing || isEnhancingAi || savePhase !== 'idle';
+  const isJsonUpload = Boolean(lastUploadedFile?.name.toLowerCase().endsWith('.json'));
   const score = parsed?.meta.overallConfidence ?? 0;
+  const aiQuotaExhausted =
+    parsed?.meta.aiFallbackReason === 'quota_exceeded' ||
+    (parsed?.meta.aiQuota !== undefined &&
+      parsed.meta.aiQuota.limit !== -1 &&
+      parsed.meta.aiQuota.remaining <= 0);
+  const canRetryAi =
+    Boolean(parsed?.meta.aiAvailable) && !parsed?.meta.aiEnhanced && !aiQuotaExhausted;
+
   const scoreTone =
     score >= 80
       ? {
           label: 'High accuracy',
           badgeClass: 'bg-success-soft text-success',
           cardBorder: 'border-success/25',
-          recommendAi: false,
         }
       : score >= 60
       ? {
-          label: 'Moderate — AI can improve this',
+          label: canRetryAi
+            ? 'Moderate — Retry with AI or review below'
+            : 'Moderate — Review sections below',
           badgeClass: 'bg-warning-soft text-warning',
           cardBorder: 'border-warning/30',
-          recommendAi: true,
         }
       : {
-          label: 'Low match — Enhance with AI recommended',
+          label: canRetryAi
+            ? 'Low match — Retry with AI recommended'
+            : 'Low match — Review sections below',
           badgeClass: 'bg-danger-soft text-danger',
           cardBorder: 'border-danger/30',
-          recommendAi: true,
         };
 
-  const aiQuotaExhausted =
-    parsed?.meta.aiQuota !== undefined &&
-    parsed.meta.aiQuota.limit !== -1 &&
-    parsed.meta.aiQuota.remaining <= 0;
+  // Avoid repeating AI fallback messages already displayed in the dedicated AI status banner
+  const visibleWarnings =
+    !parsed
+      ? []
+      : !parsed.meta.aiAvailable || parsed.meta.aiEnhanced
+      ? parsed.meta.warnings
+      : parsed.meta.warnings.filter(
+          (w) =>
+            !w.includes('free AI-enhanced parses') &&
+            !w.includes('AI enhancement was temporarily unavailable')
+        );
 
   return createPortal(
     <div
@@ -914,7 +938,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                   <div className="w-10 h-10 rounded-[10px] bg-success text-white flex items-center justify-center">
                     <Check className="w-5 h-5 stroke-[2.5]" />
                   </div>
-                ) : isEnhancingAi ? (
+                ) : isEnhancingAi || (isParsing && !isJsonUpload) ? (
                   <div className="w-10 h-10 rounded-[10px] bg-accent text-white flex items-center justify-center">
                     <Sparkles className="w-5 h-5" />
                   </div>
@@ -929,10 +953,12 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
 
             <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
               {isEnhancingAi
-                ? 'AI enhancement'
+                ? 'Retrying AI parsing'
                 : savePhase !== 'idle'
                 ? 'Preparing your workspace'
-                : 'Analyzing resume'}
+                : isJsonUpload
+                ? 'Reading JSON resume'
+                : 'AI-powered import'}
             </p>
             <h3 className="text-[21px] sm:text-[22px] font-bold text-ink tracking-tight mt-1.5 max-w-md truncate">
               {savePhase !== 'idle'
@@ -946,7 +972,9 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                 ? 'Saving your imported sections…'
                 : savePhase === 'opening'
                 ? 'Opening editor…'
-                : 'Extracting layout columns, headings, contact links, and entries…'}
+                : isJsonUpload
+                ? 'Mapping structured resume sections…'
+                : 'Extracting sections, roles, dates, and bullet points with AI…'}
             </p>
 
             <div className="w-full max-w-[260px] h-1.5 bg-canvas rounded-full overflow-hidden mt-6">
@@ -1057,12 +1085,26 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                     onClick={() => {
                       setInputTab('paste');
                       setError(null);
+                      setErrorObj(null);
                       setIsScannedPdfError(false);
                     }}
                     className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent hover:underline"
                   >
                     <ClipboardPaste className="w-3.5 h-3.5" />
                     <span>Switch to Paste text →</span>
+                  </button>
+                )}
+                {errorObj && isUpgradeError(errorObj) && billingEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleClose();
+                      navigate(errorObj.details?.upgradeUrl || '/pricing');
+                    }}
+                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-accent text-white text-[12.5px] font-semibold hover:bg-accent-hover transition-colors"
+                  >
+                    <span>Upgrade Plan</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -1117,6 +1159,9 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
               {inputTab === 'file' ? (
                 <>
                   <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Drop your resume here or press Enter to browse files"
                     onDragOver={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -1134,8 +1179,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                       const file = e.dataTransfer.files?.[0];
                       if (file) handleFileSelected(file);
                     }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        fileInputRef.current?.click();
+                      }
+                    }}
                     onClick={() => fileInputRef.current?.click()}
-                    className={`rounded-card border-2 border-dashed px-6 py-10 sm:py-12 text-center transition-all cursor-pointer ${
+                    className={`rounded-card border-2 border-dashed px-6 py-10 sm:py-12 text-center transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       isDragging
                         ? 'border-accent bg-accent-soft/50'
                         : 'border-border-ui-strong bg-canvas hover:border-accent-border hover:bg-accent-soft/20'
@@ -1195,9 +1246,9 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                     <div className="flex items-start gap-2.5 p-3.5 bg-canvas rounded-card border border-border-ui">
                       <Sparkles className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
                       <div className="text-[12px]">
-                        <div className="font-semibold text-ink">Optional AI Enhance</div>
+                        <div className="font-semibold text-ink">AI-Powered Extraction</div>
                         <div className="text-ink-muted mt-0.5 leading-relaxed">
-                          See your match score &amp; refine with AI in one click
+                          Automatically cleans columns, roles, dates &amp; bullets
                         </div>
                       </div>
                     </div>
@@ -1217,7 +1268,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                     onChange={(e) => setPastedText(e.target.value)}
                     rows={11}
                     placeholder="Paste the full text of your resume (Name, Contact, Summary, Experience, Education, Skills, Projects...)"
-                    className="w-full rounded-control border border-border-ui-strong bg-surface p-3.5 text-[13px] font-mono text-ink placeholder-[#8A95AA] focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 leading-relaxed"
+                    className="w-full rounded-control border border-border-ui-strong bg-surface p-3.5 text-[16px] sm:text-[13px] font-mono text-ink placeholder-[#8A95AA] focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 leading-relaxed"
                   />
                   <p className="text-[12px] text-ink-muted">
                     Works great for scanned PDFs, LinkedIn text exports, or Google Docs copy-paste.
@@ -1250,7 +1301,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] sm:text-[13px] text-ink-muted">
-                      <span className="font-semibold text-ink truncate max-w-[220px]">
+                      <span className="font-semibold text-ink truncate max-w-full sm:max-w-[260px]">
                         {parsed.meta.fileName}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -1276,7 +1327,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                   </div>
                 </div>
 
-                {/* 2. Dedicated Highlighted "Enhance with AI" Callout Banner */}
+                {/* 2. AI Parse Status / Fallback Recovery Banner */}
                 {parsed.meta.aiAvailable &&
                   (parsed.meta.aiEnhanced ? (
                     <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-[12px] bg-success-soft border border-success/20">
@@ -1285,15 +1336,60 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                           <Sparkles className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-[13px] font-bold text-success">
-                            Enhanced with AI
-                          </p>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <p className="text-[13px] font-bold text-success">
+                              Parsed with AI
+                            </p>
+                            {parsed.meta.aiQuota && (
+                              <span className="text-[11px] font-semibold text-success/80">
+                                ·{' '}
+                                {parsed.meta.aiQuota.limit === -1
+                                  ? 'Unlimited AI imports'
+                                  : `${parsed.meta.aiQuota.remaining} of ${parsed.meta.aiQuota.limit} AI imports left this month`}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[12px] text-success/90">
-                            Sections, roles, dates, and bullet points have been refined.
+                            Sections, roles, dates, and bullet points were structured with AI.
                           </p>
                         </div>
                       </div>
                       <Check className="w-5 h-5 text-success stroke-[2.5] flex-shrink-0" />
+                    </div>
+                  ) : aiQuotaExhausted ? (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-[12px] bg-warning-soft border border-warning/30">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-control bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 mt-0.5">
+                          <AlertTriangle className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-bold text-ink">
+                            Standard parser used · Monthly AI import limit reached
+                            {parsed.meta.aiQuota && parsed.meta.aiQuota.limit !== -1
+                              ? ` (${parsed.meta.aiQuota.used}/${parsed.meta.aiQuota.limit})`
+                              : ''}
+                          </p>
+                          <p className="text-[12px] text-ink-subtle mt-0.5 leading-snug">
+                            You&apos;ve reached your monthly AI import quota. Review and adjust any
+                            sections below, or upgrade your plan for higher monthly AI limits.
+                          </p>
+                        </div>
+                      </div>
+                      {billingEnabled && (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          onClick={() => {
+                            handleClose();
+                            navigate('/pricing');
+                          }}
+                          rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                          className="w-full sm:w-auto flex-shrink-0 whitespace-nowrap"
+                        >
+                          Upgrade Plan
+                        </Button>
+                      )}
                     </div>
                   ) : (
                     <div className="rounded-[12px] bg-accent-soft border border-accent-border/50 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
@@ -1302,28 +1398,21 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                           <Sparkles className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-[14px] font-bold text-ink">
-                              {scoreTone.recommendAi || parsed.meta.warnings.length > 0
-                                ? 'Boost your match score with AI'
-                                : 'Want even cleaner formatting? Enhance with AI'}
-                            </p>
-                            {(scoreTone.recommendAi || parsed.meta.warnings.length > 0) && (
-                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-accent text-white">
-                                Recommended
-                              </span>
-                            )}
-                          </div>
+                          <p className="text-[14px] font-bold text-ink">
+                            {parsed.meta.aiFallbackReason === 'ai_error'
+                              ? 'AI parsing was temporarily unavailable'
+                              : 'Refine parsed sections with AI'}
+                          </p>
                           <p className="text-[12px] sm:text-[13px] text-ink-subtle mt-0.5 leading-snug">
-                            Re-reads tricky columns, dates, and unmapped bullets for a cleaner import.
+                            {parsed.meta.aiFallbackReason === 'ai_error'
+                              ? 'Showing standard parser results. Retry with AI or review the sections below.'
+                              : 'Re-reads tricky columns, dates, and unmapped bullets for a cleaner import.'}
                           </p>
                           {parsed.meta.aiQuota && (
                             <p className="text-[11px] font-semibold text-accent mt-1">
                               {parsed.meta.aiQuota.limit === -1
-                                ? 'Unlimited AI enhancements available'
-                                : parsed.meta.aiQuota.remaining > 0
-                                ? `${parsed.meta.aiQuota.remaining} of ${parsed.meta.aiQuota.limit} free AI enhancements left`
-                                : `Free AI enhancement limit reached (${parsed.meta.aiQuota.used}/${parsed.meta.aiQuota.limit})`}
+                                ? 'Unlimited AI imports available'
+                                : `${parsed.meta.aiQuota.remaining} of ${parsed.meta.aiQuota.limit} AI imports left this month`}
                             </p>
                           )}
                         </div>
@@ -1334,25 +1423,29 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                         variant="primary"
                         onClick={handleEnhanceWithAi}
                         loading={isEnhancingAi}
-                        disabled={isBusy || aiQuotaExhausted}
+                        disabled={isBusy}
                         className="w-full sm:w-auto flex-shrink-0 px-4 whitespace-nowrap"
                       >
                         <Sparkles className="w-4 h-4 mr-1.5" />
-                        <span>Enhance with AI</span>
+                        <span>
+                          {parsed.meta.aiFallbackReason === 'ai_error'
+                            ? 'Retry with AI'
+                            : 'Enhance with AI'}
+                        </span>
                       </Button>
                     </div>
                   ))}
               </div>
 
               {/* Warnings */}
-              {parsed.meta.warnings.length > 0 && (
-                <div className="p-4 rounded-card bg-warning-soft border border-[#F3DFC1] space-y-1.5">
+              {visibleWarnings.length > 0 && (
+                <div className="p-4 rounded-card bg-warning-soft border border-warning/30 space-y-1.5">
                   <div className="flex items-center gap-2 text-[13px] font-bold text-ink">
                     <AlertTriangle className="w-4 h-4 text-warning flex-shrink-0" />
-                    <span>Quick checks ({parsed.meta.warnings.length})</span>
+                    <span>Quick checks ({visibleWarnings.length})</span>
                   </div>
                   <ul className="text-[13px] text-warning list-disc list-inside space-y-0.5">
-                    {parsed.meta.warnings.map((w, idx) => (
+                    {visibleWarnings.map((w, idx) => (
                       <li key={idx}>{w}</li>
                     ))}
                   </ul>
@@ -1367,29 +1460,22 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                   onChange={(e) => setResumeTitle(e.target.value)}
                   placeholder="e.g., Senior Backend Engineer"
                 />
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="import-template-select"
-                    className="block text-[13px] font-semibold text-ink"
-                  >
-                    Starting template
-                  </label>
-                  <select
-                    id="import-template-select"
-                    value={templateId}
-                    onChange={(e) => setTemplateId(e.target.value)}
-                    className="w-full min-h-[44px] rounded-control border border-border-ui-strong bg-surface px-3.5 text-[14px] text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 cursor-pointer"
-                  >
-                    {templates.map((t) => {
-                      const locked = isTemplateLocked(t.requiredTier);
-                      return (
-                        <option key={t.slug} value={t.slug} disabled={locked}>
-                          {locked ? `${t.name} (Pro)` : t.name}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
+                <NativeSelect
+                  id="import-template-select"
+                  label="Starting template"
+                  value={templateId}
+                  onChange={(e) => setTemplateId(e.target.value)}
+                  className="min-h-[44px] border-border-ui-strong"
+                >
+                  {templates.map((t) => {
+                    const locked = isTemplateLocked(t.requiredTier);
+                    return (
+                      <option key={t.slug} value={t.slug} disabled={locked}>
+                        {locked ? `${t.name} (Pro)` : t.name}
+                      </option>
+                    );
+                  })}
+                </NativeSelect>
               </div>
 
               {/* Personal Details Card (with Collapsible Online Profiles) */}
@@ -1544,7 +1630,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                                   }))
                                 }
                                 aria-label="Toggle section preview"
-                                className="w-8 h-8 -ml-1 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors flex-shrink-0"
+                                className="w-10 h-10 -ml-1.5 rounded-control flex items-center justify-center text-ink-muted hover:text-ink hover:bg-canvas transition-colors flex-shrink-0"
                               >
                                 {isExpanded ? (
                                   <ChevronUp className="w-4 h-4" />
@@ -1581,15 +1667,17 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2 flex-shrink-0 pl-8 sm:pl-0">
+                            <div className="flex items-center gap-2 flex-shrink-0 sm:pl-0">
                               <label
                                 htmlFor={`map-${report.sectionId}`}
                                 className="text-[12px] font-medium text-ink-muted whitespace-nowrap"
                               >
                                 Map to
                               </label>
-                              <select
+                              <NativeSelect
                                 id={`map-${report.sectionId}`}
+                                selectSize="sm"
+                                containerClassName="flex-1 sm:flex-none"
                                 value={mapped}
                                 onChange={(e) =>
                                   setSectionMappings((prev) => ({
@@ -1597,14 +1685,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                                     [report.sectionId]: e.target.value as MappingTarget,
                                   }))
                                 }
-                                className="flex-1 sm:flex-none min-h-[40px] rounded-control border border-border-ui-strong bg-surface px-3 text-[13px] font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 cursor-pointer"
+                                className="min-h-[40px] border-border-ui-strong font-semibold"
                               >
                                 {SECTION_TYPE_OPTIONS.map((opt) => (
                                   <option key={opt.value} value={opt.value}>
                                     {opt.label}
                                   </option>
                                 ))}
-                              </select>
+                              </NativeSelect>
                             </div>
                           </div>
 
@@ -1719,7 +1807,8 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
               <Button
                 type="button"
                 variant="secondary"
-                className="px-3 sm:px-4 whitespace-nowrap"
+                size="sm"
+                className="min-h-[42px] sm:min-h-[44px] sm:px-4 whitespace-nowrap"
                 onClick={() => {
                   setStep('upload');
                   setError(null);
@@ -1744,12 +1833,14 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({
                 <Button
                   type="button"
                   variant="primary"
-                  className="px-4 sm:px-5 whitespace-nowrap"
+                  size="sm"
+                  className="min-h-[42px] sm:min-h-[44px] sm:px-5 whitespace-nowrap"
                   onClick={handleConfirmImport}
                   loading={savePhase !== 'idle'}
                   disabled={isBusy}
                 >
-                  <span>Import &amp; open editor</span>
+                  <span className="min-[380px]:hidden">Import resume</span>
+                  <span className="hidden min-[380px]:inline">Import &amp; open editor</span>
                   <ArrowRight className="w-4 h-4 ml-1.5" />
                 </Button>
               </div>

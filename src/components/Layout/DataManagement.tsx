@@ -1,180 +1,210 @@
-import React, { useRef, useState } from 'react';
-import { Download, Upload, Trash2, AlertCircle, CheckCircle } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Download, Upload, Trash2 } from 'lucide-react';
 import { useResumeContext } from '../../contexts/ResumeContext';
 import { useResumeBackend } from '../../contexts/ResumeBackendContext';
 import { downloadResumeJSON, importResumeFromFile } from '../../utils/jsonExporter';
 import { frontendResumeToBackendContent } from '../../utils/resumeConverter';
 import { createDefaultResume } from '../../constants/defaultResume';
+import { presentError } from '../../utils/errorMessages';
+import { Button } from '../UI/Button';
+import { InlineAlert } from '../UI/InlineAlert';
 
 export const DataManagement: React.FC = () => {
-    const { resume, dispatch } = useResumeContext();
-    const { currentResume, updateResume } = useResumeBackend();
-    const fileInputRef = useRef<HTMLInputElement>(null);
-    const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-    const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const { resume, dispatch } = useResumeContext();
+  const { currentResume, updateResume } = useResumeBackend();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const timerRef = useRef<number | null>(null);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
 
-    const handleExport = () => {
-        try {
-            downloadResumeJSON(resume);
-            showMessage('success', 'Resume exported successfully!');
-        } catch (error) {
-            showMessage('error', 'Failed to export resume');
-        }
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
     };
+  }, []);
 
-    const handleImportClick = () => {
-        fileInputRef.current?.click();
-    };
+  const showMessage = (type: 'success' | 'error', text: string) => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    setMessage({ type, text });
+    timerRef.current = window.setTimeout(() => {
+      setMessage(null);
+      timerRef.current = null;
+    }, 4000);
+  };
 
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+  const handleExport = () => {
+    try {
+      downloadResumeJSON(resume);
+      showMessage('success', 'Resume JSON downloaded.');
+    } catch {
+      showMessage('error', 'Failed to export resume JSON.');
+    }
+  };
 
-        try {
-            const result = await importResumeFromFile(file);
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
 
-            if (result.success && result.resume) {
-                const importedResume = {
-                    ...result.resume,
-                    id: resume.id,
-                };
-                dispatch({ type: 'SET_RESUME', payload: importedResume });
-                if (currentResume) {
-                    Promise.resolve(
-                        updateResume({
-                            templateId: importedResume.template,
-                            content: frontendResumeToBackendContent(importedResume),
-                        })
-                    ).catch(() => {});
-                }
-                showMessage('success', 'Resume imported successfully!');
-            } else {
-                showMessage('error', result.error || 'Failed to import resume');
-            }
-        } catch (error) {
-            showMessage('error', 'Failed to read file');
-        }
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || isBusy) return;
 
-        // Reset input
-        if (fileInputRef.current) {
-            fileInputRef.current.value = '';
-        }
-    };
+    setIsBusy(true);
+    try {
+      const result = await importResumeFromFile(file);
 
-    const handleReset = () => {
-        setShowResetConfirm(true);
-    };
-
-    const confirmReset = () => {
-        const defaultResume = {
-            ...createDefaultResume(),
-            id: resume.id,
+      if (result.success && result.resume) {
+        const importedResume = {
+          ...result.resume,
+          id: resume.id,
         };
-        dispatch({ type: 'SET_RESUME', payload: defaultResume });
+        dispatch({ type: 'SET_RESUME', payload: importedResume });
         if (currentResume) {
-            Promise.resolve(
-                updateResume({
-                    templateId: defaultResume.template,
-                    content: frontendResumeToBackendContent(defaultResume),
-                })
-            ).catch(() => {});
+          await updateResume({
+            templateId: importedResume.template,
+            content: frontendResumeToBackendContent(importedResume),
+          });
         }
-        setShowResetConfirm(false);
-        showMessage('success', 'Resume reset to default');
+        showMessage('success', 'Resume imported successfully.');
+      } else {
+        showMessage('error', result.error || 'Failed to import resume.');
+      }
+    } catch (error) {
+      const presented = presentError(error, {
+        fallbackMessage: 'Failed to save imported resume to server. Your changes were applied locally.',
+      });
+      showMessage('error', presented.message);
+    } finally {
+      setIsBusy(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const confirmReset = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    const defaultResume = {
+      ...createDefaultResume(),
+      id: resume.id,
     };
+    dispatch({ type: 'SET_RESUME', payload: defaultResume });
+    setShowResetConfirm(false);
+    try {
+      if (currentResume) {
+        await updateResume({
+          templateId: defaultResume.template,
+          content: frontendResumeToBackendContent(defaultResume),
+        });
+      }
+      showMessage('success', 'Resume reset to default template.');
+    } catch (error) {
+      const presented = presentError(error, {
+        fallbackMessage: 'Failed to save reset to server. Applied locally.',
+      });
+      showMessage('error', presented.message);
+    } finally {
+      setIsBusy(false);
+    }
+  };
 
-    const cancelReset = () => {
-        setShowResetConfirm(false);
-    };
+  return (
+    <div className="space-y-4">
+      <p className="text-[14px] text-ink-muted leading-relaxed">
+        Back up your resume as a portable JSON file, restore an earlier backup, or reset to starter content.
+      </p>
 
-    const showMessage = (type: 'success' | 'error', text: string) => {
-        setMessage({ type, text });
-        setTimeout(() => setMessage(null), 3000);
-    };
+      {message && (
+        <InlineAlert
+          variant={message.type}
+          message={message.text}
+          onDismiss={() => setMessage(null)}
+        />
+      )}
 
-    return (
-        <div className="space-y-4">
-            <h3 className="text-sm font-semibold text-gray-700">Data Management</h3>
+      <div className="space-y-2.5">
+        <Button
+          type="button"
+          variant="primary"
+          fullWidth
+          disabled={isBusy}
+          onClick={handleExport}
+          leftIcon={<Download className="w-4 h-4" />}
+        >
+          Export as JSON
+        </Button>
 
-            {/* Message Display */}
-            {message && (
-                <div
-                    className={`flex items-center gap-2 p-3 rounded-lg text-sm ${message.type === 'success'
-                            ? 'bg-green-50 text-green-800 border border-green-200'
-                            : 'bg-red-50 text-red-800 border border-red-200'
-                        }`}
-                >
-                    {message.type === 'success' ? (
-                        <CheckCircle className="w-4 h-4 flex-shrink-0" />
-                    ) : (
-                        <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                    )}
-                    <span>{message.text}</span>
-                </div>
-            )}
+        <Button
+          type="button"
+          variant="secondary"
+          fullWidth
+          loading={isBusy}
+          onClick={handleImportClick}
+          leftIcon={<Upload className="w-4 h-4" />}
+        >
+          Import from JSON
+        </Button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={handleFileChange}
+          className="hidden"
+        />
 
-            {/* Export Button */}
-            <button
-                onClick={handleExport}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-            >
-                <Download className="w-4 h-4" />
-                <span>Export as JSON</span>
-            </button>
-
-            {/* Import Button */}
-            <button
-                onClick={handleImportClick}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
-            >
-                <Upload className="w-4 h-4" />
-                <span>Import from JSON</span>
-            </button>
-            <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json"
-                onChange={handleFileChange}
-                className="hidden"
-            />
-
-            {/* Reset Button */}
-            {!showResetConfirm ? (
-                <button
-                    onClick={handleReset}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                >
-                    <Trash2 className="w-4 h-4" />
-                    <span>Reset Resume</span>
-                </button>
-            ) : (
-                <div className="space-y-2 p-3 bg-red-50 border border-red-200 rounded-lg">
-                    <p className="text-sm text-red-800 font-medium">
-                        Are you sure? This will delete all your data.
-                    </p>
-                    <div className="flex gap-2">
-                        <button
-                            onClick={confirmReset}
-                            className="flex-1 px-3 py-2 bg-red-600 text-white text-sm rounded hover:bg-red-700 transition-colors"
-                        >
-                            Yes, Reset
-                        </button>
-                        <button
-                            onClick={cancelReset}
-                            className="flex-1 px-3 py-2 bg-gray-200 text-gray-700 text-sm rounded hover:bg-gray-300 transition-colors"
-                        >
-                            Cancel
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {/* Info Text */}
-            <div className="text-xs text-gray-500 space-y-1 pt-2 border-t">
-                <p>• Export: Download your resume data as JSON</p>
-                <p>• Import: Load resume from a JSON file</p>
-                <p>• Reset: Clear all data and start fresh</p>
+        {!showResetConfirm ? (
+          <Button
+            type="button"
+            variant="danger"
+            fullWidth
+            disabled={isBusy}
+            onClick={() => setShowResetConfirm(true)}
+            leftIcon={<Trash2 className="w-4 h-4" />}
+          >
+            Reset Resume
+          </Button>
+        ) : (
+          <div className="space-y-3 p-3.5 bg-danger-soft border border-danger/25 rounded-card">
+            <p className="text-[13.5px] text-danger font-semibold">
+              Reset this resume to starter sample content? Your current edits will be overwritten.
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                fullWidth
+                loading={isBusy}
+                onClick={confirmReset}
+              >
+                Yes, reset
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                fullWidth
+                disabled={isBusy}
+                onClick={() => setShowResetConfirm(false)}
+              >
+                Cancel
+              </Button>
             </div>
-        </div>
-    );
+          </div>
+        )}
+      </div>
+
+      <div className="text-[12.5px] text-ink-muted space-y-1 pt-3 border-t border-border-ui">
+        <p>• Export downloads a portable JSON backup of every section and layout setting.</p>
+        <p>• Import loads a previously exported ResumeBuildr JSON file into this resume.</p>
+        <p>• Reset replaces the resume content with default starter sections.</p>
+      </div>
+    </div>
+  );
 };

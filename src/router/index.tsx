@@ -22,10 +22,12 @@ import {
   OAuthCallbackPage,
   ResetPasswordPage,
   VerifyEmailPage,
+  PricingPage,
   NotFoundPage,
 } from "../pages";
 import { useAuth } from "../contexts/AuthContext";
 import { ResumeProvider } from "../contexts/ResumeContext";
+import { RouteErrorFallback } from "../components/common/ErrorBoundary";
 
 // Lazy-loaded Admin CMS chunks (never bundled into regular user pages)
 const AdminLayout = lazy(() => import("../components/Admin/AdminLayout"));
@@ -39,6 +41,7 @@ const AdminResumeDetailPage = lazy(() => import("../pages/admin/AdminResumeDetai
 const AdminAuditLogsPage = lazy(() => import("../pages/admin/AdminAuditLogsPage"));
 const AdminSettingsPage = lazy(() => import("../pages/admin/AdminSettingsPage"));
 const AdminPlansPage = lazy(() => import("../pages/admin/AdminPlansPage"));
+const AdminBillingPage = lazy(() => import("../pages/admin/AdminBillingPage"));
 const PublicResumePage = lazy(() => import("../pages/PublicResumePage"));
 
 const AdminSuspenseFallback = () => (
@@ -49,9 +52,9 @@ const AdminSuspenseFallback = () => (
 
 // Admin Route Guard
 const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isInitializing } = useAuth();
 
-  if (isLoading) {
+  if (isInitializing) {
     return <AdminSuspenseFallback />;
   }
 
@@ -71,9 +74,9 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isInitializing } = useAuth();
 
-  if (isLoading) {
+  if (isInitializing) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas">
         <div className="animate-spin rounded-full h-10 w-10 border-2 border-accent border-t-transparent"></div>
@@ -90,10 +93,10 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({
 
 // Public Route Component (redirect to dashboard if authenticated)
 const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated, isLoading, pendingVerificationEmail } = useAuth();
+  const { isAuthenticated, isInitializing, pendingVerificationEmail } = useAuth();
   const location = useLocation();
 
-  if (isLoading) {
+  if (isInitializing) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas">
         <div className="animate-spin rounded-full h-10 w-10 border-2 border-accent border-t-transparent"></div>
@@ -108,13 +111,21 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    const redirectParam = new URLSearchParams(location.search).get("redirect");
+    const safeRedirect =
+      redirectParam && redirectParam.startsWith("/") && !redirectParam.startsWith("//")
+        ? redirectParam
+        : "/dashboard";
+    return <Navigate to={safeRedirect} replace />;
   }
 
   return <>{children}</>;
 };
 
 export const router = createBrowserRouter([
+  {
+    errorElement: <RouteErrorFallback />,
+    children: [
   {
     path: "/",
     element: <LandingPage />,
@@ -126,6 +137,10 @@ export const router = createBrowserRouter([
   {
     path: "/privacy-policy",
     element: <PrivacyPolicyPage />,
+  },
+  {
+    path: "/pricing",
+    element: <PricingPage />,
   },
   {
     path: "/login",
@@ -277,10 +292,16 @@ export const router = createBrowserRouter([
         path: "plans",
         element: <AdminPlansPage />,
       },
+      {
+        path: "billing",
+        element: <AdminBillingPage />,
+      },
     ],
   },
   {
     path: "*",
     element: <NotFoundPage />,
+  },
+    ],
   },
 ]);

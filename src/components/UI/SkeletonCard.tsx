@@ -75,27 +75,24 @@ export const SkeletonCard: React.FC<SkeletonCardProps> = ({ variant = 'professio
     };
 
     return (
-        <div className={`
-            flex flex-col
-            bg-white/40 backdrop-blur-sm
-            rounded-2xl border border-white/40 shadow-sm
-            overflow-hidden
-            animate-pulse
-        `}>
+        <div
+            aria-hidden="true"
+            className="flex flex-col bg-surface rounded-card border border-border-ui shadow-xs overflow-hidden animate-pulse"
+        >
             {/* Preview Area - Matches ResumeCard aspect ratio */}
-            <div className="aspect-[1/1.3] w-full bg-white/50 relative overflow-hidden border-b border-white/20">
+            <div className="aspect-[1/1.3] w-full bg-canvas relative overflow-hidden border-b border-border-ui">
                 {getPreviewContent()}
-                
+
                 {/* Shimmer overlay */}
-                <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 to-transparent translate-x-[-100%] animate-[shimmer_2s_infinite]"></div>
+                <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/40 to-transparent -translate-x-full animate-shimmer"></div>
             </div>
 
             {/* Footer Area */}
             <div className="px-4 pb-4 pt-3 flex flex-col gap-2">
-                <div className="h-4 bg-gray-200/50 rounded w-3/4"></div>
+                <div className="h-4 bg-border-ui/60 rounded w-3/4"></div>
                 <div className="flex justify-between items-center mt-1">
-                    <div className="h-3 bg-gray-200/50 rounded w-16 px-2"></div>
-                    <div className="h-3 bg-gray-200/50 rounded w-12"></div>
+                    <div className="h-3 bg-border-ui/50 rounded w-16"></div>
+                    <div className="h-3 bg-border-ui/50 rounded w-12"></div>
                 </div>
             </div>
         </div>

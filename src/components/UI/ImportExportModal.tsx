@@ -3,16 +3,19 @@
  * Modal for importing and exporting resumes in various formats
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Modal } from './Modal';
 import { Button } from './Button';
+import { InlineAlert } from './InlineAlert';
+import { usePublicConfig } from '../../hooks/useTemplates';
+import { presentError } from '../../utils/errorMessages';
 import {
     Download,
     Upload,
     FileJson,
     FileText,
     CheckCircle,
-    AlertCircle
 } from 'lucide-react';
 import { useImportExport } from '../../hooks/useImportExport';
 import type { ResumeResponse } from '../../types/api.types';
@@ -37,15 +40,32 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
     mode,
     onImportSuccess,
 }) => {
+    const navigate = useNavigate();
+    const { data: publicConfig } = usePublicConfig();
+    const billingEnabled = publicConfig?.billing?.enabled !== false;
     const [activeTab, setActiveTab] = useState<TabType>('export');
     const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('json');
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const timersRef = useRef<number[]>([]);
+
+    useEffect(() => {
+        return () => {
+            timersRef.current.forEach((id) => window.clearTimeout(id));
+            timersRef.current = [];
+        };
+    }, []);
+
+    const scheduleTimer = (fn: () => void, ms: number) => {
+        const id = window.setTimeout(fn, ms);
+        timersRef.current.push(id);
+    };
 
     const {
         isExporting,
         isImporting,
         error,
+        errorObj,
         exportAsJSON,
         exportAsPDF,
         exportAsDOCX,
@@ -84,7 +104,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                 }
             }
 
-            setTimeout(() => setSuccessMessage(null), 3000);
+            scheduleTimer(() => setSuccessMessage(null), 3000);
         } catch (err) {
             console.error('Export failed:', err);
         }
@@ -96,8 +116,11 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
             setSuccessMessage(null);
 
             let importedResume: ResumeResponse | null = null;
+            const isJsonFile =
+                file.type === 'application/json' ||
+                file.name.toLowerCase().endsWith('.json');
 
-            if (file.type === 'application/json') {
+            if (isJsonFile) {
                 importedResume = await importFromJSON(file);
             } else {
                 importedResume = await importFromFile(file);
@@ -106,7 +129,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
             if (importedResume) {
                 setSuccessMessage('Resume imported successfully');
                 onImportSuccess?.(importedResume);
-                setTimeout(() => {
+                scheduleTimer(() => {
                     onClose();
                 }, 1500);
             }
@@ -120,6 +143,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
         if (file) {
             handleImport(file);
         }
+        e.target.value = '';
     };
 
     const handleDragOver = (e: React.DragEvent) => {
@@ -157,11 +181,13 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
             <div className="space-y-6">
                 {/* Tabs */}
                 {mode === 'single' && (
-                    <div className="flex gap-2 border-b border-border-ui">
+                    <div role="tablist" aria-label="Import or export resume" className="flex gap-2 border-b border-border-ui">
                         <button
                             type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'export'}
                             onClick={() => setActiveTab('export')}
-                            className={`px-4 py-2.5 font-semibold text-[14px] border-b-2 transition-colors ${activeTab === 'export'
+                            className={`px-4 py-2.5 font-semibold text-[14px] border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-t-control ${activeTab === 'export'
                                 ? 'border-accent text-accent'
                                 : 'border-transparent text-ink-muted hover:text-ink'
                                 }`}
@@ -171,8 +197,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                         </button>
                         <button
                             type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'import'}
                             onClick={() => setActiveTab('import')}
-                            className={`px-4 py-2.5 font-semibold text-[14px] border-b-2 transition-colors ${activeTab === 'import'
+                            className={`px-4 py-2.5 font-semibold text-[14px] border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-t-control ${activeTab === 'import'
                                 ? 'border-accent text-accent'
                                 : 'border-transparent text-ink-muted hover:text-ink'
                                 }`}
@@ -192,12 +220,28 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                 )}
 
                 {/* Error Message */}
-                {error && (
-                    <div role="alert" className="flex items-center gap-2.5 p-3.5 bg-danger-soft border border-danger/25 rounded-control">
-                        <AlertCircle className="w-5 h-5 text-danger flex-shrink-0" />
-                        <p className="text-[13px] font-medium text-danger">{error}</p>
-                    </div>
-                )}
+                {error && (() => {
+                    const presented = presentError(errorObj || error, { billingEnabled });
+                    return (
+                        <InlineAlert
+                            variant={presented.severity}
+                            title={presented.title}
+                            message={presented.message}
+                            action={
+                                presented.action?.kind === 'upgrade'
+                                    ? {
+                                        label: presented.action.label,
+                                        onClick: () => {
+                                            onClose();
+                                            navigate(presented.action?.to || '/pricing');
+                                        },
+                                    }
+                                    : undefined
+                            }
+                            onDismiss={clearError}
+                        />
+                    );
+                })()}
 
                 {/* Export Tab */}
                 {(activeTab === 'export' || mode === 'bulk') && (
@@ -276,9 +320,18 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
 
                             {/* Drag and Drop Area */}
                             <div
+                                role="button"
+                                tabIndex={0}
+                                aria-label="Drop resume file here or press Enter to browse"
                                 onDragOver={handleDragOver}
                                 onDrop={handleDrop}
-                                className="border-2 border-dashed border-border-ui-strong rounded-card p-8 text-center bg-canvas hover:border-accent hover:bg-accent-soft/30 transition-colors cursor-pointer"
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        fileInputRef.current?.click();
+                                    }
+                                }}
+                                className="border-2 border-dashed border-border-ui-strong rounded-card p-8 text-center bg-canvas hover:border-accent hover:bg-accent-soft/30 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                                 onClick={() => fileInputRef.current?.click()}
                             >
                                 <Upload className="w-10 h-10 text-accent mx-auto mb-3" />

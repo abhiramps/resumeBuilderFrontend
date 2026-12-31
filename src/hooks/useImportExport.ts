@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 import { resumeService } from '../services/resume.service';
+import { AppApiError, normalizeError } from '../utils/apiError';
 import { importResumeFromFile, downloadResumeJSON } from '../utils/jsonExporter';
 import { frontendResumeToBackendContent } from '../utils/resumeConverter';
 import type { Resume, ResumeContent } from '../types/resume.types';
@@ -14,6 +15,7 @@ interface UseImportExportReturn {
     isExporting: boolean;
     isImporting: boolean;
     error: string | null;
+    errorObj: AppApiError | null;
     exportAsJSON: (resume: ResumeResponse) => Promise<void>;
     exportAsPDF: (resumeId: string) => Promise<void>;
     exportAsDOCX: (resumeId: string) => Promise<void>;
@@ -27,8 +29,12 @@ export const useImportExport = (): UseImportExportReturn => {
     const [isExporting, setIsExporting] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [errorObj, setErrorObj] = useState<AppApiError | null>(null);
 
-    const clearError = () => setError(null);
+    const clearError = () => {
+        setError(null);
+        setErrorObj(null);
+    };
 
     /**
      * Convert backend resume to frontend format for JSON export
@@ -174,9 +180,10 @@ export const useImportExport = (): UseImportExportReturn => {
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Failed to bulk export';
-            setError(message);
-            throw err;
+            const apiErr = normalizeError(err, 'Failed to bulk export');
+            setError(apiErr.message);
+            setErrorObj(apiErr);
+            throw apiErr;
         } finally {
             setIsExporting(false);
         }
@@ -189,6 +196,7 @@ export const useImportExport = (): UseImportExportReturn => {
         try {
             setIsImporting(true);
             setError(null);
+            setErrorObj(null);
 
             const result = await importResumeFromFile(file);
 
@@ -207,8 +215,9 @@ export const useImportExport = (): UseImportExportReturn => {
 
             return newResume;
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Failed to import resume';
-            setError(message);
+            const apiErr = normalizeError(err, 'Failed to import resume');
+            setError(apiErr.message);
+            setErrorObj(apiErr);
             return null;
         } finally {
             setIsImporting(false);
@@ -222,6 +231,7 @@ export const useImportExport = (): UseImportExportReturn => {
         try {
             setIsImporting(true);
             setError(null);
+            setErrorObj(null);
 
             const parsed = await resumeService.parseResumeFile(file);
             const newResume = await resumeService.importResume({
@@ -231,8 +241,9 @@ export const useImportExport = (): UseImportExportReturn => {
             });
             return newResume;
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Failed to import resume';
-            setError(message);
+            const apiErr = normalizeError(err, 'Failed to import resume');
+            setError(apiErr.message);
+            setErrorObj(apiErr);
             return null;
         } finally {
             setIsImporting(false);
@@ -243,6 +254,7 @@ export const useImportExport = (): UseImportExportReturn => {
         isExporting,
         isImporting,
         error,
+        errorObj,
         exportAsJSON,
         exportAsPDF,
         exportAsDOCX,

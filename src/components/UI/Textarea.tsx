@@ -64,16 +64,14 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const hasError = !!error;
 
-    // Combine refs
+    // Combine refs cleanly (including null on unmount)
     const combinedRef = (node: HTMLTextAreaElement | null) => {
       if (typeof ref === "function") {
         ref(node);
-      } else if (ref && node) {
+      } else if (ref) {
         (ref as React.MutableRefObject<HTMLTextAreaElement | null>).current = node;
       }
-      if (node) {
-        (textareaRef as React.MutableRefObject<HTMLTextAreaElement | null>).current = node;
-      }
+      (textareaRef as React.MutableRefObject<HTMLTextAreaElement | null>).current = node;
     };
 
     // Auto-resize functionality
@@ -104,8 +102,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           <textarea
             ref={combinedRef}
             id={textareaId}
+            maxLength={maxLength}
             className={`
-              block w-full px-3.5 py-2.5 text-[14px] leading-relaxed border rounded-control placeholder-[#8A95AA]
+              block w-full px-3.5 py-2.5 text-[16px] sm:text-[14px] leading-relaxed border rounded-control placeholder-[#8A95AA]
               focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent
               transition-colors duration-150 resize-y
               ${hasError

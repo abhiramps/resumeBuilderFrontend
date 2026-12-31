@@ -157,7 +157,7 @@ export const CanvasPortalPopover: React.FC<CanvasPortalPopoverProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={label || 'Edit'}
-          className="relative z-10 w-full max-w-lg bg-surface border-t border-border-ui rounded-t-[20px] shadow-[0_-12px_40px_rgba(24,33,57,0.22)] text-ink max-h-[82vh] overflow-y-auto pb-[max(env(safe-area-inset-bottom),16px)] animate-slide-up"
+          className="relative z-10 w-full max-w-lg bg-surface border-t border-border-ui rounded-t-[20px] shadow-[0_-12px_40px_rgba(24,33,57,0.22)] text-ink max-h-[85dvh] overflow-y-auto pb-[max(env(safe-area-inset-bottom),16px)] animate-slide-up"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex justify-center pt-2.5 pb-1">

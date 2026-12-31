@@ -10,6 +10,11 @@ import { AppShell } from '../components/Layout/AppShell';
 import { SEO } from '../components/common/SEO';
 import { Button } from '../components/UI/Button';
 import { Modal } from '../components/UI/Modal';
+import { InlineAlert } from '../components/UI/InlineAlert';
+import { NativeSelect } from '../components/UI/NativeSelect';
+import { AppApiError, isUpgradeError, normalizeError } from '../utils/apiError';
+import { presentError } from '../utils/errorMessages';
+import { useUpgradePrompt } from '../contexts/UpgradePromptContext';
 import {
   LiveResumeThumbnail,
   getTemplateBackdropColor,
@@ -29,13 +34,15 @@ import { Check, Lock, ArrowRight } from 'lucide-react';
 export const TemplatesPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { templates } = useTemplates();
+  const { showUpgradePrompt } = useUpgradePrompt();
+  const { templates, isLoading: templatesLoading } = useTemplates();
   const { data: publicConfig } = usePublicConfig();
   const { resumes, listResumes, loadResume, updateResume, createResume } = useResumeBackend();
 
   const [previewTemplate, setPreviewTemplate] = useState<ApiResumeTemplate | null>(null);
+  const [targetResumeId, setTargetResumeId] = useState<string>('latest');
   const [isApplying, setIsApplying] = useState(false);
-  const [applyError, setApplyError] = useState<string | null>(null);
+  const [applyError, setApplyError] = useState<AppApiError | null>(null);
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const [previewContainerWidth, setPreviewContainerWidth] = useState<number>(560);
 
@@ -50,7 +57,7 @@ export const TemplatesPage: React.FC = () => {
       const style = window.getComputedStyle(el);
       const padX =
         (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
-      const available = Math.max(200, el.clientWidth - padX);
+      const available = Math.max(180, el.clientWidth - padX);
       setPreviewContainerWidth(Math.min(560, available));
     };
     updateWidth();
@@ -59,7 +66,7 @@ export const TemplatesPage: React.FC = () => {
     return () => ro.disconnect();
   }, [previewTemplate]);
 
-  const previewScale = Math.min(0.705, Math.max(0.28, previewContainerWidth / 794));
+  const previewScale = Math.min(0.705, Math.max(0.22, previewContainerWidth / 794));
   const scaledPageWidth = Math.round(794 * previewScale);
   const scaledPageHeight = Math.round(1121 * previewScale);
 
@@ -69,27 +76,35 @@ export const TemplatesPage: React.FC = () => {
     }
   }, [resumes.length, listResumes]);
 
-  const latestBackendResume = useMemo(() => {
-    if (resumes.length === 0) return null;
+  const sortedResumes = useMemo(() => {
     return [...resumes].sort(
       (a, b) =>
         new Date(b.updatedAt || b.createdAt).getTime() -
         new Date(a.updatedAt || a.createdAt).getTime()
-    )[0];
+    );
   }, [resumes]);
 
+  const latestBackendResume = sortedResumes[0] ?? null;
+
+  const selectedBackendResume = useMemo(() => {
+    if (targetResumeId === '__new__') return null;
+    if (targetResumeId === 'latest') return latestBackendResume;
+    return sortedResumes.find((r) => r.id === targetResumeId) || latestBackendResume;
+  }, [targetResumeId, sortedResumes, latestBackendResume]);
+
   const baseResume = useMemo(() => {
-    if (!latestBackendResume) return getSamplePreviewResume();
-    const converted = backendToFrontendResume(latestBackendResume);
+    if (!selectedBackendResume) return getSamplePreviewResume();
+    const converted = backendToFrontendResume(selectedBackendResume);
     const hasContent =
       Boolean(converted.personalInfo?.fullName?.trim()) || converted.sections.length > 0;
     return hasContent ? converted : getSamplePreviewResume();
-  }, [latestBackendResume]);
+  }, [selectedBackendResume]);
 
   const currentSlug = latestBackendResume?.templateId || 'professional';
 
   const premiumGatingEnabled = publicConfig?.settings?.enable_premium_templates === true;
-  const userTier = (user as any)?.subscriptionTier || 'free';
+  const billingEnabled = Boolean(publicConfig?.billing?.enabled);
+  const userTier = user?.subscriptionTier || 'free';
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const isLocked = (requiredTier?: string) =>
     premiumGatingEnabled &&
@@ -113,11 +128,11 @@ export const TemplatesPage: React.FC = () => {
     setIsApplying(true);
     setApplyError(null);
     try {
-      if (latestBackendResume) {
-        await loadResume(latestBackendResume.id);
+      if (selectedBackendResume) {
+        await loadResume(selectedBackendResume.id);
         await updateResume({ templateId: previewTemplate.slug });
         setPreviewTemplate(null);
-        navigate(`/editor/${latestBackendResume.id}`);
+        navigate(`/editor/${selectedBackendResume.id}`);
       } else {
         const initialContent: ResumeContent = {
           personalInfo: {
@@ -151,9 +166,14 @@ export const TemplatesPage: React.FC = () => {
         setPreviewTemplate(null);
         navigate(`/editor/${created.id}`);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to apply template:', err);
-      setApplyError(err?.message || 'Failed to apply template. Please try again.');
+      const apiErr = normalizeError(err, 'Failed to apply template. Please try again.');
+      setApplyError(apiErr);
+      if (isUpgradeError(apiErr)) {
+        setPreviewTemplate(null);
+        showUpgradePrompt(apiErr);
+      }
     } finally {
       setIsApplying(false);
     }
@@ -173,6 +193,16 @@ export const TemplatesPage: React.FC = () => {
       </div>
 
       {/* 2-col on mobile, 3-col on desktop matching Mobile-Templates & Web-Templates */}
+      {templatesLoading && templates.length === 0 ? (
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="bg-surface border border-border-ui rounded-card p-3 animate-pulse">
+              <div className="w-full h-[185px] sm:h-[275px] rounded-[10px] bg-canvas" />
+              <div className="h-5 w-28 bg-canvas rounded mt-3.5" />
+            </div>
+          ))}
+        </div>
+      ) : (
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
         {templates.map((template, idx) => {
           const isCurrent = template.slug === currentSlug;
@@ -183,11 +213,20 @@ export const TemplatesPage: React.FC = () => {
             <button
               key={template.id}
               type="button"
-              disabled={locked}
-              onClick={() => !locked && setPreviewTemplate(template)}
+              disabled={locked && !billingEnabled}
+              onClick={() => {
+                if (locked) {
+                  if (billingEnabled) navigate('/pricing');
+                  return;
+                }
+                setTargetResumeId(latestBackendResume ? latestBackendResume.id : '__new__');
+                setPreviewTemplate(template);
+              }}
               className={`group text-left bg-surface rounded-card p-2.5 sm:p-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${
                 locked
-                  ? 'border border-border-ui opacity-70 cursor-not-allowed'
+                  ? billingEnabled
+                    ? 'border border-warning/35 hover:border-warning/60 opacity-90'
+                    : 'border border-border-ui opacity-70 cursor-not-allowed'
                   : isCurrent
                   ? 'border-2 border-accent-border shadow-[0_6px_24px_rgba(87,66,206,0.08)]'
                   : 'border border-border-ui hover:border-border-ui-strong hover:shadow-[0_6px_24px_rgba(24,33,57,0.06)]'
@@ -206,9 +245,9 @@ export const TemplatesPage: React.FC = () => {
                 </span>
 
                 {locked ? (
-                  <span className="inline-flex items-center gap-1 text-[12px] sm:text-[13px] font-semibold text-ink-muted">
+                  <span className="inline-flex items-center gap-1 text-[12px] sm:text-[13px] font-semibold text-warning">
                     <Lock className="w-3.5 h-3.5" />
-                    <span>Pro</span>
+                    <span>{billingEnabled ? 'Upgrade to Pro' : 'Pro'}</span>
                   </span>
                 ) : isCurrent ? (
                   <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent">
@@ -226,38 +265,72 @@ export const TemplatesPage: React.FC = () => {
           );
         })}
       </div>
+      )}
 
       {/* Live Preview & Apply Modal (shows exact page count, preserves data on Cancel) */}
       <Modal
         isOpen={!!previewTemplate}
-        onClose={() => setPreviewTemplate(null)}
+        onClose={() => {
+          if (!isApplying) setPreviewTemplate(null);
+        }}
+        disableClose={isApplying}
         title={previewTemplate ? `${previewTemplate.name} template` : 'Preview template'}
         size="lg"
       >
         {previewTemplate && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-ui">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-border-ui">
               <div>
                 <p className="text-[14px] text-ink-muted">
                   {previewTemplate.description}
                 </p>
                 <p className="text-[13px] font-medium text-ink mt-1">
                   {previewPageCount === 1 ? '1 page' : `${previewPageCount} pages`} · A4 ·{' '}
-                  {latestBackendResume
-                    ? `Previewing "${latestBackendResume.title}"`
+                  {selectedBackendResume
+                    ? `Previewing "${selectedBackendResume.title}"`
                     : 'Previewing sample content'}
                 </p>
               </div>
+              {sortedResumes.length > 0 && (
+                <NativeSelect
+                  label="Apply to"
+                  selectSize="sm"
+                  containerClassName="sm:w-64 flex-shrink-0"
+                  value={targetResumeId}
+                  onChange={(e) => setTargetResumeId(e.target.value)}
+                >
+                  {sortedResumes.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.title}
+                    </option>
+                  ))}
+                  <option value="__new__">+ Create new resume</option>
+                </NativeSelect>
+              )}
             </div>
 
-            {applyError && (
-              <div
-                role="alert"
-                className="rounded-control bg-danger-soft border border-danger/25 px-3.5 py-2.5 text-[13px] font-medium text-danger"
-              >
-                {applyError}
-              </div>
-            )}
+            {applyError && (() => {
+              const presented = presentError(applyError, { billingEnabled });
+              return (
+                <InlineAlert
+                  variant={presented.severity}
+                  title={presented.title}
+                  message={presented.message}
+                  action={
+                    presented.action?.kind === 'upgrade'
+                      ? {
+                          label: presented.action.label,
+                          onClick: () => {
+                            setPreviewTemplate(null);
+                            navigate(presented.action?.to || '/pricing');
+                          },
+                        }
+                      : undefined
+                  }
+                  onDismiss={() => setApplyError(null)}
+                />
+              );
+            })()}
 
             {/* Scaled multi-page preview */}
             <div
@@ -294,7 +367,7 @@ export const TemplatesPage: React.FC = () => {
               <p className="text-[12px] text-ink-muted">
                 All your resume text and sections remain intact when switching templates.
               </p>
-              <div className="flex items-center justify-end gap-2.5 flex-shrink-0">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 flex-shrink-0">
                 <Button
                   variant="secondary"
                   onClick={() => setPreviewTemplate(null)}
@@ -307,7 +380,7 @@ export const TemplatesPage: React.FC = () => {
                   onClick={handleApplyTemplate}
                   loading={isApplying}
                 >
-                  {latestBackendResume ? 'Apply template' : 'Use template'}
+                  {selectedBackendResume ? 'Apply template' : 'Create resume with template'}
                 </Button>
               </div>
             </div>

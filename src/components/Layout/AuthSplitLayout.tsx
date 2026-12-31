@@ -18,23 +18,26 @@ export const AuthSplitLayout: React.FC<AuthSplitLayoutProps> = ({
 }) => {
   if (singleColumn) {
     return (
-      <div className="min-h-screen bg-canvas flex flex-col items-center justify-center px-4 py-10">
-        <div className="w-full max-w-[440px]">
-          <Link to="/" className="inline-block mb-8">
+      <div className="min-h-[100dvh] bg-canvas flex flex-col items-center justify-center px-4 py-10">
+        <main className="w-full max-w-[440px]">
+          <Link
+            to="/"
+            className="inline-block mb-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 rounded-control"
+          >
             <BrandMark size="md" />
           </Link>
           <div className="bg-surface border border-border-ui rounded-card p-6 sm:p-8 shadow-xs">
             {children}
           </div>
-        </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-canvas grid lg:grid-cols-2 overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-canvas grid lg:grid-cols-2 overflow-x-hidden">
       {/* Left: Brand + Form */}
-      <div className="min-w-0 flex flex-col justify-center px-5 py-10 sm:px-12 lg:px-16 xl:px-24">
+      <main className="min-w-0 flex flex-col justify-center px-5 py-10 sm:px-12 lg:px-16 xl:px-24">
         <div className="w-full max-w-[420px] mx-auto">
           <Link
             to="/"
@@ -44,7 +47,7 @@ export const AuthSplitLayout: React.FC<AuthSplitLayoutProps> = ({
           </Link>
           {children}
         </div>
-      </div>
+      </main>
 
       {/* Right: Soft accent-tinted live resume preview panel (desktop only) */}
       <div className="hidden lg:flex items-center justify-center p-6 xl:p-10">
