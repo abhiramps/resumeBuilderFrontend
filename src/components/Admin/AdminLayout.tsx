@@ -10,11 +10,12 @@ import {
   Settings,
   ClipboardList,
   ArrowLeft,
-  ShieldCheck,
+  Shield,
   Menu,
   X,
   LogOut,
 } from 'lucide-react';
+import { BrandMark } from '../UI/BrandMark';
 import { useAuth } from '../../contexts/AuthContext';
 import { acquireBodyScrollLock } from '../../utils/modalA11y';
 
@@ -109,9 +110,7 @@ export const AdminLayout: React.FC = () => {
       {/* Sticky Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:sticky lg:top-0 lg:h-[100dvh] bg-ink text-white flex-shrink-0 border-r border-white/10">
         <div className="h-16 flex items-center gap-2.5 px-5 border-b border-white/10 flex-shrink-0">
-          <div className="w-8 h-8 rounded-control bg-accent flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5 text-white" />
-          </div>
+          <BrandMark size="sm" showText={false} />
           <div className="min-w-0">
             <div className="text-sm font-bold tracking-tight truncate">ResumeBuildr CMS</div>
             <div className="text-[11px] text-white/60 capitalize">
@@ -155,10 +154,8 @@ export const AdminLayout: React.FC = () => {
           />
           <aside className="relative w-64 max-w-[80vw] bg-ink text-white flex flex-col z-10 h-full">
             <div className="h-16 flex items-center justify-between px-5 border-b border-white/10 flex-shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-7 h-7 rounded-control bg-accent flex items-center justify-center flex-shrink-0">
-                  <ShieldCheck className="w-4 h-4 text-white" />
-                </div>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <BrandMark size="sm" showText={false} />
                 <span className="font-bold text-sm truncate">ResumeBuildr CMS</span>
               </div>
               <button
@@ -212,7 +209,7 @@ export const AdminLayout: React.FC = () => {
 
           <div className="flex items-center gap-3 flex-shrink-0">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-accent-soft text-accent border border-accent/20 capitalize">
-              <ShieldCheck className="w-3.5 h-3.5" />
+              <Shield className="w-3.5 h-3.5" />
               {user?.role?.replace('_', ' ') || 'admin'}
             </span>
             <span className="text-sm text-ink font-medium hidden sm:inline truncate max-w-[200px]">
