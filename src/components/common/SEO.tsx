@@ -3,7 +3,12 @@ import { useLocation } from "react-router-dom";
 
 export const SITE_URL = "https://resumebuildr.org";
 export const SITE_NAME = "ResumeBuildr";
-export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
+export const OG_IMAGES = {
+  home: `${SITE_URL}/og-home.png`,
+  pricing: `${SITE_URL}/og-pricing.png`,
+  auth: `${SITE_URL}/og-auth.png`,
+} as const;
+export const DEFAULT_OG_IMAGE = OG_IMAGES.home;
 
 interface SEOProps {
   title?: string;
@@ -53,7 +58,7 @@ export const SEO = ({
   description,
   keywords,
   image = DEFAULT_OG_IMAGE,
-  imageAlt = "ResumeBuildr - Free ATS Resume Builder",
+  imageAlt = "ResumeBuildr - AI-First ATS Resume Builder",
   url,
   path,
   useCompanyTitle = true,
@@ -116,6 +121,7 @@ export const SEO = ({
       <meta property="og:title" content={finalTitle} />
       <meta property="og:description" content={finalDescription} />
       <meta property="og:image" content={absoluteImage} />
+      <meta property="og:image:type" content="image/png" />
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
       <meta property="og:image:alt" content={imageAlt} />

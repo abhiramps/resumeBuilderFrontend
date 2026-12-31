@@ -7,10 +7,37 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+/og-home.png
+  Cache-Control: public, max-age=604800
+
+/og-pricing.png
+  Cache-Control: public, max-age=604800
+
+/og-auth.png
+  Cache-Control: public, max-age=604800
+
 /og-image.png
   Cache-Control: public, max-age=604800
 
 /logo.svg
+  Cache-Control: public, max-age=604800
+
+/favicon.ico
+  Cache-Control: public, max-age=604800
+
+/favicon-16x16.png
+  Cache-Control: public, max-age=604800
+
+/favicon-32x32.png
+  Cache-Control: public, max-age=604800
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=604800
+
+/icon-192.png
+  Cache-Control: public, max-age=604800
+
+/icon-512.png
   Cache-Control: public, max-age=604800
 
 /sitemap.xml

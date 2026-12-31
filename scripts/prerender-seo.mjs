@@ -5,16 +5,20 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, "../dist");
 const SITE_URL = "https://resumebuildr.org";
-const OG_IMAGE = `${SITE_URL}/og-image.png`;
+const OG_HOME = `${SITE_URL}/og-home.png`;
+const OG_PRICING = `${SITE_URL}/og-pricing.png`;
+const OG_AUTH = `${SITE_URL}/og-auth.png`;
 
 const ROUTES = [
   {
     route: "/",
     outputFile: path.join(distDir, "index.html"),
-    title: "ResumeBuildr - AI-First Free ATS Resume Builder",
+    title: "ResumeBuildr - AI-First ATS Resume Builder",
     description:
-      "Build an AI-structured, ATS-proof resume in minutes for free. Import PDF or DOCX with AI parsing, edit directly on a live A4 canvas, run transparent ATS checks, and export unlimited watermark-free PDFs.",
+      "Build an AI-structured, ATS-proof resume in minutes. Import PDF or DOCX with AI parsing, edit directly on a live A4 canvas, run transparent ATS checks, and export watermark-free PDFs.",
     canonical: `${SITE_URL}/`,
+    image: OG_HOME,
+    imageAlt: "ResumeBuildr - AI-First ATS Resume Builder",
     structuredData: {
       "@context": "https://schema.org",
       "@graph": [
@@ -40,7 +44,7 @@ const ROUTES = [
           applicationCategory: "BusinessApplication",
           operatingSystem: "Web",
           url: `${SITE_URL}/`,
-          image: OG_IMAGE,
+          image: OG_HOME,
           description:
             "Free online ATS-friendly resume builder with real-time preview, developer-focused templates, version control, and unlimited watermark-free PDF export.",
           offers: {
@@ -154,12 +158,37 @@ const ROUTES = [
     `,
   },
   {
+    route: "/pricing",
+    outputFile: path.join(distDir, "pricing", "index.html"),
+    title: "Pricing & Plans | ResumeBuildr",
+    description:
+      "Compare Free, Plus, and Pro plans on ResumeBuildr. Unlock unlimited resumes, Pro ATS templates, AI resume imports, and deep AI ATS checks.",
+    canonical: `${SITE_URL}/pricing`,
+    image: OG_PRICING,
+    imageAlt: "ResumeBuildr Pricing & Plans",
+    structuredData: {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      name: "Pricing & Plans | ResumeBuildr",
+      url: `${SITE_URL}/pricing`,
+    },
+    bodyHtml: `
+      <main>
+        <h1>Simple, transparent pricing</h1>
+        <p>Compare Free, Plus, and Pro plans on ResumeBuildr. Start free and upgrade when you need unlimited resumes, Pro templates, AI imports, and deep AI ATS checks.</p>
+        <a href="/signup">Get Started Free</a>
+      </main>
+    `,
+  },
+  {
     route: "/signup",
     outputFile: path.join(distDir, "signup", "index.html"),
     title: "Sign Up for Free | ResumeBuildr",
     description:
-      "Create your free ResumeBuildr account to build ATS-friendly resumes with real-time preview and unlimited PDF export. No credit card required.",
+      "Create your free ResumeBuildr account to build ATS-friendly resumes with real-time preview and watermark-free PDF export. No credit card required.",
     canonical: `${SITE_URL}/signup`,
+    image: OG_AUTH,
+    imageAlt: "Create your ResumeBuildr account",
     structuredData: {
       "@context": "https://schema.org",
       "@type": "WebPage",
@@ -181,6 +210,8 @@ const ROUTES = [
     description:
       "Sign in to your ResumeBuildr account to continue editing and exporting your ATS-friendly resumes.",
     canonical: `${SITE_URL}/login`,
+    image: OG_AUTH,
+    imageAlt: "Sign in to ResumeBuildr",
     structuredData: {
       "@context": "https://schema.org",
       "@type": "WebPage",
@@ -202,6 +233,8 @@ const ROUTES = [
     description:
       "Read the ResumeBuildr terms of service governing your use of our free ATS resume builder.",
     canonical: `${SITE_URL}/terms`,
+    image: OG_AUTH,
+    imageAlt: "ResumeBuildr Terms of Service",
     structuredData: {
       "@context": "https://schema.org",
       "@type": "WebPage",
@@ -223,6 +256,8 @@ const ROUTES = [
     description:
       "Read the ResumeBuildr privacy policy to learn how we protect your resume data and personal information.",
     canonical: `${SITE_URL}/privacy-policy`,
+    image: OG_AUTH,
+    imageAlt: "ResumeBuildr Privacy Policy",
     structuredData: {
       "@context": "https://schema.org",
       "@type": "WebPage",
@@ -249,6 +284,8 @@ function renderRouteHtml(template, routeConfig) {
   const safeTitle = escapeAttr(routeConfig.title);
   const safeDesc = escapeAttr(routeConfig.description);
   const safeCanonical = escapeAttr(routeConfig.canonical);
+  const safeImage = escapeAttr(routeConfig.image || OG_HOME);
+  const safeImageAlt = escapeAttr(routeConfig.imageAlt || routeConfig.title);
 
   html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`);
   html = html.replace(
@@ -272,6 +309,14 @@ function renderRouteHtml(template, routeConfig) {
     `<meta property="og:description" content="${safeDesc}" />`
   );
   html = html.replace(
+    /<meta\s+property="og:image"\s+content="[\s\S]*?"\s*\/>/i,
+    `<meta property="og:image" content="${safeImage}" />`
+  );
+  html = html.replace(
+    /<meta\s+property="og:image:alt"\s+content="[\s\S]*?"\s*\/>/i,
+    `<meta property="og:image:alt" content="${safeImageAlt}" />`
+  );
+  html = html.replace(
     /<meta\s+name="twitter:url"\s+content="[\s\S]*?"\s*\/>/i,
     `<meta name="twitter:url" content="${safeCanonical}" />`
   );
@@ -282,6 +327,14 @@ function renderRouteHtml(template, routeConfig) {
   html = html.replace(
     /<meta\s+name="twitter:description"\s+content="[\s\S]*?"\s*\/>/i,
     `<meta name="twitter:description" content="${safeDesc}" />`
+  );
+  html = html.replace(
+    /<meta\s+name="twitter:image"\s+content="[\s\S]*?"\s*\/>/i,
+    `<meta name="twitter:image" content="${safeImage}" />`
+  );
+  html = html.replace(
+    /<meta\s+name="twitter:image:alt"\s+content="[\s\S]*?"\s*\/>/i,
+    `<meta name="twitter:image:alt" content="${safeImageAlt}" />`
   );
 
   // Replace JSON-LD script block

@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { SEO } from "../components/common/SEO";
+import { OG_IMAGES, SEO } from "../components/common/SEO";
 import { BrandMark } from "../components/UI/BrandMark";
 
 export const PrivacyPolicyPage: React.FC = () => {
@@ -11,6 +11,8 @@ export const PrivacyPolicyPage: React.FC = () => {
         title="Privacy Policy"
         description="Read the ResumeBuildr privacy policy to learn how we protect your resume data and personal information."
         path="/privacy-policy"
+        image={OG_IMAGES.auth}
+        imageAlt="ResumeBuildr Privacy Policy"
         useCompanyTitle={true}
       />
 

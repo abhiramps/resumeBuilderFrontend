@@ -11,7 +11,7 @@ import { AuthSplitLayout } from '../components/Layout/AuthSplitLayout';
 import { Button } from '../components/UI/Button';
 import { Input } from '../components/UI/Input';
 import { InlineAlert } from '../components/UI/InlineAlert';
-import { SEO } from '../components/common/SEO';
+import { OG_IMAGES, SEO } from '../components/common/SEO';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -136,6 +136,9 @@ export const LoginPage: React.FC = () => {
       <SEO
         title="Sign in"
         description="Sign in to ResumeBuildr to continue editing your resumes."
+        path="/login"
+        image={OG_IMAGES.auth}
+        imageAlt="Sign in to ResumeBuildr"
       />
 
       <div>

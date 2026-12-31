@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { usePublicConfig } from "../hooks/useTemplates";
-import { SEO, SITE_URL } from "../components/common/SEO";
+import { OG_IMAGES, SEO, SITE_URL } from "../components/common/SEO";
 import { BrandMark } from "../components/UI/BrandMark";
 import {
   LiveResumeThumbnail,
@@ -303,9 +303,11 @@ export const LandingPage: React.FC = () => {
         Skip to content
       </a>
       <SEO
-        title="AI-First Free ATS Resume Builder"
-        description="Build an AI-structured, ATS-proof resume in minutes for free. Import PDF or DOCX with AI parsing, edit directly on the canvas, run transparent ATS checks, and export exact A4 PDFs."
+        title="AI-First ATS Resume Builder"
+        description="Build an AI-structured, ATS-proof resume in minutes. Import PDF or DOCX with AI parsing, edit directly on the canvas, run transparent ATS checks, and export exact A4 PDFs."
         path="/"
+        image={OG_IMAGES.home}
+        imageAlt="ResumeBuildr - AI-First ATS Resume Builder"
         structuredData={structuredData}
       />
 
